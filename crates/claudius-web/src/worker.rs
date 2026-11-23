@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use claudius::audio::Stereo;
 use claudius::export;
-use claudius_api::{Command, Reply};
+use claudius_api::{Command, ReleaseDetails, Reply};
 use claudius_session::host::{Host, Recording, SoundAsk};
 use claudius_session::listen::Listen;
 use wasm_bindgen::JsCast;
@@ -216,15 +216,35 @@ fn receive(engine: &Shared, m: &MessageEvent) {
         encode(&engine.borrow().scope, ask, &samples);
         return;
     }
+    // the song as a project, with the release the page keeps for it (its details, and the artwork as the bytes)
     if let Some(ask) = v.get("project") {
         let e = engine.borrow();
         let id = ask["id"].as_u64().unwrap_or(0);
-        match e.host.project() {
+        let details = serde_json::from_value::<Option<ReleaseDetails>>(ask["release"].clone()).ok().flatten();
+        let artwork = bytes_of(&data);
+        match e.host.project(details.as_ref().map(|d| (d, artwork.as_deref()))) {
             Ok(zip) => {
                 let json = serde_json::json!({ "encoded": { "id": id, "extension": claudius::song::PROJECT_EXTENSION, "mime": "application/octet-stream" } });
                 post_bytes(&e.scope, &json, js_sys::Uint8Array::from(zip.as_slice()));
             }
             Err(why) => post(&e.scope, &serde_json::json!({ "encoded": { "id": id, "error": why } }), None),
+        }
+        return;
+    }
+    // the artwork the page keeps, the file itself: what it is, and the preview Publish shows, or why it is none
+    if let Some(ask) = v.get("artwork") {
+        let version = ask["version"].as_u64().unwrap_or(0);
+        let e = engine.borrow();
+        let said = bytes_of(&data)
+            .ok_or_else(|| "no artwork came".to_string())
+            .and_then(|a| claudius_session::release::artwork(&a));
+        match said {
+            Ok((label, png)) => post_bytes(
+                &e.scope,
+                &serde_json::json!({ "artwork": { "version": version, "label": label } }),
+                js_sys::Uint8Array::from(png.as_slice()),
+            ),
+            Err(why) => post(&e.scope, &serde_json::json!({ "artwork": { "version": version, "error": why } }), None),
         }
         return;
     }
@@ -245,11 +265,7 @@ fn receive(engine: &Shared, m: &MessageEvent) {
     }
     if let Some(r) = v.get("recording") {
         let id = v["id"].as_u64().unwrap_or(0);
-        let bytes = js_sys::Reflect::get(&data, &"bytes".into())
-            .ok()
-            .and_then(|b| b.dyn_into::<js_sys::Uint8Array>().ok())
-            .map(|b| b.to_vec())
-            .unwrap_or_default();
+        let bytes = bytes_of(&data).unwrap_or_default();
         let made = serde_json::from_value::<Recording>(r.clone())
             .map_err(|e| format!("no recording the engine knows: {e}"))
             .and_then(|r| engine.borrow_mut().host.sample(r, bytes));
@@ -262,11 +278,7 @@ fn receive(engine: &Shared, m: &MessageEvent) {
         return;
     }
     if let Some(l) = v.get("listen") {
-        let bytes = js_sys::Reflect::get(&data, &"bytes".into())
-            .ok()
-            .and_then(|b| b.dyn_into::<js_sys::Uint8Array>().ok())
-            .map(|b| b.to_vec())
-            .unwrap_or_default();
+        let bytes = bytes_of(&data).unwrap_or_default();
         let (what, reply) = match serde_json::from_value::<Listen>(l.clone()) {
             Ok(l) => {
                 // a remake goes a stage a turn (`render`), so that a stop sent meanwhile is read between them, and
@@ -287,9 +299,20 @@ fn receive(engine: &Shared, m: &MessageEvent) {
             }
         };
         let heard = engine.borrow_mut().host.take_listened();
+        // a project opened brings the release it carries, its artwork as the message's bytes
+        let release = engine.borrow_mut().host.take_opened_release();
         let e = engine.borrow();
-        let answer = serde_json::json!({ "what": what, "reply": reply, "heard": heard, "state": e.host.state() });
-        post(&e.scope, &answer, None);
+        let mut answer = serde_json::json!({ "what": what, "reply": reply, "heard": heard, "state": e.host.state() });
+        match release {
+            Some((details, artwork)) => {
+                answer["release"] = serde_json::to_value(&details).unwrap_or_default();
+                match artwork {
+                    Some(a) => post_bytes(&e.scope, &answer, js_sys::Uint8Array::from(a.as_slice())),
+                    None => post(&e.scope, &answer, None),
+                }
+            }
+            None => post(&e.scope, &answer, None),
+        }
         drop(e);
         schedule(engine);
         return;
@@ -561,6 +584,14 @@ pub(crate) fn post(scope: &DedicatedWorkerGlobalScope, json: &serde_json::Value,
     if let Err(e) = sent {
         web_sys::console::error_1(&e);
     }
+}
+
+/// the bytes a message from the page hands over (a recording, the artwork), if it hands any
+fn bytes_of(data: &JsValue) -> Option<Vec<u8>> {
+    js_sys::Reflect::get(data, &"bytes".into())
+        .ok()
+        .and_then(|b| b.dyn_into::<js_sys::Uint8Array>().ok())
+        .map(|b| b.to_vec())
 }
 
 /// `json` and a file's `bytes`, handed over to the page rather than copied

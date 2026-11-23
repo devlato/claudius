@@ -123,6 +123,9 @@ pub struct Host {
     heard: Option<(String, Box<claudius::analysis::song::Analysis>)>,
     /// what was heard in it as the studio shows it, until the page takes it with the answer (`take_listened`)
     listened: Option<claudius_api::Listened>,
+    /// the release a project opened carried (its details, and its artwork as the file itself), until the page takes it
+    /// with the answer (`take_opened_release`)
+    opened_release: Option<(ReleaseDetails, Option<Vec<u8>>)>,
 }
 
 /// what the auto-sampler offered last: the recording, the library's record of it (what the pieces kept credit), how
@@ -177,6 +180,7 @@ impl Host {
             pieces: None,
             heard: None,
             listened: None,
+            opened_release: None,
         }
     }
 
@@ -184,6 +188,11 @@ impl Host {
     /// answer to `analyze`
     pub fn take_listened(&mut self) -> Option<claudius_api::Listened> {
         self.listened.take()
+    }
+
+    /// the release the project opened last carried, once: its details and its artwork (`open_project`)
+    pub fn take_opened_release(&mut self) -> Option<(ReleaseDetails, Option<Vec<u8>>)> {
+        self.opened_release.take()
     }
 
     /// Builds its songs on samples from `lib`, the samples a computer of its own gathered (the app's radio keeps its
@@ -493,8 +502,9 @@ impl Host {
     /// The song as a project to open in claudius (`song::pack_project`), a zip: the files it plays, which only this
     /// session holds, go in it (`project_path`), a drum hit as the 32-bit WAV it was cut as and the rest as 24-bit
     /// FLAC, each with the recording it was cut from (its page, creator and licence) in a `.json` beside it, and
-    /// their credits in credits.txt.
-    pub fn project(&self) -> Result<Vec<u8>, String> {
+    /// their credits in credits.txt. `release`, the details the page keeps for it and its artwork, goes in as
+    /// release.json and the artwork beside it (`publish::project_files`).
+    pub fn project(&self, release: Option<(&ReleaseDetails, Option<&[u8]>)>) -> Result<Vec<u8>, String> {
         let mut bp = self.bp.clone().ok_or("no song yet: start one with a new song")?;
         let tags = claudius::export::tags(&bp.title);
         let mut moved: BTreeMap<String, String> = BTreeMap::new();
@@ -528,6 +538,10 @@ impl Host {
         let credits = claudius_packs::online::credits_of(&found);
         if !credits.is_empty() {
             files.push(("credits.txt".into(), credits.into_bytes()));
+        }
+        if let Some((details, artwork)) = release {
+            let r = crate::release::from_api(details.clone(), None)?;
+            files.extend(claudius::publish::project_files(&r, artwork).map_err(|e| format!("{e:#}"))?);
         }
         claudius::song::pack_project(&bp, &files).map_err(|e| format!("{e:#}"))
     }
@@ -581,7 +595,13 @@ impl Host {
         // the song before, its render and verdict with it, is not the one opened
         self.forget_render();
         let message = format!("opened {name}: {}", bp.title);
-        self.commit_song(Some(bp), message)
+        let reply = self.commit_song(Some(bp), message);
+        // and the release it carries, for the page to keep as the song's
+        if reply.ok {
+            self.opened_release =
+                claudius::publish::from_project(&files).map(|(r, artwork)| (crate::release::to_api(&r), artwork));
+        }
+        reply
     }
 
     /// the script language's reference, as the studio shows it
@@ -2080,7 +2100,7 @@ mod tests {
     #[test]
     fn a_project_holds_the_song_and_the_files_it_plays_with_the_recordings_they_came_from() {
         let mut h = Host::new(1);
-        assert!(h.project().is_err(), "no song, no project");
+        assert!(h.project(None).is_err(), "no song, no project");
         assert!(command(&mut h, json!({"cmd": "new_song", "genre": "house", "seed": 3})).ok);
         let (hit, phrase) = ("demo:samples/break/house/amen/kick.wav", "demo:samples/phrase/house/keys/phrase.wav");
         let x: Vec<f32> = (0..4800).map(|i| (i as f32 * 0.05).sin()).collect();
@@ -2096,7 +2116,7 @@ mod tests {
 
         let songs = std::env::temp_dir().join(format!("claudius-session-project-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&songs);
-        let dir = claudius::song::unpack_project(&h.project().unwrap(), "song.zip", &songs).unwrap();
+        let dir = claudius::song::unpack_project(&h.project(None).unwrap(), "song.zip", &songs).unwrap();
         let opened = claudius::song::read_blueprint(&dir.join("blueprint.json")).unwrap();
         let (kick, keys) =
             (dir.join("samples/break/house/amen/kick.wav"), dir.join("samples/phrase/house/keys/phrase.flac"));
@@ -2132,7 +2152,7 @@ mod tests {
             |path: &str| model::Sound::Sample { path: path.into(), root: 60, start: 0.0, end: None, label: "x".into() };
         let bp = h.bp.as_mut().unwrap();
         (bp.drums[0].sound, bp.parts[0].sound) = (sample(hit), sample(phrase));
-        let zip = h.project().unwrap();
+        let zip = h.project(None).unwrap();
         // another song's recording held by the hit's name since, as one undo brings back would be
         audio::remember(hit, Stereo::from_mono(&[0.25; 480]));
 
@@ -2164,12 +2184,44 @@ mod tests {
         assert!(audio::remembered_audio("demo:samples/lacking/hit.wav").is_none(), "nothing of it held");
         assert_eq!(page.blueprint().unwrap(), &opened, "the song open stays");
         // and it saves again as a project that credits both
-        let again = page.project().unwrap();
+        let again = page.project(None).unwrap();
         let (_, files) = claudius::song::read_project(&again, "again.zip").unwrap();
         let credits = String::from_utf8(files["credits.txt"].clone()).unwrap();
         assert!(credits.contains("\"Amen\"") && credits.contains("\"Vox\""), "{credits}");
         let not = page.listen(&Listen::OpenProject { name: "x.zip".into() }, b"not a zip".to_vec());
         assert!(!not.ok && not.message.contains("x.zip is not a zip"), "{}", not.message);
+    }
+
+    #[test]
+    fn a_project_keeps_the_release_the_page_gave_it_and_brings_it_back_when_opened() {
+        let mut h = Host::new(1);
+        assert!(command(&mut h, json!({"cmd": "new_song", "genre": "house", "seed": 3})).ok);
+        let details = ReleaseDetails {
+            artist: "Mira".into(),
+            title: "Glass Garden".into(),
+            album: "Night Shifts".into(),
+            made: Some("assisted".into()),
+            ..Default::default()
+        };
+        let cover = b"\x89PNG\r\n\x1a\n the cover".to_vec();
+        let zip = h.project(Some((&details, Some(&cover)))).unwrap();
+        let (_, files) = claudius::song::read_project(&zip, "song.claudius").unwrap();
+        assert_eq!(files.get("artwork.png"), Some(&cover), "beside release.json, as a song folder keeps it");
+        let kept: claudius::publish::Release = serde_json::from_slice(&files["release.json"]).unwrap();
+        assert_eq!((kept.artist.as_str(), kept.artwork), ("Mira", Some(std::path::PathBuf::from("artwork.png"))));
+
+        let mut page = Host::new(2);
+        let r = page.listen(&Listen::OpenProject { name: "Glass Garden.claudius".into() }, zip);
+        assert!(r.ok, "{}", r.message);
+        assert_eq!(page.take_opened_release(), Some((details.clone(), Some(cover))), "for the page to keep");
+        assert_eq!(page.take_opened_release(), None, "once");
+        // a project without a release brings none
+        let plain = h.project(None).unwrap();
+        assert!(page.listen(&Listen::OpenProject { name: "plain.claudius".into() }, plain).ok);
+        assert_eq!(page.take_opened_release(), None);
+        // details that do not read as a release are said, not packed
+        let made = ReleaseDetails { made: Some("sung".into()), ..details };
+        assert!(h.project(Some((&made, None))).unwrap_err().contains("sung"));
     }
 
     /// a recording an online library credits, as the page found it
@@ -2252,7 +2304,7 @@ mod tests {
 
         let songs = std::env::temp_dir().join(format!("claudius-session-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&songs);
-        let dir = claudius::song::unpack_project(&h.project().unwrap(), "song.zip", &songs).unwrap();
+        let dir = claudius::song::unpack_project(&h.project(None).unwrap(), "song.zip", &songs).unwrap();
         let credits = std::fs::read_to_string(dir.join("credits.txt")).unwrap();
         assert!(credits.contains("\"Funky Break\" by someone"), "{credits}");
         let _ = std::fs::remove_dir_all(&songs);
@@ -2282,7 +2334,7 @@ mod tests {
 
         let songs = std::env::temp_dir().join(format!("claudius-session-scratch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&songs);
-        let dir = claudius::song::unpack_project(&h.project().unwrap(), "song.zip", &songs).unwrap();
+        let dir = claudius::song::unpack_project(&h.project(None).unwrap(), "song.zip", &songs).unwrap();
         let credits = std::fs::read_to_string(dir.join("credits.txt")).unwrap();
         assert!(credits.contains("\"Keys\" by someone"), "{credits}");
         // opened in claudius, the take credits it from what is kept beside it
@@ -2743,7 +2795,7 @@ mod tests {
         assert!(h.render().is_some_and(|r| r.is_ok()), "it renders");
         let songs = std::env::temp_dir().join(format!("claudius-session-rework-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&songs);
-        let dir = claudius::song::unpack_project(&h.project().unwrap(), "song.zip", &songs).unwrap();
+        let dir = claudius::song::unpack_project(&h.project(None).unwrap(), "song.zip", &songs).unwrap();
         let kept = std::fs::read_dir(dir.join("takes/my-song")).unwrap().count();
         assert_eq!(kept, 1, "the recording, in the project");
         let _ = std::fs::remove_dir_all(&songs);

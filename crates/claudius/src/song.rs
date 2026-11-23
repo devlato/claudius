@@ -129,7 +129,8 @@ pub struct Written {
 }
 
 /// A song as a project to open in claudius (`unpack_project`): a zip of its `blueprint.json` and `song.rhai`, and of
-/// `files`, each at its path in it (`samples/...`, which the blueprint names them by), stored as they are.
+/// `files`, each at its path in it (`samples/...`, which the blueprint names them by), stored as they are. Its release,
+/// when it has one, goes in as `publish::project_files` makes it: release.json and the artwork beside it.
 pub fn pack_project(bp: &Blueprint, files: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
     use std::io::Write;
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -150,11 +151,6 @@ pub fn pack_project(bp: &Blueprint, files: &[(String, Vec<u8>)]) -> Result<Vec<u
 const MOST_UNPACKED: u64 = 2 << 30;
 const MOST_FILES: usize = 10_000;
 
-/// A project (`pack_project`) unpacked into a song folder of its own under `songs`, named after `name` (the zip's
-/// file name): the folder, which opens as any song's. A project's folder zipped again, as Finder and Explorer zip one
-/// (its files under a folder of its name, with Finder's `__MACOSX/` beside it), unpacks as the project in it. A file it
-/// holds outside itself (`../`) is refused, and so is a zip with no blueprint.json, or one that unpacks to more than
-/// 2 GB or 10,000 files.
 /// A project's file extension: a project is a zip (`pack_project`) by a name of its own, so that a browser keeps it
 /// whole rather than unpacking it as Safari does a `.zip`, and a system can open it with claudius. A `.zip` of the same
 /// (what earlier demos saved, or a song folder zipped by hand) opens as well. The studio's `claudius_api` has the same.
@@ -167,6 +163,11 @@ pub fn is_project(name: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case(PROJECT_EXTENSION) || e.eq_ignore_ascii_case("zip"))
 }
 
+/// A project (`pack_project`) unpacked into a song folder of its own under `songs`, named after `name` (the zip's
+/// file name): the folder, which opens as any song's. A project's folder zipped again, as Finder and Explorer zip one
+/// (its files under a folder of its name, with Finder's `__MACOSX/` beside it), unpacks as the project in it. A file it
+/// holds outside itself (`../`) is refused, and so is a zip with no blueprint.json, or one that unpacks to more than
+/// 2 GB or 10,000 files. Its release (release.json) keeps its artwork only when that is a file of the project.
 pub fn unpack_project(bytes: &[u8], name: &str, songs: &Path) -> Result<PathBuf> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).with_context(|| format!("{name} is not a zip"))?;
     let files = project_entries(&mut zip, name)?;
@@ -191,7 +192,8 @@ pub fn unpack_project(bytes: &[u8], name: &str, songs: &Path) -> Result<PathBuf>
         }
         Ok(())
     });
-    if let Err(e) = unpacked {
+    // a release.json that names artwork outside the folder keeps its details, not that file
+    if let Err(e) = unpacked.and_then(|()| crate::publish::confine(&dir)) {
         let _ = std::fs::remove_dir_all(&dir);
         return Err(e);
     }

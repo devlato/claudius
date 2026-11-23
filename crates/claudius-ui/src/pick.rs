@@ -61,10 +61,11 @@ impl Picked {
 
     /// A blueprint.json that plays files beside it, as a project the demo saved does once unpacked (Safari unpacks a
     /// zip it downloads), as that project (`song::pack_project`), named after its folder: those files go with it, and
-    /// the `.json` and `credits.txt` that credit them, since claudius may run where it cannot read them. None: it
-    /// plays no file beside it.
+    /// the `.json` and `credits.txt` that credit them, since claudius may run where it cannot read them, and its
+    /// release (release.json, and the artwork it names in the folder). None: it plays no file beside it.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn as_project(&self) -> Option<Result<(String, Vec<u8>), String>> {
+        use claudius::publish::Release;
         use std::path::{Component, Path};
         let folder = self.folder.as_deref()?;
         if !self.name.to_lowercase().ends_with(".json") {
@@ -84,6 +85,17 @@ impl Picked {
                 std::fs::read(folder.join(&f)).map(|b| (f.clone(), b)).map_err(|e| format!("cannot read {f}: {e}"))
             })
             .collect::<Result<Vec<_>, _>>();
+        // the release the project carried: its details, and the artwork when it is a file of the folder
+        let files = files.and_then(|mut files| {
+            let file = folder.join(claudius::publish::FILE);
+            let Some(r) = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Release>(&b).ok()) else {
+                return Ok(files);
+            };
+            let inside = r.artwork.as_deref().filter(|a| a.components().all(|c| matches!(c, Component::Normal(_))));
+            let artwork = inside.and_then(|a| std::fs::read(folder.join(a)).ok());
+            files.extend(claudius::publish::project_files(&r, artwork.as_deref()).map_err(|e| format!("{e:#}"))?);
+            Ok(files)
+        });
         let name = folder.file_name().map_or_else(|| "project".into(), |n| n.to_string_lossy().into_owned());
         let zip = files.and_then(|files| claudius::song::pack_project(&bp, &files).map_err(|e| format!("{e:#}")));
         Some(zip.map(|zip| (format!("{name}.zip"), zip)))
@@ -335,6 +347,9 @@ mod tests {
         std::fs::write(dir.join("samples/drums/kick.flac"), b"fLaC").unwrap();
         std::fs::write(dir.join("samples/drums/kick.flac.json"), b"{}").unwrap();
         std::fs::write(dir.join("outside.flac"), b"fLaC").unwrap();
+        // the release the demo's project carried, its artwork beside it
+        std::fs::write(dir.join("release.json"), br#"{"artist": "Mira", "artwork": "artwork.png"}"#).unwrap();
+        std::fs::write(dir.join("artwork.png"), b"\x89PNG\r\n\x1a\n the cover").unwrap();
         let house = claudius::genres::get("house").unwrap();
         let plain = claudius::compose::generate(&house, 3, &Default::default(), None);
         let mut bp = plain.clone();
@@ -354,6 +369,10 @@ mod tests {
             opened.join("samples/drums/kick.flac").is_file() && opened.join("samples/drums/kick.flac.json").is_file()
         );
         assert!(!opened.join("outside.flac").exists(), "a file from outside its folder stays there");
+        let release = claudius::publish::load(&opened, &bp);
+        let artwork = release.artwork.as_ref().map(|a| a.display().to_string());
+        assert_eq!((release.artist.as_str(), artwork.as_deref()), ("Mira", Some("artwork.png")));
+        assert!(opened.join("artwork.png").is_file(), "the release and its artwork go with it");
         assert_eq!(
             chosen(&plain, Some(&dir)).as_project(),
             None,

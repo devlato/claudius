@@ -3,7 +3,7 @@
 //! samples and a question for the script reference go out; replies, states, renders, what each recording was cut
 //! into, the sounds and the reference come in.
 
-use claudius_api::{Reply, SoundList, State};
+use claudius_api::{ReleaseDetails, Reply, SoundList, State};
 
 /// what the engine says
 pub enum Heard {
@@ -51,6 +51,18 @@ pub enum Heard {
     /// the engine has no window of the song as it is now: a track's own sound or the song's length changed, which the
     /// next render plays
     WindowRefused(String),
+    /// the release a project opened carried (`Host::take_opened_release`), which comes before the answer to opening
+    /// it: its details, and its artwork as the file itself
+    Release {
+        details: ReleaseDetails,
+        artwork: Option<Vec<u8>>,
+    },
+    /// the artwork sent as `version` (`Link::artwork`): what it is ("3000 × 3000 JPEG") and a preview of it, at most
+    /// `publish::PREVIEW` pixels on a side as PNG; or why it is no picture claudius takes as artwork
+    Artwork {
+        version: u64,
+        result: Result<(String, Vec<u8>), String>,
+    },
 }
 
 /// a render as a file: its bytes, the extension of its name and its media type
@@ -99,6 +111,18 @@ fn window(w: &serde_json::Value, audio: Option<Vec<f32>>) -> Heard {
     }
 }
 
+/// what the engine's answer to `artwork` says: what the picture is and its preview, or why it is none
+#[cfg(any(target_arch = "wasm32", test))]
+fn artwork(a: &serde_json::Value, bytes: Option<Vec<u8>>) -> Heard {
+    let version = a["version"].as_u64().unwrap_or(0);
+    let result = match (a["error"].as_str(), a["label"].as_str(), bytes) {
+        (Some(why), ..) => Err(why.to_string()),
+        (None, Some(label), Some(png)) => Ok((label.to_string(), png)),
+        _ => Err("the engine sent no preview".into()),
+    };
+    Heard::Artwork { version, result }
+}
+
 /// what a message from the engine says: its JSON, and the audio or the file it hands over
 #[cfg(any(target_arch = "wasm32", test))]
 fn heard(json: &str, audio: Option<Vec<f32>>, bytes: Option<Vec<u8>>) -> Vec<Heard> {
@@ -106,6 +130,10 @@ fn heard(json: &str, audio: Option<Vec<f32>>, bytes: Option<Vec<u8>>) -> Vec<Hea
     let mut out = Vec::new();
     if let Some(w) = v.get("window") {
         out.push(window(w, audio));
+        return out;
+    }
+    if let Some(a) = v.get("artwork") {
+        out.push(artwork(a, bytes));
         return out;
     }
     if let Some(e) = v.get("encoded") {
@@ -149,6 +177,12 @@ fn heard(json: &str, audio: Option<Vec<f32>>, bytes: Option<Vec<u8>>) -> Vec<Hea
     if let Ok(l) = serde_json::from_value::<claudius_api::Listened>(v["heard"].clone()) {
         out.push(Heard::Listened(Box::new(l)));
     }
+    // a project opened, with the release it carries: its artwork is the message's bytes
+    if let Ok(details) = serde_json::from_value::<ReleaseDetails>(v["release"].clone())
+        && !v["release"].is_null()
+    {
+        out.push(Heard::Release { details, artwork: bytes });
+    }
     out.push(match (v["what"].as_str(), serde_json::from_value::<Reply>(v["reply"].clone()), audio) {
         (_, Ok(reply), _) if let Some(what) = v["bred"].as_str() => {
             Heard::Bred { what: what.to_string(), reply, state }
@@ -176,6 +210,7 @@ mod web {
     use wasm_bindgen::prelude::*;
 
     use super::Heard;
+    use claudius_api::ReleaseDetails;
 
     /// where trunk puts the engine's worker, beside the page
     const WORKER: &str = "./claudius-engine_loader.js";
@@ -271,8 +306,19 @@ mod web {
             self.post(&json, Some(Payload::Audio(Float32Array::from(samples))));
         }
 
-        pub fn project(&mut self, id: u64) {
-            self.post(&serde_json::json!({ "project": { "id": id } }), None);
+        /// the song as a project to open in claudius, with `release` (the details the page keeps for it, and its
+        /// artwork) in it when there is one; the file comes as `Heard::Encoded` with `id`
+        pub fn project(&mut self, id: u64, release: Option<(&ReleaseDetails, Option<&[u8]>)>) {
+            let json = serde_json::json!({ "project": { "id": id, "release": release.map(|(d, _)| d) } });
+            let artwork = release.and_then(|(_, a)| a).map(|a| Payload::Bytes(Uint8Array::from(a)));
+            self.post(&json, artwork);
+        }
+
+        /// the artwork, the file itself, for the engine to say what it is and make the picture Publish shows; it
+        /// comes as `Heard::Artwork` with `version`
+        pub fn artwork(&mut self, version: u64, artwork: &[u8]) {
+            let json = serde_json::json!({ "artwork": { "version": version } });
+            self.post(&json, Some(Payload::Bytes(Uint8Array::from(artwork))));
         }
 
         pub fn take(&mut self) -> Vec<Heard> {
@@ -317,7 +363,7 @@ pub use native::Link;
 mod native {
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 
-    use claudius_api::Command;
+    use claudius_api::{Command, ReleaseDetails};
     use claudius_session::host::{Host, Recording};
     use eframe::egui;
 
@@ -331,7 +377,8 @@ mod native {
         Reference,
         Sound(u64, serde_json::Value),
         Encode(u64, String, String, Vec<f32>),
-        Project(u64),
+        Project(u64, Option<(ReleaseDetails, Option<Vec<u8>>)>),
+        Artwork(u64, Vec<u8>),
         Window(f64, f64),
     }
 
@@ -387,6 +434,9 @@ mod native {
                             if let Some(heard) = host.take_listened() {
                                 say(Heard::Listened(Box::new(heard)));
                             }
+                            if let Some((details, artwork)) = host.take_opened_release() {
+                                say(Heard::Release { details, artwork });
+                            }
                             say(Heard::Answer { what: l.what().into(), reply, state: Box::new(host.state()) });
                         }
                         Some(Ask::Recording(id, r, bytes)) => {
@@ -417,10 +467,14 @@ mod native {
                             say(Heard::Sound { id, sounds });
                         }
                         Some(Ask::Encode(id, spec, title, samples)) => say(encode(id, &spec, &title, &samples)),
-                        Some(Ask::Project(id)) => {
+                        Some(Ask::Artwork(version, artwork)) => {
+                            say(Heard::Artwork { version, result: claudius_session::release::artwork(&artwork) })
+                        }
+                        Some(Ask::Project(id, release)) => {
                             // a zip by a name of its own (`song::PROJECT_EXTENSION`), which a browser keeps whole:
                             // Safari unpacks a `.zip` it downloads, and the person is left with a folder
-                            let file = host.project().map(|bytes| super::Encoded {
+                            let release = release.as_ref().map(|(d, a)| (d, a.as_deref()));
+                            let file = host.project(release).map(|bytes| super::Encoded {
                                 bytes,
                                 extension: claudius::song::PROJECT_EXTENSION.into(),
                                 mime: "application/octet-stream".into(),
@@ -481,9 +535,14 @@ mod native {
             let _ = self.tx.send(Ask::Encode(id, spec.to_string(), title.to_string(), samples.to_vec()));
         }
 
-        /// the song as a project to open in claudius (`web::Link::project`)
-        pub fn project(&mut self, id: u64) {
-            let _ = self.tx.send(Ask::Project(id));
+        /// the song as a project to open in claudius, with the release the page keeps (`web::Link::project`)
+        pub fn project(&mut self, id: u64, release: Option<(&ReleaseDetails, Option<&[u8]>)>) {
+            let _ = self.tx.send(Ask::Project(id, release.map(|(d, a)| (d.clone(), a.map(<[u8]>::to_vec)))));
+        }
+
+        /// the artwork said and shown (`web::Link::artwork`)
+        pub fn artwork(&mut self, version: u64, artwork: &[u8]) {
+            let _ = self.tx.send(Ask::Artwork(version, artwork.to_vec()));
         }
 
         pub fn take(&mut self) -> Vec<Heard> {
@@ -550,6 +609,24 @@ mod tests {
         let why = "bass changed its sound: the next render plays it";
         let refused = heard(&json!({ "window": { "refused": why } }).to_string(), None, None);
         assert!(matches!(refused.as_slice(), [Heard::WindowRefused(w)] if w == why), "none to be had");
+        // the artwork said, with its preview, or why it is none
+        let said = json!({ "artwork": { "version": 3, "label": "8 × 8 PNG" } }).to_string();
+        let shown = heard(&said, None, Some(b"\x89PNG".to_vec()));
+        assert!(matches!(shown.as_slice(), [Heard::Artwork { version: 3, result: Ok((l, p)) }]
+                if l == "8 × 8 PNG" && p == b"\x89PNG"));
+        let none = heard(&json!({ "artwork": { "version": 4, "error": "no picture" } }).to_string(), None, None);
+        assert!(matches!(none.as_slice(), [Heard::Artwork { version: 4, result: Err(why) }] if why == "no picture"));
+        // a project opened: the release it carries, its artwork the bytes, before the answer
+        let release = json!({ "artist": "Mira", "title": "Glass Garden" });
+        let opened = json!({ "what": "open", "reply": reply, "state": state, "release": release }).to_string();
+        let read = heard(&opened, None, Some(b"cover".to_vec()));
+        assert!(
+            matches!(read.as_slice(), [Heard::Release { details, artwork: Some(a) }, Heard::Answer { .. }]
+                if details.artist == "Mira" && a == b"cover"),
+            "the release, then the answer"
+        );
+        let plain = json!({ "what": "open", "reply": reply, "state": state }).to_string();
+        assert!(matches!(heard(&plain, None, None).as_slice(), [Heard::Answer { .. }]), "none without one");
         assert!(heard("not json", None, None).is_empty());
     }
 }
