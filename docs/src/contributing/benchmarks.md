@@ -115,5 +115,13 @@ results become the next baseline.
   as guards. The 2,590 real songs measure 23 genres, 15 songs or more in each half; amapiano, phonk and synthwave have
   no honest tag, and hardstyle and reggaeton too few songs. The real songs' embeddings are not kept here: the songs'
   licences are the artists' own.
+- **The stems**: `cargo run --release -p earshot --example eval_stems -- prepare SOURCES.tsv DIR` mixes each sung
+  excerpt of VocalSet (CC BY 4.0, twenty singers) over an instrumental clip of the Free Music Archive, at a level drawn
+  from -5 to +1 dB against it, so that the voice and the band in each mix are known; `run DIR wiener:1 OUT tune` takes
+  each mix apart and writes a line for `bench compare` for each: the vocals' uSDR against the voice (what a change to
+  the separation is made to raise), the accompaniment's against the band (a guard), and the seconds it took (shown).
+  The halves are the singers: odd-numbered ones tune, even-numbered ones confirm. A classical singer's straight or
+  vibrato voice is not a pop voice with its effects, so a gain here says the separation took a voice apart better, not
+  yet by how much in a pop song.
 - **The analysis of sections and of where a cut falls**: the examples `eval_structure` (JamendoLyrics and SALAMI) and
   `eval_cuts` (JamendoLyrics), which print their measures.

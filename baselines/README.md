@@ -12,6 +12,8 @@ benchmark's file here with its own results, so each file is what `main` does tod
 | `genres-confirm.jsonl` | The same, the held-out half: seeds 101 to 120 against the odd shards | `eval_genres run REAL --beats BEATS --seeds 101..120 --half confirm` |
 | `remakes-trip_hop-flip-tune.jsonl` | Remakes against real music, the tuning half: 40 songs of the even shards flipped into trip hop (seeds 1 and 2), each heard against the real trip hop songs of those shards | `eval_genres remake REAL --sources DIR --genre trip_hop --how flip --seeds 1..2 --half tune --most 40 --primary typical,slowed` |
 | `remakes-trip_hop-flip-confirm.jsonl` | The same, the held-out half: 40 songs of the odd shards, seeds 101 and 102 | `eval_genres remake REAL --sources DIR --genre trip_hop --how flip --seeds 101..102 --half confirm --most 40 --primary typical,slowed` |
+| `stems-tune.jsonl` | The stems on mixes whose parts are known, the tuning half: 66 sung excerpts of VocalSet's odd-numbered singers, each 10 s over 10 s of an instrumental clip of the Free Music Archive, the vocals and the accompaniment each scored against what went into the mix (uSDR) | `eval_stems prepare SOURCES.tsv DIR` (`SOURCES.tsv`: VocalSet 1.1's sung excerpts, its "spoken" ones left out, then the clips of FMA small's parquet shards 0 to 2 marked instrumental under a Creative Commons licence that allows derivatives), then `eval_stems run DIR wiener:1 OUT tune` |
+| `stems-confirm.jsonl` | The same, the held-out half: 50 excerpts of the even-numbered singers, none of whom is in the tuning half | `eval_stems run DIR wiener:1 OUT held-out` |
 
 Compare an experiment with a baseline:
 

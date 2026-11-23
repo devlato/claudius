@@ -31,6 +31,7 @@ needs it, and none of them writes music: they listen, tag and read
 | `earshot` | [earshot](https://github.com/Leonxlnx/earshot), the Python library of "ears" for code: its models run on ONNX Runtime, its signal processing (mel front ends, loudness, onsets, the beat grid) written again in Rust | MIT |
 | `ludwie` (`dsp::stretch`) | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.1 and the STFT of its linear library, by Geraint Luff / Signalsmith Audio: the time-stretch and pitch-shift every recording plays through, in the app and the browser | MIT |
 | `whistle` | Cactus's JAX reference for Whistle ([cactus-compute/cactus](https://github.com/cactus-compute/cactus) at `bafcf73`: `whistle.py`, `architecture.py`, `export.py`, `quantize.py`) and the engine's behaviour Cactus documents | Apache-2.0 |
+| `earshot`'s stems | [norbert](https://github.com/sigsep/norbert)'s `wiener` and its expectation-maximization, the multichannel Wiener filter Spleeter's MWF option runs | MIT |
 
 ludwie's patterns follow [TidalCycles](https://tidalcycles.org)' and [Strudel](https://strudel.cc)'s mini-notation
 and spread Euclidean rhythms with Bjorklund's algorithm as they run it ([design 0004](design/0004-script-language.md)):
@@ -111,6 +112,16 @@ uses it.
 - Smith, Burgoyne, Fujinaga, De Roure & Downie (2011), "Design and creation of a large-scale database of structural
   annotations", ISMIR 2011, and its annotations, SALAMI ([CC0](https://github.com/DDMAL/salami-data-public)), which
   measure where the analysis hears sections start and what they are.
+
+- Nugraha, Liutkus & Vincent (2016), "Multichannel audio source separation with deep neural networks", *IEEE/ACM
+  Transactions on Audio, Speech, and Language Processing* 24(9):
+  [doi:10.1109/TASLP.2016.2580946](https://doi.org/10.1109/TASLP.2016.2580946). The Wiener filter the stems share a
+  recording by.
+- Wilkins, Seetharaman, Wahl & Pardo (2018), "VocalSet: A Singing Voice Dataset", ISMIR 2018:
+  [doi:10.5281/zenodo.1442513](https://doi.org/10.5281/zenodo.1442513), CC BY 4.0. Its singers' sung excerpts, over
+  instrumentals of the Free Music Archive (Defferrard, Benzi, Vandergheynst & Bresson (2017), "FMA: A Dataset for Music
+  Analysis", ISMIR 2017: [arXiv:1612.01840](https://arxiv.org/abs/1612.01840)), measure how cleanly the stems take a
+  voice apart ([Benchmarks](contributing/benchmarks.md)).
 
 ### Sampling a recording
 
