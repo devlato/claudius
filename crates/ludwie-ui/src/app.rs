@@ -833,7 +833,10 @@ impl Studio {
                 }
                 // a scripted run ends without asking about changes not saved
                 Step::Exit => {
-                    self.view.closing = panels::Closing::Done;
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        self.view.closing = panels::Closing::Done;
+                    }
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
@@ -1476,7 +1479,12 @@ impl Studio {
                 self.view.closing = Closing::Done;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            Closing::Saving if asked => ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose),
+            // the copy's command sent: closed once it has gone out to ludwie
+            Closing::Dropping if self.out.is_empty() && self.inflight == 0 => {
+                self.view.closing = Closing::Done;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Closing::Saving | Closing::Dropping if asked => ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose),
             _ => {}
         }
     }
@@ -1490,7 +1498,7 @@ impl Studio {
         }
         let title = self.state.song.as_ref().map_or_else(|| "The song".to_string(), |s| format!("“{}”", s.title));
         egui::Window::new("Save the changes?")
-            .id(egui::Id::new("closing"))
+            .id(egui::Id::unique("closing"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
@@ -1505,8 +1513,9 @@ impl Studio {
                         self.view.closing = Closing::Saving;
                     }
                     if ui.button("Don't save").on_hover_text("close, and let the changes go").clicked() {
-                        self.view.closing = Closing::Done;
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        // and the copy kept against a crash goes too, so the next start does not offer it
+                        self.out.push(Command::DropCopy {});
+                        self.view.closing = Closing::Dropping;
                     }
                     if ui.button("Cancel").on_hover_text("keep the window open").clicked() {
                         self.view.closing = Closing::No;

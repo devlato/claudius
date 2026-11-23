@@ -70,5 +70,5 @@ quitting would be saved over the work it changed.
   ludwie opens as one, and every later ludwie reads these folders (0016).
 - A `.ludwie` file opened twice makes two projects. That is the price of never writing over the file.
 - Recovery writes the song every two minutes while it has changes: the score is small, the takes are written once.
-- Until item 6, one process still holds one song: opening a project closes the one that was open, after asking to
-  save it when it has changes.
+- Until item 6, one process still holds one song. Opening a project or starting a new song puts the open one in the
+  history, where undo brings it back, so the studio asks to save changes only when the app closes.

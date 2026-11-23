@@ -507,13 +507,17 @@ pub enum AddKind {
 }
 
 /// The window closing while the song has changes not saved (design 0026): not asked to, being asked about it, saving
-/// before it closes, or let close.
+/// before it closes, taking the copy kept against a crash away before it closes, or let close. Only the app's window
+/// asks: a browser keeps nothing to ask about.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Closing {
     #[default]
     No,
     Asking,
     Saving,
+    /// let go of the changes: the copy kept against a crash being taken away first
+    Dropping,
     Done,
 }
 
@@ -559,6 +563,7 @@ pub struct View {
     /// a file of ludwie's to save, from the export menu in the app: its path on ludwie and the name to save it as
     pub save_file: Option<(String, String)>,
     /// the window closing while the song had changes not saved: asked about, saving first, or let go (design 0026)
+    #[cfg(not(target_arch = "wasm32"))]
     pub closing: Closing,
     /// the script reference (markdown from `/api/reference`), its window, and whether it is on its way
     pub reference: Option<String>,
@@ -687,6 +692,7 @@ impl Default for View {
             download: None,
             project_file: false,
             save_file: None,
+            #[cfg(not(target_arch = "wasm32"))]
             closing: Closing::No,
             reference: None,
             reference_open: false,

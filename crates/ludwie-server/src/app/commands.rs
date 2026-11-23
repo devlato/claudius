@@ -325,6 +325,13 @@ impl App {
             }
             Command::Load { path } => self.load(Path::new(&path)),
             Command::Recover { keep } => self.recover(keep),
+            Command::DropCopy {} => {
+                if let Some(copy) = self.copy.get() {
+                    copy.clear();
+                }
+                self.lock().recovered = None;
+                ok("the song's copy against a crash is taken away: its changes were let go of", self.version())
+            }
             Command::OpenText { name, text } => self.open_text(&name, &text, None),
             Command::Save { path, stems } => self.save(path.map(PathBuf::from), stems),
             Command::RenameSong { title } => self.rename(&title),
