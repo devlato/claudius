@@ -1226,9 +1226,8 @@ fn from_genre(ui: &mut Ui, cx: &mut Cx) {
         genre_cards(ui, "new_song", genres, &f.genre, &mut f.genre_search, &mut false, &mut cx.view.search)
         && f.genre != g
     {
-        f.genre = g;
-        // each genre samples as it does until asked otherwise
-        f.sampled = None;
+        // the card's genre leads the song, and is no longer among those fused with it if it was
+        f.lead(g);
     }
     ui.add_space(6.0);
     let more = match options_set(f) {
@@ -1624,9 +1623,7 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
                             && f.genre != g.name
                         {
                             // the genre the remake is in leads it, and is no longer among those fused with it
-                            f.genre = g.name.clone();
-                            f.with.retain(|w| *w != g.name);
-                            f.sampled = None;
+                            f.lead(g.name.clone());
                         }
                     }
                 });

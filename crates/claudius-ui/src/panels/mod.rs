@@ -338,6 +338,14 @@ impl NewSongForm {
         self.with = parts.map(String::from).collect();
     }
 
+    /// `genre` leading the song, no longer among those fused with it if it was (as Change the genre's `lead`), and
+    /// sampling as that genre does until asked otherwise
+    pub fn lead(&mut self, genre: String) {
+        self.with.retain(|g| *g != genre);
+        self.genre = genre;
+        self.sampled = None;
+    }
+
     /// whether the song is built on samples, as the dialog shows it: as asked, else as the genre is by default
     pub fn sampling_on(&self, genres: &[GenreInfo]) -> bool {
         let sampling = genres.iter().find(|g| g.name == self.genre).and_then(|g| g.sampling.as_ref());
@@ -1193,6 +1201,17 @@ mod tests {
             names: names.iter().map(|n| n.to_string()).collect(),
             by_meaning,
         }
+    }
+
+    #[test]
+    fn a_genre_chosen_to_lead_a_new_song_leaves_the_fusion_and_stays_out_of_it_when_another_leads() {
+        let mut f = View::default().new_song;
+        f.set_genre("house+trip_hop+idm");
+        f.sampled = Some(true);
+        f.lead("trip_hop".into());
+        assert_eq!((f.genre_name(), f.sampled), ("trip_hop+idm".to_string(), None), "it leads, once");
+        f.lead("dnb".into());
+        assert_eq!(f.genre_name(), "dnb+idm", "the earlier lead does not come back into the fusion");
     }
 
     #[test]
