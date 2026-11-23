@@ -310,12 +310,18 @@ pub struct Change {
 /// bars before its beat stops for good where that is sooner (the most the next song's intro runs under it: `hand_over`),
 /// never before its middle; the bar it starts on
 pub fn leaving(a: &Song) -> u32 {
+    let end = beat_ends(a);
+    let from = if end < a.bars { stopping(a).min(end.saturating_sub(HAND_OVER_MOST)) } else { stopping(a) };
+    from.max(a.bars.div_ceil(2))
+}
+
+/// where `a` stops for an echo or a record stop, which hand no beat over: its outro when it has one of 8 bars or more,
+/// else its last 16 bars, never before its middle, so that the hook plays to its end; the bar it is on
+fn stopping(a: &Song) -> u32 {
     let from = match a.sections.last() {
         Some((start, bars, kind, _)) if kind == "outro" && *bars >= 8 => *start,
         _ => a.bars.saturating_sub(16),
     };
-    let end = beat_ends(a);
-    let from = if end < a.bars { from.min(end.saturating_sub(HAND_OVER_MOST)) } else { from };
     from.max(a.bars.div_ceil(2))
 }
 
@@ -342,7 +348,10 @@ pub fn change(a: &Song, b: &Song, how: How, soonest: usize) -> Change {
         return c;
     }
     let bar = a.bar();
-    let from = (leaving(a) as f64 * bar) as usize;
+    // a blend may begin where the next intro runs under the last of the beat; an echo or a stop cuts where the song ends
+    // its hook
+    let leave = if how == How::Blend { leaving(a) } else { stopping(a) };
+    let from = (leave as f64 * bar) as usize;
     let at_bar = (soonest.max(from) as f64 / bar - 1e-6).ceil();
     let at = (at_bar * bar).round() as usize;
     let left = a.bars as i64 - at_bar as i64;
@@ -810,6 +819,11 @@ mod tests {
         let a = with_beat(song(55.0, 120.0, 64, vec![(0, 8, "intro"), (8, 48, "hook"), (56, 8, "outro")]), &["hook"]);
         let b = with_beat(song(82.0, 120.0, 64, vec![(0, 4, "intro"), (4, 60, "verse")]), &["verse"]);
         assert_eq!(leaving(&a), 48, "8 bars before the beat ends, the most an intro runs under it");
+        // an echo or a record stop hands no beat over: it stops the song where its hook ends, not 8 bars into it (an
+        // echo's change starts a beat before its cut, the hook's last beat fed into the echo)
+        assert_eq!(change(&a, &b, How::Brake, 0).at, (56.0 * bar) as usize, "a record stop where the hook ends");
+        let echo = change(&a, &b, How::Echo, 0);
+        assert_eq!(echo.at + (bar / 4.0) as usize, (56.0 * bar) as usize, "an echo cut where the hook ends");
         let c = change(&a, &b, How::Blend, 0);
         assert_eq!(c.at, (52.0 * bar) as usize, "4 bars before the first's beat ends on bar 56");
         assert_eq!(
