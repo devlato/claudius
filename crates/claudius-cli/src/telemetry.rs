@@ -146,6 +146,10 @@ fn send(url: &str, body: &Value, timeout: Duration) {
     let _ = agent.post(url).content_type("application/json").send(body.to_string());
 }
 
+/// The commands not counted: `telemetry` itself, and `thumbnail`, which a file manager runs for each project it shows,
+/// no use of claudius's by the person.
+pub const UNCOUNTED: [&str; 2] = ["telemetry", "thumbnail"];
+
 /// sends an event when statistics are on and this one has not gone out today; it never waits, and never fails
 pub fn record(event: &'static str, command: &str, detail: &str) {
     send_event(event, command, detail, 1.0);
@@ -320,7 +324,7 @@ mod tests {
         let commands: Vec<String> = <crate::args::Cli as clap::CommandFactory>::command()
             .get_subcommands()
             .map(|c| c.get_name().to_string())
-            .filter(|n| n != "telemetry")
+            .filter(|n| !UNCOUNTED.contains(&n.as_str()))
             .collect();
         assert!(commands.len() > 15);
         for c in commands {

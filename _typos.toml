@@ -23,6 +23,7 @@ stlye = "stlye"       # a misspelled option in a test of the error it gives
 tak = "tak"           # TAK, a lossless audio format, as ffmpeg names its demuxer
 teh = "teh"           # a slip the palette reads as "the", in its tests and docs
 thr = "thr"           # threshold
+thumbnailers = "thumbnailers" # programs a Linux file manager runs to draw a file's thumbnail (freedesktop's .thumbnailer files)
 tpe = "tpe"           # TPE1, ID3's frame for the artist
 trak = "trak"         # a misspelled function in an example of an error
 vai = "vai"           # Portuguese "goes", in song names (titles.rs: "Vai Descendo")

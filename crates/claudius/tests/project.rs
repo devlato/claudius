@@ -229,3 +229,33 @@ fn a_song_packs_the_files_it_plays_and_leaves_a_packs_where_it_is() {
     assert!(opened_dir.join("takes/vox.flac").is_file() && opened_dir.join("samples/kick-2.flac").is_file());
     std::fs::remove_file(&pack).ok();
 }
+
+#[test]
+fn a_projects_cover_is_read_without_the_rest_of_it() {
+    let bp = sampled();
+    let r = publish::Release { artist: "Mira".into(), ..Default::default() };
+    let cover = b"\xFF\xD8\xFF the cover".to_vec();
+    let mut files = vec![("samples/drums/kick.flac".to_string(), tone())];
+    files.extend(publish::project_files(&r, Some(&cover)).unwrap());
+    let zip = song::pack_project(&bp, &files).unwrap();
+    assert_eq!(publish::project_cover(std::io::Cursor::new(&zip)), Some(cover.clone()));
+    // zipped again by hand in a folder of its name, as Finder zips one
+    // the kick, then release.json and the cover as `project_files` gives them
+    let (json, kick) = (&files[1].1, &files[0].1);
+    assert_eq!((files[1].0.as_str(), files[2].0.as_str()), ("release.json", "artwork.jpg"));
+    let rezipped = zip_of(&[
+        ("my-song/blueprint.json", bp.to_json().as_bytes()),
+        ("my-song/samples/drums/kick.flac", kick),
+        ("my-song/release.json", json),
+        ("my-song/artwork.jpg", &cover),
+    ]);
+    assert_eq!(publish::project_cover(std::io::Cursor::new(&rezipped)), Some(cover));
+    // none without a cover, with one named outside the project, or for what is no zip
+    let plain = song::pack_project(&bp, &files[..1]).unwrap();
+    assert_eq!(publish::project_cover(std::io::Cursor::new(&plain)), None);
+    let outside = serde_json::to_vec(&publish::Release { artwork: Some("../x.jpg".into()), ..r }).unwrap();
+    let named =
+        song::pack_project(&bp, &[("release.json".into(), outside), ("x.jpg".into(), b"\xFF\xD8\xFF".to_vec())]);
+    assert_eq!(publish::project_cover(std::io::Cursor::new(&named.unwrap())), None);
+    assert_eq!(publish::project_cover(std::io::Cursor::new(b"not a zip")), None);
+}

@@ -347,7 +347,7 @@ you have given anything: the details in `release.json` and the cover beside it, 
 
 [Install claudius](install.md), then double-click the file, **Open** it in the studio, or have an assistant `open` it:
 the installed app is the one to open a `.claudius` file, in the Finder, in Explorer, and on a Linux desktop the .deb or
-the .rpm installed it on. claudius unpacks
+the .rpm installed it on, whose file manager shows a project that carries a cover by its cover. claudius unpacks
 it into a song folder of its own under `~/Music/claudius`, named after the file, and opens the song there, playing
 the samples the file brought, and with the release it carries in Publish. From then on it is a song like any other: it
 saves into that folder, and credits the

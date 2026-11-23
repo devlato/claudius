@@ -28,7 +28,9 @@ ln -s /Applications/Claudius.app/Contents/MacOS/claudius-packs ~/.local/bin/clau
 
 Every release has packages for x86_64 and ARM64 Linux with glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39
 and later). Each puts the programs in `/usr/bin`, the web studio in `/usr/share/claudius/web`, and **Claudius** in
-your desktop's app menu, which opens the studio. Download the one for your system from the [latest
+your desktop's app menu, which opens the studio. Your file manager then opens a `.claudius` project with Claudius, and
+shows one that carries a cover by its cover ([`claudius thumbnail`](../guide/cli.md#claudius-thumbnail)). Download the
+one for your system from the [latest
 release](https://github.com/devlato/claudius/releases/latest):
 
 ```sh

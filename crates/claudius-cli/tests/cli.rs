@@ -281,3 +281,30 @@ fn mcp_over_stdio_lists_and_runs_tools() {
     drop(stdin);
     let _ = child.wait();
 }
+
+#[test]
+fn thumbnail_writes_a_projects_cover_and_fails_for_one_without() {
+    let dir = temp_dir("thumbnail");
+    let mut cover = Vec::new();
+    image::RgbImage::from_pixel(600, 400, image::Rgb([200, 40, 90]))
+        .write_to(&mut std::io::Cursor::new(&mut cover), image::ImageFormat::Png)
+        .unwrap();
+    let bp = claudius::compose::generate(&claudius::genres::get("house").unwrap(), 3, &Default::default(), None);
+    let release = claudius::publish::Release { artist: "Mira".into(), ..Default::default() };
+    let files = claudius::publish::project_files(&release, Some(&cover)).unwrap();
+    std::fs::write(dir.join("with.claudius"), claudius::song::pack_project(&bp, &files).unwrap()).unwrap();
+    claudius().arg("thumbnail").arg(dir.join("with.claudius")).arg(dir.join("with.png")).arg("128").assert().success();
+    let shown = image::open(dir.join("with.png")).unwrap();
+    assert!(shown.width() == 128 && (80..=90).contains(&shown.height()), "{}x{}", shown.width(), shown.height());
+
+    std::fs::write(dir.join("without.claudius"), claudius::song::pack_project(&bp, &[]).unwrap()).unwrap();
+    claudius()
+        .arg("thumbnail")
+        .arg(dir.join("without.claudius"))
+        .arg(dir.join("without.png"))
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("carries no cover"));
+    assert!(!dir.join("without.png").exists(), "nothing is written");
+    std::fs::remove_dir_all(&dir).ok();
+}

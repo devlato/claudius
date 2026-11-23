@@ -68,7 +68,7 @@ When they are on, claudius sends four kinds of events, each at most once a day:
 
 | event | when | detail |
 |---|---|---|
-| `started` | a command starts: `studio`, `serve`, `mcp`, `make` and the rest | none |
+| `started` | a command starts: `studio`, `serve`, `mcp`, `make` and the rest (not `thumbnail`, which a file manager runs for each project it shows) | none |
 | `setup` | `claudius setup`, or the studio's pack download, ends | `ok`, `models` (the models did not download), or `packs:<name>` (the first pack that did not install) |
 | `panic` | claudius stops on a panic, a bug | the file and line, such as `claudius/src/render.rs:123`, never the message |
 | `perf` | claudius renders a song, listens to one with the ears, or decodes a recording | `render`, `ears` or `decode`, and in `value` how fast: seconds of audio a second, to two figures (`38`: it rendered a minute of song in about a second and a half) |
@@ -117,7 +117,7 @@ Deleting the file is the same as never having answered.
 ## For maintainers
 
 - `node telemetry/test.mjs` checks that the Worker takes what claudius sends and refuses everything else; a test in
-  `claudius-cli` checks that it knows every command.
+  `claudius-cli` checks that it knows every command counted (all but `telemetry` and `thumbnail`).
 - `npx wrangler deploy` in `telemetry/` publishes it. Analytics Engine has to be enabled on the Cloudflare account once,
   in the dashboard.
 - `scripts/telemetry-report.sh [days]` sums the events of the last 30 days (or `days`) by event, command, version and
