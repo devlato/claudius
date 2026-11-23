@@ -59,7 +59,7 @@ const PHRASES_IN_A_BROWSER: &str = "In a browser ludwie hears the voice inside t
      are rough, many shorter than a sung line. The desktop app takes the voice apart from the band first and finds its \
      phrases whole.";
 /// where the desktop app is downloaded
-const GET_THE_APP: &str = "https://ludwie.com/#install";
+pub(super) const GET_THE_APP: &str = "https://ludwie.com/#install";
 
 /// How often a phrase comes round in its sections (`Command::KeepPieces`'s `every`): none as the song suits, by its
 /// genre and what plays there; each with its words on the window and what it does.
