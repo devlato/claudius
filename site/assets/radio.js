@@ -335,6 +335,8 @@ async function written(spec, ms, preview) {
 
 let ctx = null;
 let master = null;
+// the station's level under an original that plays (`playOriginal`): down while one plays, back after
+let duck = null;
 let echo = null;
 let engine = null;
 
@@ -342,7 +344,9 @@ function wire() {
   ctx = new AudioContext({ latencyHint: "playback" });
   master = ctx.createGain();
   master.gain.value = muted ? 0 : Number($("volume").value);
-  master.connect(ctx.destination);
+  duck = ctx.createGain();
+  master.connect(duck);
+  duck.connect(ctx.destination);
   // the echo a song goes out on: a delay feeding back on itself, darker each time round
   const into = ctx.createGain();
   const delay = ctx.createDelay(4);
@@ -834,8 +838,7 @@ function tick() {
     bar.style.width = `${width}%`;
   }
   show("now-time", `${clock(at)} / ${clock(onAir.seconds)}`);
-  const sampled = credits(onAir);
-  show("now-samples", sampled ? `Samples ${sampled}` : "");
+  sampledList(onAir);
   if (next) {
     const d = next.deck;
     const how = next.blend ? "mixes in" : "comes in";
@@ -860,10 +863,84 @@ function studio(d) {
   return `/studio/?mock&${q}`;
 }
 
-/** what the song on deck `d` samples, as its credits say it: "title" by creator, licence */
-function credits(d) {
-  const licence = (f) => (f.license === "cc0" ? "CC0 1.0" : `CC BY ${f.license_version || ""}`.trim());
-  return (d.samples || []).map(({ found: f }) => `"${f.title}" by ${f.creator}, ${licence(f)}`).join("; ");
+/** a recording's licence as its credit names it: CC0 1.0, or CC BY and its version */
+const licence = (f) => (f.license === "cc0" ? "CC0 1.0" : `CC BY ${f.license_version || ""}`.trim());
+
+// the original that plays, by the button of its row: its recording's id, the audio and the button
+let original = null;
+
+/** The recordings the song on deck `d` samples, a row each, under the song on air: a button that plays the original,
+ *  its title linked to its page, its creator, its licence linked to its terms, and what the song took it for, as its
+ *  licence asks it credited. Drawn again only when the song on air changes, which stops an original playing. */
+function sampledList(d) {
+  const samples = d.samples || [];
+  const list = $("sampled-list");
+  const key = samples.map(({ found }) => found.id).join(" ");
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
+  stopOriginal();
+  list.replaceChildren(...samples.map(({ role, found }) => sampledRow(role, found)));
+  $("sampled").hidden = samples.length === 0;
+}
+
+/** a row of the samples list (`sampledList`) for recording `f`, which the song took for `role` */
+function sampledRow(role, f) {
+  const li = document.createElement("li");
+  const play = document.createElement("button");
+  play.type = "button";
+  play.className = "radio-original";
+  play.textContent = "Play";
+  play.setAttribute("aria-pressed", "false");
+  play.setAttribute("aria-label", `Play the original of “${f.title}”`);
+  play.addEventListener("click", () => playOriginal(f, play));
+  const link = (href, text) => {
+    if (!href) return document.createTextNode(text);
+    const a = document.createElement("a");
+    a.href = href;
+    a.textContent = text;
+    a.target = "_blank";
+    a.rel = "noopener";
+    return a;
+  };
+  const credit = document.createElement("span");
+  credit.className = "radio-credit";
+  credit.append(link(f.page, `“${f.title}”`), ` by ${f.creator}, `, link(f.license_url, licence(f)));
+  if (role) {
+    const took = document.createElement("span");
+    took.className = "radio-role";
+    took.textContent = role;
+    credit.append(" ", took);
+  }
+  li.append(play, credit);
+  return li;
+}
+
+/** recording `f`'s original played by its row's button `button`, the station faded down under it until it ends or the
+ *  button stops it; the same button again stops it, and another original stops the one playing */
+function playOriginal(f, button) {
+  const same = original && original.id === f.id;
+  stopOriginal();
+  if (same) return;
+  const audio = new Audio(`/studio/samples/${f.audio}`);
+  original = { id: f.id, audio, button };
+  button.setAttribute("aria-pressed", "true");
+  button.textContent = "Stop";
+  if (duck && ctx) duck.gain.setTargetAtTime(0.15, ctx.currentTime, 0.1);
+  audio.addEventListener("ended", stopOriginal);
+  audio.play().catch(() => {
+    stopOriginal();
+    status(`The original of “${f.title}” could not play`);
+  });
+}
+
+/** the original playing stopped, its button as it was, and the station back up */
+function stopOriginal() {
+  if (!original) return;
+  original.audio.pause();
+  original.button.setAttribute("aria-pressed", "false");
+  original.button.textContent = "Play";
+  original = null;
+  if (duck && ctx) duck.gain.setTargetAtTime(1, ctx.currentTime, 0.15);
 }
 
 /** the next song in now, on the playing one's next beat; or, while it is still being written, as soon as it is */
@@ -1093,9 +1170,10 @@ async function tuneIn() {
 
 /** what a start that failed set up, let go of, so that Tune in starts the station afresh rather than pausing silence */
 function reset() {
+  stopOriginal();
   if (engine) engine.worker.terminate();
   if (ctx) ctx.close();
-  engine = ctx = master = echo = null;
+  engine = ctx = master = duck = echo = null;
   onAir = next = planned = null;
   // nothing is being written any more: Next says again what it says before Tune in
   show("next", "Written once you press play.");

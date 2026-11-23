@@ -20,6 +20,81 @@ pub struct RadioView {
     /// whether the studio's own player played when last looked: the song started there pauses the radio
     #[cfg(not(target_arch = "wasm32"))]
     studio_played: bool,
+    /// the original of a recording the song on air samples, heard over the station from the window's list
+    #[cfg(not(target_arch = "wasm32"))]
+    original: Original,
+}
+
+/// how much of its volume the station plays while an original plays over it, as the site's radio has it
+#[cfg(not(target_arch = "wasm32"))]
+const DUCK: f32 = 0.15;
+
+/// The originals of the recordings the song on air samples, heard one at a time, each from its row: the file the free
+/// library gave, played over the station, which plays quieter meanwhile and comes back up when it ends.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+struct Original {
+    player: Option<crate::audio::Player>,
+    /// the recording that plays, or is on its way to (`freesound:629052`)
+    playing: Option<String>,
+    /// the recordings of the song whose list shows, by their ids: another song's list stops the original
+    list: Vec<String>,
+    /// why the last one could not play
+    error: Option<String>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Original {
+    /// plays the original of `s` over the station `r`, or stops it when it plays already
+    fn toggle(&mut self, ctx: &egui::Context, r: &crate::radio::Radio, s: &crate::radio::Sampled) {
+        let again = self.playing.as_deref() == Some(s.found.id.as_str());
+        self.stop(r);
+        self.error = None;
+        if again {
+            return;
+        }
+        let Some(file) = &s.file else { return };
+        let bytes = match std::fs::read(file) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                self.error = Some(format!("The original of \u{201c}{}\u{201d} could not be read: {e}", s.found.title));
+                return;
+            }
+        };
+        let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let picked = crate::pick::Picked { name, bytes, folder: None };
+        let player = self.player.get_or_insert_with(|| crate::audio::Player::new(ctx));
+        player.load(crate::audio::Source::File(std::sync::Arc::new(picked)), false);
+        player.play();
+        r.set_duck(DUCK);
+        self.playing = Some(s.found.id.clone());
+    }
+
+    /// stops the original that plays, and the station plays at its volume again
+    fn stop(&mut self, r: &crate::radio::Radio) {
+        if let Some(p) = self.player.as_mut() {
+            p.stop();
+        }
+        if self.playing.take().is_some() {
+            r.set_duck(1.0);
+        }
+    }
+
+    /// once a frame: the original's audio taken up once decoded, and the station back up when it has played to its
+    /// end or could not play; whether one still plays
+    fn tick(&mut self, r: &crate::radio::Radio) -> bool {
+        let Some(p) = self.player.as_mut() else { return false };
+        p.tick();
+        if self.playing.is_some() {
+            if let Some(e) = p.error() {
+                self.error = Some(format!("The original could not play: {e}"));
+                self.stop(r);
+            } else if !p.is_loading() && !p.is_playing() {
+                self.stop(r);
+            }
+        }
+        self.playing.is_some()
+    }
 }
 
 impl RadioView {
@@ -47,6 +122,10 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
         .show(ctx, |ui| body(ui, cx));
     if !open {
         cx.view.radio.open = false;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(r) = cx.view.radio.radio.as_ref() {
+            cx.view.radio.original.stop(r);
+        }
     }
 }
 
@@ -58,11 +137,22 @@ fn follow(ctx: &egui::Context, cx: &mut Cx) {
     let Some(r) = v.radio.as_mut() else { return };
     r.tick();
     let studio = cx.player.is_playing();
-    if studio && !v.studio_played && r.playing() {
-        r.toggle();
+    if studio && !v.studio_played {
+        if r.playing() {
+            r.toggle();
+        }
+        v.original.stop(r);
     }
     v.studio_played = studio;
-    if r.tuned() && (r.playing() || r.downloading() || r.coming().is_some()) {
+    // an original belongs to the song on air: the next song's list stops it
+    let list: Vec<String> =
+        r.on_air().map(|(i, ..)| i.sampled.iter().map(|s| s.found.id.clone()).collect()).unwrap_or_default();
+    if list != v.original.list {
+        v.original.stop(r);
+        v.original.list = list;
+    }
+    let original = v.original.tick(r);
+    if original || r.tuned() && (r.playing() || r.downloading() || r.coming().is_some()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
     }
 }
@@ -90,7 +180,8 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
     use crate::theme::{self, TEXT_DIM};
     use crate::widgets;
     let ctx = ui.ctx().clone();
-    let r = cx.view.radio.radio.get_or_insert_with(|| Radio::new(Some(ctx)));
+    let r = cx.view.radio.radio.get_or_insert_with(|| Radio::new(Some(ctx.clone())));
+    let original = &mut cx.view.radio.original;
     if let Some(e) = r.error() {
         ui.label(RichText::new(e).color(crate::theme::BAD));
     }
@@ -104,6 +195,7 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
         "Play"
     };
     let mut toggled = false;
+    let mut hear = None;
     egui::Frame::new().fill(theme::RAISED.into()).corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -127,9 +219,6 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
                         progress(ui, (at / secs.max(1.0)) as f32);
                         let time = format!("{} / {}", crate::mock::fmt_time(at), crate::mock::fmt_time(secs));
                         ui.label(RichText::new(time).size(11.0).monospace().color(TEXT_DIM));
-                        for credit in &info.sampled {
-                            ui.label(RichText::new(format!("Samples {credit}")).size(11.0).color(TEXT_DIM));
-                        }
                     }
                     None => {
                         let words = if r.tuned() { "The first song is being written…" } else { "Not tuned in yet" };
@@ -138,6 +227,11 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
                 }
             });
         });
+        if let Some((info, ..)) = r.on_air().filter(|(i, ..)| !i.sampled.is_empty()) {
+            ui.add_space(8.0);
+            ui.separator();
+            hear = samples(ui, &info.sampled, original);
+        }
         if let Some(next) = r.coming() {
             ui.add_space(8.0);
             ui.separator();
@@ -147,6 +241,9 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
             });
         }
     });
+    if let Some(s) = hear {
+        original.toggle(&ctx, r, &s);
+    }
     if toggled {
         // the radio playing gives the studio's song a rest
         if !r.playing() {
@@ -196,6 +293,54 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
             ui.label(RichText::new(line).size(11.5).color(TEXT_DIM));
         }
     }
+}
+
+/// The recordings the song on air samples, as the site's radio lists them: a button that plays each one's original,
+/// its title linked to where a person reads about it, who made it, its licence linked to its terms, and what the song
+/// plays of it. Returns the recording whose button was pressed.
+#[cfg(not(target_arch = "wasm32"))]
+fn samples(ui: &mut Ui, sampled: &[crate::radio::Sampled], original: &Original) -> Option<crate::radio::Sampled> {
+    use crate::theme::{BAD, TEXT_DIM, TEXT_FAINT};
+    use crate::widgets::{self, Icon};
+    let mut pressed = None;
+    widgets::heading(ui, "Samples in this song");
+    ui.add_space(2.0);
+    for s in sampled {
+        let f = &s.found;
+        ui.horizontal(|ui| {
+            let on = original.playing.as_deref() == Some(f.id.as_str());
+            let (icon, tip) = match (on, s.file.is_some()) {
+                (true, _) => (Icon::Stop, format!("Stop the original of \u{201c}{}\u{201d}", f.title)),
+                (false, true) => (Icon::Play, format!("Play the original of \u{201c}{}\u{201d}", f.title)),
+                (false, false) => (Icon::Play, "The original is no longer on this computer".to_string()),
+            };
+            if widgets::icon_button(ui, icon, 22.0, on, s.file.is_some(), &tip).clicked() {
+                pressed = Some(s.clone());
+            }
+            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.horizontal_wrapped(|ui| {
+                let title = format!("\u{201c}{}\u{201d}", f.title);
+                if f.page.is_empty() {
+                    ui.label(RichText::new(title).color(TEXT));
+                } else {
+                    ui.hyperlink_to(title, &f.page);
+                }
+                ui.label(RichText::new(format!("by {},", f.creator)).color(TEXT_DIM));
+                if f.licence_url.is_empty() {
+                    ui.label(RichText::new(&f.licence_name).color(TEXT_DIM));
+                } else {
+                    ui.hyperlink_to(&f.licence_name, &f.licence_url);
+                }
+                if !s.role.is_empty() {
+                    ui.label(RichText::new(&s.role).size(11.0).color(TEXT_FAINT));
+                }
+            });
+        });
+    }
+    if let Some(e) = &original.error {
+        ui.label(RichText::new(e).size(11.0).color(BAD));
+    }
+    pressed
 }
 
 /// the genres the station keeps to, by family, once its engine has said what it plays: a choice holds from the next

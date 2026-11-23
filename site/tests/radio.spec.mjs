@@ -103,8 +103,18 @@ test.describe("the radio", () => {
       await page.goto("/radio/?genres=trip_hop");
       await page.locator("#tune").click();
       await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 180_000 });
-      // the song on air credits what it samples
-      await expect(page.locator("#now-samples")).toHaveText(/^Samples "Dusty Chords \d+" by someone, CC BY 4\.0/);
+      // the song on air lists what it samples, each credited as its licence asks, its title linked to its page
+      const first = page.locator("#sampled-list li").first();
+      await expect(first).toContainText(/“Dusty Chords \d+” by someone, CC BY 4\.0/);
+      await expect(first.locator("a").first()).toHaveAttribute("href", /^https:\/\/freesound\.org\/s\/\d+\/$/);
+      await expect(first.locator("a").nth(1)).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
+      // and its original plays from its row, and stops again
+      const play = first.locator("button.radio-original");
+      await play.click();
+      await expect(play).toHaveAttribute("aria-pressed", "true");
+      await expect(play).toHaveText("Stop");
+      await play.click();
+      await expect(play).toHaveAttribute("aria-pressed", "false");
       expect(searches).toBeGreaterThan(0);
       // the studio is handed the song with the recordings it sampled, to cut them again
       const q = new URL(await page.locator("#open").getAttribute("href"), baseURL).searchParams;

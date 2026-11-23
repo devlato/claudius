@@ -328,15 +328,80 @@
   opacity: 0.6;
 }
 
-.radio-samples {
-  margin: 10px 0 0;
-  color: var(--text-dim);
+/* the recordings the song on air samples: a row each, the button that plays the original beside its credit */
+
+.radio-sampled {
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.radio-sampled-title {
+  margin: 0 0 8px;
+  color: var(--text-faint);
   font-size: 13px;
+  font-weight: 500;
+}
+
+.radio-sampled-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.radio-sampled-list li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  color: var(--text-dim);
+  font-size: 14px;
   line-height: 1.5;
 }
 
-.radio-samples:empty {
-  display: none;
+.radio-original {
+  flex: none;
+  min-width: 4.5em;
+  height: 28px;
+  padding: 0 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.radio-original:hover {
+  background: var(--raised-hi);
+  border-color: var(--line-hi);
+}
+
+.radio-original[aria-pressed="true"] {
+  color: var(--accent-hi);
+  background: var(--radio-accent-tint);
+  border-color: var(--radio-accent-edge);
+}
+
+.radio-credit a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-hi);
+  text-underline-offset: 3px;
+}
+
+.radio-credit a:hover {
+  text-decoration-color: var(--accent);
+}
+
+.radio-role {
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 /* the controls: one kind of button, each with its icon; a disabled one plainly so */

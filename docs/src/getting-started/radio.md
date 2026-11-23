@@ -82,7 +82,13 @@ the genre's searches for each part it samples, in an order of the song's own. Th
 finds are worth fetching (of a length the part takes, and none whose own words say it was cut from someone's record),
 and cuts them; the song is written on those it cut, for up to 45 seconds while the song before plays (20 for the first,
 which you wait for). A part nothing is found for goes without, and with no search at all the song plays what stands in
-for samples in its genre. What a song samples is credited under it while it is on air.
+for samples in its genre.
+
+What a song samples is listed under it while it is on air, under **Samples in this song**: each recording's title,
+linked to its page in the library, who made it, its licence, linked to the licence's terms, and what the song plays of
+it (a break, a phrase, a texture, a vocal or a bass). The button beside each plays the original recording, and stops it
+when pressed again. While an original plays, the station plays quieter under it, and comes back up when the original
+ends or is stopped; the next song on air stops it too.
 
 ## In the app
 
@@ -96,11 +102,14 @@ turns: playing one pauses the other. It plays on while its window is closed
 In the app the station samples as the studio's songs do: on the recordings gathered on this computer, and a few more
 the radio finds in the free libraries before it writes the song, for up to a minute while the song before plays (20
 seconds for the first song, which you wait for). With no internet it plays what it has gathered,
-or what stands in for samples in its genre. What a song samples is credited under it while it is on air, and **Save
-this song** writes the credits beside the MP3 (`<title>.credits.txt`), as the licences of the recordings ask.
+or what stands in for samples in its genre. What a song samples is listed under it while it is on air, as on the
+site, and its button plays the original as the library gave it, from this computer (a recording that is no longer there
+cannot be played). **Save this song** writes the credits beside the MP3 (`<title>.credits.txt`), as the licences of the
+recordings ask.
 
 The page is `site/radio/index.html` and `site/assets/radio.js`; it drives the engine as the studio demo does (the
 `new_song` command, the renders it sends back), and `site/tests/radio.spec.mjs` checks it goes on air and mixes a song
 into the next (`?soon` starts the first song 20 seconds before it gives way), that a station kept to two genres plays
 only them, hands its song over as an MP3, links it to the studio and skips to the next, and that a trip hop song finds
-its recordings through the search (a stand-in answers it), credits them on air and hands them to the studio.
+its recordings through the search (a stand-in answers it), lists them on air with their credits and links, plays an
+original from its row and hands them to the studio.
