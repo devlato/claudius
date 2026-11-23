@@ -72,8 +72,8 @@ test.describe("files chosen in the browser", () => {
       const analysis = heard(page, "analysis");
       // the New song dialog: Choose a file, Analyze, then Remake (as the open song's genre)
       // the remake asked for once the analysis is back, however long a computer takes over it
-      // the file chosen arrives a few seconds after the dialog opens on a slow computer: the plan acts on it 15 s later
-      const plan = "wait:3;newsong;wait:1;pick:audio;wait:15;listen:analyze;await:analysis;listen:remake;wait:10";
+      // Analyze waits for the file chosen, which comes seconds after the dialog opens on a slow computer
+      const plan = "wait:3;newsong;wait:1;pick:audio;listen:analyze;await:analysis;listen:remake;wait:10";
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
       await choose(page, "audio", recording);
       await expect.poll(() => analysis.join("\n"), { timeout: 60_000 }).toMatch(/\d+\.\d BPM \(pulse clarity/);
@@ -93,8 +93,8 @@ test.describe("files chosen in the browser", () => {
     const { page, close } = await browser();
     try {
       const hears = heard(page, "hears");
-      // as above, 15 s for the file chosen to arrive before the plan listens to it
-      const plan = "wait:3;newsong;wait:1;pick:audio;wait:15;listen:analyze;wait:12;hears:play;wait:4;hears:pause;wait:2";
+      // as above, Analyze waits for the file chosen
+      const plan = "wait:3;newsong;wait:1;pick:audio;listen:analyze;wait:12;hears:play;wait:4;hears:pause;wait:2";
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
       await choose(page, "audio", recording);
       await expect.poll(() => hears.join("\n"), { timeout: 60_000 }).toMatch(/^\d+ BPM in \S+ \S+, \d+ bars, paused on recording at 0\.0 s$/m);

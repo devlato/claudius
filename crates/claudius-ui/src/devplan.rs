@@ -24,7 +24,7 @@
 //! `rec:<start|stop|measure>` (a take, or the latency), `rec:<play|keep|not-now>` (the take back, kept or sent; the
 //! take an assistant asked for turned down), `rec:allow-midi`, `rec:midi:<input>` (a MIDI input chosen),
 //! `rec:grid:<beats>` (its notes' grid, 0 as played), `rec:part:<role|drums>` (what its notes play), `pick:<song|audio|cover|recording>` (a file dialog, as its button opens
-//! one), `listen:<analyze|remake>` (as the New song dialog's buttons), `hears:<play|pause>` (the What claudius hears
+//! one), `listen:<analyze|remake>` (as the New song dialog's buttons, once the file chosen has come), `hears:<play|pause>` (the What claudius hears
 //! window's button), `audiopath:<file>` (a recording read as if
 //! chosen for Analyze, in the app), `recordingpath:<file>` (one read as if chosen in the Add a recording window, in
 //! the app), `import:whole` (the recording it holds added whole as a track), `import:search:<words>` (the free
