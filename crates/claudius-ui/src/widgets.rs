@@ -686,17 +686,20 @@ pub fn segmented_small<T: PartialEq + Copy>(ui: &mut Ui, chosen: &mut T, choices
 }
 
 fn segments<T: PartialEq + Copy>(ui: &mut Ui, chosen: &mut T, choices: &[(T, &str, &str)], small: bool) -> bool {
-    let font = theme::prop(if small { 12.5 } else { 13.0 });
-    let (pad, gap, inset, height) = if small { (9.0, 1.0, 2.0, 20.0) } else { (12.0, 2.0, 3.0, 28.0) };
-    let (outer, inner) = if small { (6, 5) } else { (9, 7) };
+    let font = theme::medium(if small { 12.5 } else { 13.0 });
+    let (pad, gap, inset, height) = if small { (10.0, 2.0, 2.0, 22.0) } else { (14.0, 2.0, 3.0, 28.0) };
+    let (outer, inner) = if small { (7, 5) } else { (9, 7) };
     let galleys: Vec<_> = choices
         .iter()
-        .map(|(_, label, _)| ui.painter().layout_no_wrap(label.to_string(), font.clone(), TEXT.into()))
+        .map(|(_, label, _)| ui.painter().layout_no_wrap(label.to_string(), font.clone(), Color32::PLACEHOLDER))
         .collect();
     let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + 2.0 * pad).collect();
     let total = widths.iter().sum::<f32>() + gap * choices.len().saturating_sub(1) as f32 + 2.0 * inset;
     let (track, _) = ui.allocate_exact_size(vec2(total, height + 2.0 * inset), Sense::hover());
-    ui.painter().rect_filled(track, CornerRadius::same(outer), WELL);
+    // the track, sunk under whatever it stands on and edged, so that it reads as one control on a panel and on the
+    // ground alike, and its choices as the parts of it
+    let p = theme::palette();
+    ui.painter().rect(track, CornerRadius::same(outer), WELL, Stroke::new(1.0, LINE), StrokeKind::Inside);
     let mut changed = false;
     let mut x = track.left() + inset;
     for (((value, label, tip), galley), w) in choices.iter().zip(galleys).zip(widths) {
@@ -704,13 +707,26 @@ fn segments<T: PartialEq + Copy>(ui: &mut Ui, chosen: &mut T, choices: &[(T, &st
         x += w + gap;
         let r = ui.interact(rect, ui.scope_id().with(("segment", label)), Sense::click()).on_hover_text(*tip);
         let on = *chosen == *value;
+        let radius = CornerRadius::same(inner);
         if on {
-            ui.painter().rect(rect, CornerRadius::same(inner), RAISED, Stroke::new(1.0, LINE), StrokeKind::Inside);
+            // the choice made stands raised out of the track: a lighter face with an edge and a soft shadow under it
+            let face = if theme::light() { p.raised } else { p.control_hi };
+            let shade = egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: Color32::from_black_alpha(90) };
+            ui.painter().add(shade.as_shape(rect, radius));
+            ui.painter().rect(rect, radius, face, Stroke::new(1.0, p.hover_line), StrokeKind::Inside);
+        } else if r.is_pointer_button_down_on() {
+            ui.painter().rect_filled(rect, radius, p.pressed);
         } else if r.hovered() {
-            ui.painter().rect_filled(rect, CornerRadius::same(inner), theme::alpha(theme::STRONG, 0.05));
+            ui.painter().rect_filled(rect, radius, theme::alpha(theme::STRONG, 0.08));
         }
-        let ink = if on || r.hovered() { TEXT } else { TEXT_DIM };
-        ui.painter().galley(rect.center() - galley.size() / 2.0, galley, ink.into());
+        let ink = if on {
+            theme::STRONG.into()
+        } else if r.hovered() {
+            TEXT.into()
+        } else {
+            Color32::from(TEXT_DIM)
+        };
+        ui.painter().galley(rect.center() - galley.size() / 2.0, galley, ink);
         accessible(ui, &r, inner, || WidgetInfo::selected(Role::RadioButton, true, on, *label));
         if r.clicked() && !on {
             *chosen = *value;

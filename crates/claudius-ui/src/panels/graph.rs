@@ -38,13 +38,9 @@ impl Default for GraphView {
 /// The signal flow, one of the song's three views (`Main`), in the main area: the views' switcher where its heading
 /// stands, what it shows, and the graph beside its inspector.
 pub fn show(ui: &mut Ui, cx: &mut Cx) {
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.add_space(10.0);
-        super::views(ui, &mut cx.view.main, &mut cx.view.graph.scene);
+    super::view_bar_top(ui, &mut cx.view.main, &mut cx.view.graph.scene, |ui| {
         ui.label(small("each track through its effects, its bus and the master, to the finished song"));
     });
-    ui.add_space(2.0);
     flow(ui, cx);
 }
 

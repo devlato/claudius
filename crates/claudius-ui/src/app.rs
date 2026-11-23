@@ -752,6 +752,11 @@ impl Studio {
                     crate::themes::wear(ctx, &mut self.view, t);
                     crate::devplan::say(&format!("theme: {}", self.view.theme.as_deref().unwrap_or("none")));
                 }
+                Step::Look(look) => {
+                    self.view.look = look;
+                    crate::themes::wear(ctx, &mut self.view, None);
+                    crate::devplan::say(&format!("look: {}", look.word()));
+                }
                 Step::Mic(start) => {
                     (self.view.new_song.open, self.view.new_song.start) = (true, panels::Start::Microphone);
                     if start {

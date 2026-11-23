@@ -524,20 +524,13 @@ pub fn show(ui: &mut Ui, cx: &mut Cx) {
     let px_bar = (tl.x1 - tl.x0) / tl.bars as f32;
 
     // header
-    let header = Rect::from_min_size(full.min, vec2(full.width(), 26.0));
-    let mut header_ui = ui.new_child(UiBuilder::new().max_rect(header.shrink2(vec2(10.0, 2.0))));
-    header_ui.horizontal_centered(|ui| {
-        super::views(ui, &mut cx.view.main, &mut cx.view.graph.scene);
-        ui.label(small(format!(
-            "{} sections · {} bars · {} tracks",
-            song.sections.len(),
-            song.bars,
-            song.layers.len()
-        )));
+    let header = Rect::from_min_size(full.min, vec2(full.width(), super::VIEW_BAR_H));
+    let (main, scene, paint) = (&mut cx.view.main, &mut cx.view.graph.scene, &mut cx.view.paint);
+    super::view_bar(ui, header, main, scene, |ui| {
         // the arrangement's two tools, as a DAW has them: a click selects a cell, or paints tracks on and off
         widgets::segmented_small(
             ui,
-            &mut cx.view.paint,
+            paint,
             &[
                 (false, "Select", "a click selects a cell, and a double-click switches its track on or off there"),
                 (
@@ -548,16 +541,27 @@ pub fn show(ui: &mut Ui, cx: &mut Cx) {
                 ),
             ],
         );
+        // what the song holds, apart from the controls, where they cannot be taken for one of them
+        let facts = format!("{} sections · {} bars · {} tracks", song.sections.len(), song.bars, song.layers.len());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            for kind in SECTION_KINDS.iter().rev().filter(|k| song.sections.iter().any(|s| s.kind == **k)) {
+            let kinds: Vec<&&str> =
+                SECTION_KINDS.iter().rev().filter(|k| song.sections.iter().any(|s| s.kind == **k)).collect();
+            let mut all = true;
+            for kind in kinds {
                 // as many of the song's kinds as there is room for beside the heading, the last first
                 let text = ui.painter().layout_no_wrap(kind.to_string(), theme::prop(10.5), TEXT_DIM.into()).size().x;
                 if ui.available_width() < text + 8.0 + 2.0 * ui.spacing().item_spacing.x {
+                    all = false;
                     break;
                 }
                 ui.label(RichText::new(*kind).size(10.5).color(theme::legible(theme::section_color(kind))));
                 let (r, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
                 ui.painter().rect_filled(r, 2.0, theme::section_color(kind));
+            }
+            let room = ui.painter().layout_no_wrap(facts.clone(), theme::prop(11.0), TEXT_DIM.into()).size().x + 24.0;
+            if all && ui.available_width() > room {
+                ui.add_space(14.0);
+                ui.label(small(facts));
             }
         });
     });
