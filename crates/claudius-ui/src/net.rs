@@ -579,6 +579,27 @@ impl Remote {
         });
     }
 
+    /// the file at `url` (claudius's own address for it), fetched and handed over as `file` to be saved where the
+    /// person chooses (`Event::Delivered`), as a project file is: the app saves what it is given rather than leaving it
+    /// to a browser
+    #[cfg(not(target_arch = "wasm32"))]
+    fn fetch_file(&self, url: String, file: String) {
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        ehttp::fetch(ehttp::Request::get(url), move |res| {
+            let delivered = match res {
+                Ok(r) if r.ok => {
+                    Ok(Delivery::Bytes { name: file, mime: "application/octet-stream".into(), bytes: r.bytes })
+                }
+                Ok(r) => match String::from_utf8_lossy(&r.bytes).trim() {
+                    "" => Err(format!("{} {}", r.status, r.status_text)),
+                    why => Err(why.to_string()),
+                },
+                Err(e) => Err(e),
+            };
+            Self::deliver(&tx, &ctx, Event::Delivered(delivered));
+        });
+    }
+
     fn fetch_preview(&self, version: u64) {
         let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
         let url = self.url(&format!("/api/release/preview.png?v={version}"));
@@ -876,6 +897,22 @@ impl Backend {
 
     /// The song as a project file named `name` (and `.claudius`), to save: claudius packs it (`GET /api/project`), the
     /// demo's engine makes it. It arrives as `Event::Delivered`, with what stayed out of it as `Event::Said` first.
+    /// In the app, the file at claudius's `path` (an export of the song, a track's stem), fetched and saved where the
+    /// person chooses, named `file`; false where a browser downloads it itself (the web studio, the demo)
+    pub fn save_file(&mut self, path: &str, file: &str) -> bool {
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            Backend::Remote(r) => {
+                r.fetch_file(r.url(path), file.to_string());
+                true
+            }
+            _ => {
+                let _ = (path, file);
+                false
+            }
+        }
+    }
+
     pub fn project_file(&mut self, name: &str) -> Result<(), String> {
         match self {
             Backend::Remote(r) => {

@@ -897,8 +897,11 @@ fn export_menu(ui: &mut Ui, cx: &mut Cx) {
                                 if ui.add(button).clicked() {
                                     if demo {
                                         asked = Some(f.spec.clone());
-                                    } else {
+                                    } else if cfg!(target_arch = "wasm32") {
                                         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                                    } else {
+                                        // the app saves the file where the person chooses, as a project file is saved
+                                        cx.view.save_file = Some((path, format!("{name}.{}", f.extension)));
                                     }
                                     ui.close();
                                 }
@@ -924,11 +927,14 @@ fn export_menu(ui: &mut Ui, cx: &mut Cx) {
             ui.label(small(format!("the tracks of render {version}, as 24-bit WAV")));
             ui.horizontal_wrapped(|ui| {
                 for stem in &r.stems {
-                    let url = cx.server.map_or_else(
-                        || format!("/api/stems/{version}/{stem}.wav"),
-                        |base| format!("{base}/api/stems/{version}/{stem}.wav"),
-                    );
-                    ui.hyperlink_to(stem, url);
+                    let path = format!("/api/stems/{version}/{stem}.wav");
+                    if cfg!(target_arch = "wasm32") {
+                        let url = cx.server.map_or_else(|| path.clone(), |base| format!("{base}{path}"));
+                        ui.hyperlink_to(stem, url);
+                    } else if ui.button(stem.as_str()).on_hover_text("save this track as a 24-bit WAV").clicked() {
+                        cx.view.save_file = Some((path, format!("{name}-{stem}.wav")));
+                        ui.close();
+                    }
                 }
             });
         }

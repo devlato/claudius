@@ -228,7 +228,8 @@ downloads it: the demo (where it is **Download**) as a FLAC file, lossless at ab
 as an MP3, which also saves the song's folder on the computer claudius runs on. In the app it saves the folder, under
 `~/Music/claudius`, and shows it. When the song changed since its last render, the download waits for the new render.
 The **Export** menu downloads the song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis
-([Exporting](../guide/export.md)), and renders each track on its own as a WAV (stems). In the demo it offers WAV,
+([Exporting](../guide/export.md)), and renders each track on its own as a WAV (stems): the app asks where to save the
+file, and a browser downloads it. In the demo it offers WAV,
 AIFF, FLAC, MP3 and Opus, which the demo's engine writes in the page; AAC and Apple Lossless need the system's
 encoder, and Ogg Vorbis a library the demo leaves out. **Project file (.claudius)** is the song itself, one file to
 carry on with in claudius anywhere or to send to someone ([Carrying on in claudius](#carrying-on-in-claudius)): the

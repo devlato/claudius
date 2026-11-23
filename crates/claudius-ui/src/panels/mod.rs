@@ -545,6 +545,8 @@ pub struct View {
     pub download: Option<Download>,
     /// the song as a project file asked for (Export's Project file), which needs no render (`Backend::project_file`)
     pub project_file: bool,
+    /// a file of claudius's to save, from the export menu in the app: its path on claudius and the name to save it as
+    pub save_file: Option<(String, String)>,
     /// the script reference (markdown from `/api/reference`), its window, and whether it is on its way
     pub reference: Option<String>,
     pub reference_open: bool,
@@ -671,6 +673,7 @@ impl Default for View {
             toast: None,
             download: None,
             project_file: false,
+            save_file: None,
             reference: None,
             reference_open: false,
             reference_loading: false,
