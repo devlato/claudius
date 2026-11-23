@@ -20,6 +20,9 @@ const MASTER_W: f32 = 122.0;
 /// dock's own, so that a strip stands whole in it and its fader takes what is left
 const STRIP_MIN_H: f32 = 186.0;
 
+/// the dock a strip stands whole in: a strip's height under the dock's tabs (their 34 points and the space below them)
+pub const DOCK_HEIGHT: f32 = STRIP_MIN_H + 42.0;
+
 /// the render's peak envelope at `t` in dB, and its average
 pub(crate) fn envelope_db(render: &RenderView, t: f64) -> Option<(f32, f32)> {
     let n = render.waveform.len();
