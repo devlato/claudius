@@ -35,6 +35,7 @@ earth is it done this way?", and the answer is a trade-off rather than a mistake
 | [0024 The radio in the app](0024-the-radio-in-the-app.md) | accepted: the station planned by shared Rust code, its songs written by an engine of its own on a thread, each change from one song to the next rendered as audio and played as one stream |
 | [0025 The signal flow as the song's lanes](0025-the-signal-flow-as-lanes.md) | accepted: each track a lane the sound runs through left to right, its effects as blocks that show what they do, zoomed and panned and edited where they are; an effect switched off is wrapped as `off`, keeping its place and settings |
 | [0026 Projects](0026-projects.md) | proposed: a project is a song's folder, its title and an unsaved dot on the window, Cmd+S and Save As, recent projects on the first screen, a recovery copy every two minutes while there are changes; several projects at once, later, as a session each |
+| [0027 Several projects at once](0027-several-projects-at-once.md) | proposed: a session for each open project in one process, a window each in the app and a tab each in a browser, the front one meant when a client names none, and parts copied from one project into another |
 | [0031 claudius is now ludwie](0031-ludwie.md) | accepted: one rule renames the repository; what was made before the rename keeps working where it is (folders, variables, project files, the command, assistants), and installed apps update to ludwie by files published under both names |
 
 ## The format

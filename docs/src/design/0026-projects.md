@@ -50,8 +50,8 @@ has unsaved changes, Cmd+S saves it, work is not lost to a crash, and on a Mac e
 6. **Several projects at once, later.** A process will hold a session per open project, each as 0005 describes one now
    (its song, history, render, log and one job), and the clients say which project they act on: the app opens a window
    per project, the web studio a tab (`?project=`), the HTTP API and the MCP tools take the project, defaulting to the
-   one in front, so that an assistant keeps working on the song the person sees. This changes 0005 and gets a record of
-   its own before it is built.
+   one in front, so that an assistant keeps working on the song the person sees. This changes 0005, and
+   [0027](0027-several-projects-at-once.md) records how.
 
 Items 1 to 5 are built first, each its own pull request: the title and the dot, Save and Save As, the recent projects,
 then recovery. Item 6 comes after them.
