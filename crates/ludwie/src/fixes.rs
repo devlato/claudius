@@ -275,6 +275,6 @@ mod tests {
         apply(&mut bp, &fixes[1..2]).unwrap();
         let Some(Effect::Eq { bands }) = bp.mix.master.fx.last() else { unreachable!() };
         assert!(bands.iter().any(|b| b.freq == 6000.0 && b.gain_db == 7.0) && bands.len() == 2);
-        assert!(apply(&mut bp, &[]).unwrap_err().starts_with("nothing to fix"));
+        assert!(apply(&mut bp, &[]).unwrap_err().starts_with("That quick fix no longer fits the song"));
     }
 }
