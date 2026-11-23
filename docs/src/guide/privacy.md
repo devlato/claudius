@@ -39,7 +39,8 @@ code alone carries, and only the site's own pages may join one.
 
 ## Feedback
 
-**Send feedback…** in the studio's **?** menu (or Cmd+K), the same in the web demo, the
+**Feedback** at the right of the studio's bottom bar (also **Send feedback…** in its **?** menu, or Cmd+K), the same in
+the web demo, the
 [site's form](https://claudius.devlato.com/feedback/), and an assistant you ask to pass something on (its
 `send_feedback`, which it uses once you say yes) send what you wrote to the people who make claudius. With it go, unless
 you untick them, claudius' version, your system (macOS, Linux, Windows or a browser) and the genre of the song open;
