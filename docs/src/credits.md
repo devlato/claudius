@@ -29,6 +29,7 @@ needs it, and none of them writes music: they listen, tag and read
 | Crate | A port of | Licence |
 |---|---|---|
 | `earshot` | [earshot](https://github.com/Leonxlnx/earshot), the Python library of "ears" for code: its models run on ONNX Runtime, its signal processing (mel front ends, loudness, onsets, the beat grid) written again in Rust | MIT |
+| `claudius` (`dsp::stretch`) | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.1 and the STFT of its linear library, by Geraint Luff / Signalsmith Audio: the time-stretch and pitch-shift every recording plays through, in the app and the browser | MIT |
 | `whistle` | Cactus's JAX reference for Whistle ([cactus-compute/cactus](https://github.com/cactus-compute/cactus) at `bafcf73`: `whistle.py`, `architecture.py`, `export.py`, `quantize.py`) and the engine's behaviour Cactus documents | Apache-2.0 |
 
 claudius's patterns follow [TidalCycles](https://tidalcycles.org)' and [Strudel](https://strudel.cc)'s mini-notation

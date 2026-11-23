@@ -5,3 +5,4 @@ pub mod fft;
 pub mod filter;
 pub mod osc;
 pub mod psola;
+pub mod stretch;

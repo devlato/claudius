@@ -685,7 +685,7 @@ const SUNG_STRETCH: f64 = 0.10;
 /// plays a record. When the nearest of those is within a stretch of `SUNG_STRETCH` of the range, the range's edge
 /// nearest it, which stretches the hook the least; further, the fastest of them that `under` reaches below the range,
 /// at which the hook plays at its own speed (a pop record of 125 as trip hop at 62); else that edge again. Where
-/// nothing stretches (`stretches` false: the web studio), a hook meets a tempo only at its own speed or a multiple of
+/// nothing stretches (`stretches` false, as the web studio was before it had a stretcher), a hook meets a tempo only at its own speed or a multiple of
 /// it, so the nearest of those itself, just outside the range, takes the edge's place within a stretch of
 /// `SUNG_STRETCH`, and further, with nothing under the range, the song keeps to the genre's tempo.
 fn sung_tempo(bpm: f64, range: (f64, f64), under: f64, stretches: bool) -> Option<f64> {
@@ -716,7 +716,7 @@ fn sung_tempo(bpm: f64, range: (f64, f64), under: f64, stretches: bool) -> Optio
 /// like a cartoon's chipmunk, and a remake's sung phrases would be moved with it.
 fn own_key(n: &SampleNeed, sung: bool, bpm: f64, pulse: f64, range: (f64, f64)) -> bool {
     sung && !n.speeds_voices
-        && !crate::sampling::meets(bpm, pulse, 0.0, range, (0, 0), cfg!(feature = "native")).is_empty()
+        && !crate::sampling::meets(bpm, pulse, 0.0, range, (0, 0), crate::warp::STRETCHES).is_empty()
 }
 
 /// A remix of the recording `src` as a song of genre `g` (the module's doc says how), its pieces stored in `dir` with
@@ -786,7 +786,7 @@ pub fn remix(
     // tempo: in half time they would play on at the recording's over the genre's, whose own drums play instead
     let sung = crate::sampling::need(g, Role::Phrase)
         .filter(|n| opts.bpm.is_none() && sings && voice_in_it && !n.speeds_voices)
-        .and_then(|n| sung_tempo(bpm, g.bpm, n.under, cfg!(feature = "native")));
+        .and_then(|n| sung_tempo(bpm, g.bpm, n.under, crate::warp::STRETCHES));
     let opts = &Options { bpm: opts.bpm.or(sung), ..opts.clone() };
     let near = sung.is_none_or(|t| (t / bpm).ln().abs() <= SUNG_STRETCH);
     let drum_bars =
@@ -2108,7 +2108,7 @@ mod tests {
         assert_eq!(sung_tempo(90.0, trip_hop, 0.25, true), None);
         assert_eq!(sung_tempo(170.0, trip_hop, 0.25, true), None);
         assert_eq!(sung_tempo(96.0, (120.0, 126.0), 0.0, true), None);
-        // where nothing stretches (the web studio), a hook a little outside plays at its own speed, which a sampler
+        // where nothing stretches (as the web studio was), a hook a little outside plays at its own speed, which a sampler
         // meets, rather than at the edge, which it cannot meet at the voice's own pitch; one further keeps the genre's
         assert_eq!(sung_tempo(100.0, trip_hop, 0.25, false), Some(100.0));
         assert_eq!(sung_tempo(75.0, trip_hop, 0.25, false), Some(75.0));

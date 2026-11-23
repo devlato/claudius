@@ -1224,6 +1224,7 @@ dependencies = [
  "realfft",
  "rhai",
  "rusqlite",
+ "rustfft",
  "serde",
  "serde_json",
  "sha2",
