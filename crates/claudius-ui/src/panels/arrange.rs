@@ -157,7 +157,8 @@ fn add_track_options(
         .collect();
     let mut lists = lists;
     lists.push((super::NEAR_MEANING.into(), near));
-    egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+    // as tall whatever the filter finds, so that the window keeps its height as the list grows and shrinks
+    egui::ScrollArea::vertical().max_height(220.0).auto_shrink([true, false]).show(ui, |ui| {
         for (heading, names) in &lists {
             if names.is_empty() {
                 continue;
@@ -332,22 +333,26 @@ fn generate_menu(
         .iter()
         .filter_map(|n| genres.iter().find(|g| g.name == *n))
         .collect();
-    egui::ScrollArea::vertical().id_salt("generate-styles").max_height(150.0).show(ui, |ui| {
-        for (i, of) in [found, near].iter().enumerate() {
-            if i == 1 && !of.is_empty() {
-                ui.label(small(super::NEAR_MEANING).weak());
-            }
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                for g in of {
-                    let shown = super::genre_words(&g.name);
-                    if ui.selectable_label(genre == g.name, shown).on_hover_text(&g.description).clicked() {
-                        f.genre = g.name.clone();
-                    }
+    // as tall whatever the filter finds, so that the window keeps its height as the list grows and shrinks
+    egui::ScrollArea::vertical().id_salt("generate-styles").max_height(150.0).auto_shrink([true, false]).show(
+        ui,
+        |ui| {
+            for (i, of) in [found, near].iter().enumerate() {
+                if i == 1 && !of.is_empty() {
+                    ui.label(small(super::NEAR_MEANING).weak());
                 }
-            });
-        }
-    });
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                    for g in of {
+                        let shown = super::genre_words(&g.name);
+                        if ui.selectable_label(genre == g.name, shown).on_hover_text(&g.description).clicked() {
+                            f.genre = g.name.clone();
+                        }
+                    }
+                });
+            }
+        },
+    );
     // the song's part it may be written in place of
     let target = match f.what.as_str() {
         "drums" | "percussion" => None,

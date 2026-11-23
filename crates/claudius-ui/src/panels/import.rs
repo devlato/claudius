@@ -1272,7 +1272,8 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
             }
             // the window's other rows take about 360 points; the pieces scroll in what the screen has left
             let room = (ui.ctx().content_rect().height() - 360.0).max(180.0);
-            egui::ScrollArea::vertical().max_height(room).auto_shrink([false, true]).show(ui, |ui| {
+            // as tall whatever is offered, so that the window keeps its height as the pieces come
+            egui::ScrollArea::vertical().max_height(room).auto_shrink([false, false]).show(ui, |ui| {
                 for (i, p) in offered.pieces.iter().enumerate() {
                     if i == sung && others > 0 {
                         ui.horizontal(|ui| {
@@ -1503,7 +1504,8 @@ fn library(ui: &mut egui::Ui, im: &mut Import, server: Option<&str>) {
             return;
         }
     };
-    egui::ScrollArea::vertical().max_height(220.0).id_salt("library-hits").show(ui, |ui| {
+    // as tall whatever the search finds, so that the window keeps its height as the hits come
+    egui::ScrollArea::vertical().max_height(220.0).auto_shrink([true, false]).id_salt("library-hits").show(ui, |ui| {
         for h in &hits {
             ui.horizontal(|ui| {
                 let (glyph, tip) = if im.loading(&h.id) {
