@@ -128,7 +128,11 @@ fn band(name: &str, m: &BTreeMap<String, f64>) -> Option<(String, Edit)> {
 /// Makes `fixes` (some of those `of` listed for the song as it is) to it; what was done, in words.
 pub fn apply(bp: &mut Blueprint, fixes: &[QuickFix]) -> Result<String, String> {
     if fixes.is_empty() {
-        return Err("nothing to fix that way: no issue of the verdict asked for has a quick fix".into());
+        return Err(
+            "Nothing left to fix that way: the song already has those changes. Let it render to hear what the \
+                    critic says now."
+                .into(),
+        );
     }
     for f in fixes {
         match &f.edit {
