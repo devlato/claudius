@@ -24,3 +24,44 @@ reason = "zvariant_derive is unmaintained (no known vulnerability): zbus 6 took 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 reason = "chrono is unmaintained (no known vulnerability): rmcp (the MCP server) and schemars (the API's JSON schemas) use it"
+
+# heapless 0.8's unsound notices. cargo-deny's advisories pass them (an unsound notice counts there only for a crate the
+# workspace depends on directly). Only flacenc (the FLAC export) depends on heapless, and flacenc 0.5.1, its latest, is
+# still on 0.8: it uses heapless's Vec alone, of numbers, which none of these notices is about. Each goes when flacenc
+# moves to heapless 0.9.4 (asked for upstream).
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0574"
+reason = "heapless 0.8 is unsound in SortedLinkedList's FindMutView::pop; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0575"
+reason = "heapless 0.8 is unsound in its single-producer queue (Spsc::peek); claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0576"
+reason = "heapless 0.8 is unsound in IndexMap::truncate; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0577"
+reason = "heapless 0.8 is unsound in a panicking Drop inside its collections' clear, retain and truncate and Vec's IntoIter; flacenc's Vecs hold numbers (f32, f64, i32, u8), which have no Drop; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0578"
+reason = "heapless 0.8 is unsound in SortedLinkedList::zeroize; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0579"
+reason = "heapless 0.8 is unsound in Deque's TryFrom; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0580"
+reason = "heapless 0.8 is unsound in its memory pools (arc_pool, box_pool, object_pool); claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0581"
+reason = "heapless 0.8 is unsound in Deque::make_contiguous; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0582"
+reason = "heapless 0.8 is unsound in IndexMap::insert on a map of u16::MAX entries; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
