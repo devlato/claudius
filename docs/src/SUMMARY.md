@@ -126,6 +126,7 @@
 - [0025 The signal flow as the song's lanes](design/0025-the-signal-flow-as-lanes.md)
 - [0026 Projects](design/0026-projects.md)
 - [0027 Several projects at once](design/0027-several-projects-at-once.md)
+- [0028 The smart flip](design/0028-smart-flip.md)
 - [0031 claudius is now ludwie](design/0031-ludwie.md)
 
 # Contributing
