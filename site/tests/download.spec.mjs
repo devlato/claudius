@@ -145,8 +145,11 @@ test.describe("the download button", () => {
       expect(tagged || framed, "an ID3 tag or an MPEG frame first").toBe(true);
       expect(mp3.length).toBeGreaterThan(500_000);
       const songs = join(c.home, "Music", "ludwie");
-      await expect.poll(() => (existsSync(songs) ? readdirSync(songs).length : 0), { timeout: 60_000 }).toBe(1);
-      expect(existsSync(join(songs, readdirSync(songs)[0], "blueprint.json"))).toBe(true);
+      // the song folders, not what the studio keeps beside them (.recent.json, the list of recent projects)
+      const folders = () =>
+        existsSync(songs) ? readdirSync(songs, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")) : [];
+      await expect.poll(() => folders().length, { timeout: 60_000 }).toBe(1);
+      expect(existsSync(join(songs, folders()[0].name, "blueprint.json"))).toBe(true);
     } finally {
       await close();
       c.stop();

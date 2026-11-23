@@ -913,6 +913,9 @@ impl App {
                     };
                     // a song opened from its folder is the song its folder holds, with nothing to save yet
                     self.update(|s| s.saved = s.folder.is_some().then_some(s.song_version));
+                    if let (true, Some(folder)) = (r.ok, folder) {
+                        self.worked_on(folder);
+                    }
                     r
                 }
                 Err(e) => no(format!("cannot open {name}: {e}"), v),
@@ -924,6 +927,7 @@ impl App {
             if r.ok {
                 // a song folder's song.rhai opens that song; a script elsewhere makes a new one
                 let folder = folder.filter(|d| d.join("blueprint.json").is_file()).map(Path::to_path_buf);
+                let opened_in = folder.clone();
                 self.update(|s| {
                     s.folder = folder;
                     if s.history.log().len() > ops {
@@ -931,6 +935,9 @@ impl App {
                     }
                     s.saved = s.folder.is_some().then_some(s.song_version);
                 });
+                if let Some(f) = opened_in {
+                    self.worked_on(&f);
+                }
                 // what was opened, before what its script says it did (a lane laid back, a groove taken)
                 if !r.message.starts_with(&opened) {
                     r.message = format!("{opened}\n{}", r.message);
@@ -1140,6 +1147,7 @@ impl App {
         // the release in the making, too, and the song lives in this folder from now on
         self.keep_release(&dir);
         self.update(|s| super::release::moved(s, dir.clone()));
+        self.worked_on(&dir);
         loop {
             let dir2 = dir.clone();
             if self.start_job("saving", move |app| app.render_job(false, vec![(dir2, stems)])).ok {

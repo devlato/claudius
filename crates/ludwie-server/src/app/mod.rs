@@ -24,6 +24,7 @@ mod jobs;
 mod library;
 mod phone;
 mod pieces;
+mod recent;
 mod release;
 mod takes;
 mod voice;
@@ -100,6 +101,8 @@ struct Session {
     folder: Option<PathBuf>,
     /// the version of the song its folder holds: as it was opened from it or last saved to it (none: not in one)
     saved: Option<u64>,
+    /// the projects worked on most recently, described (`recent::described`)
+    recent: Vec<ludwie_api::RecentProject>,
     /// the folders a rename moved while the running job ran, each from where to where: a save the job holds is
     /// written where its folder went (`jobs::render_job`)
     moved_folders: Vec<(PathBuf, PathBuf)>,
@@ -243,6 +246,13 @@ fn no(message: impl Into<String>, version: u64) -> Reply {
 }
 
 impl App {
+    /// `folder` worked on now: first in the recent projects, described again
+    fn worked_on(&self, folder: &Path) {
+        recent::touch(&self.songs, folder);
+        let recent = recent::described(&self.songs);
+        self.update(|s| s.recent = recent);
+    }
+
     pub fn new(settings: Settings) -> Arc<App> {
         // each session's own folder, though a process runs several (tests do): starting one clears its folder
         let n = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -301,6 +311,9 @@ impl App {
             });
             s.bump();
         }
+        // the projects worked on most recently, for the first screen
+        let recent = recent::described(&app.songs);
+        app.update(|s| s.recent = recent);
         if settings.ears {
             let a = app.clone();
             std::thread::spawn(move || {
@@ -458,6 +471,7 @@ impl App {
             pieces: s.pieces.as_ref().map(|(_, v)| v.clone()),
             folder: s.folder.as_ref().map(|d| d.display().to_string()),
             unsaved: s.bp.is_some() && s.saved != Some(s.song_version),
+            recent: s.recent.clone(),
         }
     }
 

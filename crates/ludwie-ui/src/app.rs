@@ -1670,6 +1670,15 @@ impl eframe::App for Studio {
                     if widgets::tool_button(ui, Icon::Plus, "Connect an assistant", true, false).clicked() {
                         self.view.assistants.show();
                     }
+                    // the projects worked on most recently, to carry on with one (design 0026)
+                    if !self.state.recent.is_empty() {
+                        ui.add_space(22.0);
+                        ui.label(RichText::new("Recent").strong().color(TEXT_DIM));
+                        ui.add_space(4.0);
+                        if let Some(folder) = panels::transport::recent_list(ui, &self.state.recent, 6) {
+                            self.out.push(Command::Load { path: folder });
+                        }
+                    }
                 });
             } else {
                 self.welcome(ui);
