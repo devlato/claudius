@@ -755,6 +755,54 @@ async fn a_render_exports_by_command_and_as_a_download() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_goes_out_as_a_project_file_by_command_and_as_a_download() {
+    let app = quiet();
+    let router = http::router(app.clone(), &Options::default());
+    let get = |path: &str| Request::get(path).header(header::HOST, "localhost").body(Body::empty()).unwrap();
+    let (s, _, b) = call(&router, get("/api/project")).await;
+    assert!(s == StatusCode::NOT_FOUND && b.contains("no song"), "{s} {b}");
+    let new = Command::NewSong {
+        genre: "techno".into(),
+        seed: Some(5),
+        bpm: None,
+        key: None,
+        loops: false,
+        sampled: None,
+        sample_search: None,
+        complexity: None,
+    };
+    assert!(app.command(new).ok);
+    let details = claudius_api::ReleaseDetails { artist: "Mira".into(), ..Default::default() };
+    assert!(app.command(Command::SetRelease { details: Box::new(details), artwork: None }).ok);
+    assert!(app.set_artwork_bytes(cover(64)).ok);
+
+    // by command, into a folder, with no render: the song, and its release
+    let dir = std::env::temp_dir().join(format!("claudius-export-project-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let r = app.command(Command::Export { formats: vec!["project".into()], path: Some(dir.display().to_string()) });
+    assert!(r.ok && r.message.contains("wrote the project file"), "{}", r.message);
+    let file = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|e| e == "claudius"))
+        .expect("a project file");
+    let (bp, held) = claudius::song::read_project(&std::fs::read(&file).unwrap(), "x.claudius").unwrap();
+    assert_eq!(bp.genre, "techno");
+    let (release, artwork) = claudius::publish::from_project(&held).expect("its release");
+    assert_eq!((release.artist.as_str(), artwork), ("Mira", Some(cover(64))));
+
+    // as a download, named after the song
+    let res = router.clone().oneshot(get("/api/project")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let name = file.file_name().unwrap().to_string_lossy().into_owned();
+    assert_eq!(res.headers()[header::CONTENT_DISPOSITION], format!("attachment; filename=\"{name}\"").as_str());
+    let body = axum::body::to_bytes(res.into_body(), 1 << 28).await.unwrap();
+    assert!(claudius::song::read_project(&body, &name).is_ok(), "the download is the project");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// a square cover with hard edges, as a PNG
 fn cover(side: u32) -> Vec<u8> {
     let img = image::RgbImage::from_fn(side, side, |x, y| {

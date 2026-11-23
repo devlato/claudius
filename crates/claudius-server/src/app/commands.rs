@@ -29,6 +29,9 @@ use claudius_session::{edit, listen, views};
 /// the largest project the studio may send to open, as large as a file it reads
 pub const MAX_PROJECT: usize = 300 << 20;
 
+/// the export format that is the song itself, as a project file to open in claudius anywhere (`App::project_file`)
+pub const PROJECT_FORMAT: &str = "project";
+
 /// the parts notes played on a keyboard can make, as a take asked for may be
 const PART_ROLES: &[&str] = &["keys", "lead", "chords", "pad", "arp", "bass"];
 
@@ -937,7 +940,25 @@ impl App {
     fn export(self: &Arc<Self>, formats: &[String], path: Option<PathBuf>) -> Reply {
         let v = self.version();
         if formats.is_empty() {
-            return no("export as what? give formats such as mp3, flac:16 or opus (State.exports lists them)", v);
+            return no(
+                "export as what? give formats such as mp3, flac:16 or opus (State.exports lists them), or project",
+                v,
+            );
+        }
+        // the song itself as a project file, which needs no render
+        let (projects, formats): (Vec<&String>, Vec<&String>) =
+            formats.iter().partition(|f| f.trim().eq_ignore_ascii_case(PROJECT_FORMAT));
+        let project = match projects.is_empty() {
+            true => None,
+            false => match self.write_project(path.as_deref()) {
+                Ok(said) => Some(said),
+                Err(e) => return no(e, v),
+            },
+        };
+        if formats.is_empty() {
+            let said = project.unwrap_or_default();
+            self.update(|s| s.say(said.clone()));
+            return ok(said, self.version());
         }
         let specs: Vec<export::Spec> = match formats.iter().map(|f| f.parse()).collect() {
             Ok(s) => s,
@@ -986,8 +1007,34 @@ impl App {
         }
         let list: Vec<String> =
             files.iter().zip(&specs).map(|(f, s)| format!("{} ({})", f.display(), s.label(config::SR))).collect();
-        self.update(|s| s.say(format!("exported {}", list.join(", "))));
-        ok(format!("exported {}", list.join(", ")), self.version())
+        let said = match project {
+            Some(p) => format!("exported {}\n{p}", list.join(", ")),
+            None => format!("exported {}", list.join(", ")),
+        };
+        self.update(|s| s.say(said.clone()));
+        ok(said, self.version())
+    }
+
+    /// The song as a project file (`App::project_file`), written into `path` (default: its folder) by the song's name:
+    /// what was written, and what stayed out of it.
+    fn write_project(self: &Arc<Self>, path: Option<&Path>) -> Result<String, String> {
+        let (name, packed) = self.project_file()?;
+        let dir = match path {
+            Some(p) => p.to_path_buf(),
+            None => self.blueprint().map(|bp| self.home(&bp)).ok_or("no song yet: make one first")?,
+        };
+        if !config::write_allowed(&dir, self.roots.as_deref()) {
+            return Err(format!("{} is outside the folders this claudius may write", dir.display()));
+        }
+        std::fs::create_dir_all(&dir).map_err(|e| format!("cannot write {}: {e}", dir.display()))?;
+        let file = dir.join(&name);
+        config::write_whole(&file, |p| Ok(std::fs::write(p, &packed.bytes)?)).map_err(|e| format!("{e:#}"))?;
+        let mb = packed.bytes.len() as f64 / (1 << 20) as f64;
+        let mut said = format!("wrote the project file {} ({mb:.1} MB), to open in claudius anywhere", file.display());
+        if let Some(note) = packed.note() {
+            said.push_str(&format!(" ({note})"));
+        }
+        Ok(said)
     }
 
     /// The song titled `title` (`edit::change`, an edit undo takes back). A song saved in a folder claudius named for

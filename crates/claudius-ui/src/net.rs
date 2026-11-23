@@ -556,6 +556,29 @@ impl Remote {
         });
     }
 
+    /// the song as a project file (`GET /api/project`), named `name` and `.claudius`, as `Event::Delivered`; what stayed
+    /// out of it (Apple loops, a pack's sounds) comes first as `Event::Said`
+    fn fetch_project(&self, name: &str) {
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        let file = format!("{name}.{}", claudius_api::PROJECT_EXTENSION);
+        ehttp::fetch(ehttp::Request::get(self.url("/api/project")), move |res| {
+            let delivered = match res {
+                Ok(r) if r.ok => {
+                    if let Some(note) = r.headers.get("x-claudius-note") {
+                        Self::deliver(&tx, &ctx, Event::Said { text: note.to_string(), ok: true });
+                    }
+                    Ok(Delivery::Bytes { name: file, mime: "application/octet-stream".into(), bytes: r.bytes })
+                }
+                Ok(r) => match String::from_utf8_lossy(&r.bytes).trim() {
+                    "" => Err(format!("{} {}", r.status, r.status_text)),
+                    why => Err(why.to_string()),
+                },
+                Err(e) => Err(e),
+            };
+            Self::deliver(&tx, &ctx, Event::Delivered(delivered));
+        });
+    }
+
     fn fetch_preview(&self, version: u64) {
         let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
         let url = self.url(&format!("/api/release/preview.png?v={version}"));
@@ -851,6 +874,18 @@ impl Backend {
         }
     }
 
+    /// The song as a project file named `name` (and `.claudius`), to save: claudius packs it (`GET /api/project`), the
+    /// demo's engine makes it. It arrives as `Event::Delivered`, with what stayed out of it as `Event::Said` first.
+    pub fn project_file(&mut self, name: &str) -> Result<(), String> {
+        match self {
+            Backend::Remote(r) => {
+                r.fetch_project(name);
+                Ok(())
+            }
+            Backend::Mock(m) => m.download(0, name, Some(crate::mock::PROJECT)),
+        }
+    }
+
     /// ask for the artwork as a picture to show (arrives as `Event::Preview`): the server's, or the demo's engine's
     pub fn fetch_preview(&mut self, version: u64) {
         match self {
@@ -930,8 +965,9 @@ impl Backend {
         let asked = format.and_then(|s| exports.iter().find(|f| f.spec == s && f.unavailable.is_none()));
         match self {
             Backend::Mock(m) => m.download(render.version, name, format).map(|()| None),
-            Backend::Remote(_) if format == Some(crate::mock::PROJECT) => {
-                Err("claudius keeps the song in its folder, with the samples it plays: share that folder".into())
+            Backend::Remote(r) if format == Some(crate::mock::PROJECT) => {
+                r.fetch_project(name);
+                Ok(None)
             }
             Backend::Remote(r) => Ok(Some(match asked.or_else(|| download_format(exports)) {
                 Some(f) => {
@@ -1145,11 +1181,7 @@ mod tests {
             backend.download(&render, &[], "glass-garden", None),
             Ok(Some(url("glass-garden.mp3", "http://127.0.0.1:7878/api/audio/7.mp3")))
         );
-        let project = backend.download(&render, &all, "glass-garden", Some(crate::mock::PROJECT));
-        assert!(
-            project.is_err_and(|e| e.contains("keeps the song in its folder")),
-            "a song in claudius has its folder"
-        );
+        // (a project file is fetched from claudius, `fetch_project`, which a test leaves to the server's own tests)
     }
 
     #[test]

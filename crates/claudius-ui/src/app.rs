@@ -490,6 +490,17 @@ impl Studio {
         }
     }
 
+    /// Asks for the song as a project file, which claudius packs (or the demo's engine makes) and hands over as a
+    /// download: the app asks where to save it, a browser keeps it.
+    fn project_file(&mut self, now: f64) {
+        let title = self.state.song.as_ref().map_or("song", |s| s.title.as_str());
+        let name = crate::panels::transport::file_name(title);
+        match self.backend.project_file(&name) {
+            Ok(()) => self.toast("packing the song into one file".to_string(), true, now),
+            Err(e) => self.toast(e, false, now),
+        }
+    }
+
     /// hands a download over, once it is made
     fn hand_over(&mut self, file: Result<crate::keep::Delivery, String>, now: f64) {
         match file.and_then(crate::keep::deliver) {
@@ -1435,6 +1446,9 @@ impl eframe::App for Studio {
         self.desktop.tick(ctx, &self.state, &mut self.player);
         self.deliver(now);
         self.finish_update(ctx, now);
+        if std::mem::take(&mut self.view.project_file) {
+            self.project_file(now);
+        }
         if self.view.download.is_some() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }

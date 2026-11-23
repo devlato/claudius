@@ -230,8 +230,9 @@ as an MP3, which also saves the song's folder on the computer claudius runs on. 
 The **Export** menu downloads the song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis
 ([Exporting](../guide/export.md)), and renders each track on its own as a WAV (stems). In the demo it offers WAV,
 AIFF, FLAC, MP3 and Opus, which the demo's engine writes in the page; AAC and Apple Lossless need the system's
-encoder, and Ogg Vorbis a library the demo leaves out. In the demo it also offers the song itself, as a project to
-carry on with in claudius ([Carrying on in claudius](#carrying-on-in-claudius)). **Publish…**, at its foot, checks the
+encoder, and Ogg Vorbis a library the demo leaves out. **Project file (.claudius)** is the song itself, one file to
+carry on with in claudius anywhere or to send to someone ([Carrying on in claudius](#carrying-on-in-claudius)): the
+app asks where to save it, and a browser downloads it. **Publish…**, at its foot, checks the
 song as stores do and writes what a distributor takes ([Publishing](../guide/publish.md)).
 
 **Record**, the red button after the loop button, records a [take](../guide/samples.md#takes) from a microphone or
@@ -353,6 +354,15 @@ saves into that folder, and credits the
 recordings it plays in the folder's `credits.txt`
 ([Where they go, and credits](../guide/online-samples.md#where-they-go-and-credits)). A zip with a file that would
 land outside its folder is not opened, nor one that would unpack to more than 2 GB or 10,000 files.
+
+The app saves a song the same way: **Export**, then **Project file (.claudius)**, and choose where. The file holds the
+song, every recording it plays (its takes, the recordings it sampled with their credits, your own samples) and what
+you gave in Publish, so it opens the same on another computer. Two kinds of sound stay out of it, as their licences
+ask: Apple loops, which Apple lets songs use but not hand on as files, and the sounds of claudius's packs, which
+claudius finds in the packs installed where it is opened. claudius says when a song plays any, since a computer
+without them plays the song without those sounds. The file holds the recordings themselves, so share it as you would
+share them. `claudius export SONG -f project` writes one from a song folder, and an assistant asks `export` for
+`project`.
 
 The file is a zip by a name of its own so that a browser keeps it whole: Safari unpacks a `.zip` it downloads into a
 folder. claudius opens the `.zip` projects earlier demos saved all the same, and a project's folder zipped again, as
