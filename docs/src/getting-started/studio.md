@@ -62,7 +62,10 @@ after passage of it, each section on as many of its bars on end as it has, its v
 from all over it, at a tempo the genre plays. **Rebuild it
 on** the genre's sounds makes the song itself again with every note yours to change: its drums, its bass and the rest
 as the hits and notes it plays, in its own sections, its voice kept on a track of its own
-([Rebuild it](../cookbook/remake.md#rebuild-it-every-note-yours-to-change)). **Sample its
+([Rebuild it](../cookbook/remake.md#rebuild-it-every-note-yours-to-change)). The song each of the three makes has a
+title of its own with the recording's after it, and what it is of it: "Late Sunrise (Down Under, deep house flip)".
+The recording's title is its file's name without what a download adds ("(Official HD Video)", "320 Kbps") and without
+the artist before " - ". **Sample its
 vocals into the song** puts its best sung phrases into the song that is open
 ([Sampling a song's vocals](../guide/samples.md#sampling-a-songs-vocals)), **Put the song's drums in its groove**
 puts the open song's drum lanes in the feel of the recording's drums
