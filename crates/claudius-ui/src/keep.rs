@@ -35,6 +35,15 @@ pub fn deliver(d: Delivery) -> Result<Option<String>, String> {
                 let done = std::fs::write(&path, bytes)
                     .map(|()| path.display().to_string())
                     .map_err(|e| format!("cannot write {}: {e}", path.display()));
+                // a project shows as its name in the Finder, with Claudius's icon, as a document another app saves does
+                #[cfg(target_os = "macos")]
+                {
+                    let ext = path.extension();
+                    let project = ext.is_some_and(|e| e.eq_ignore_ascii_case(claudius_api::PROJECT_EXTENSION));
+                    if done.is_ok() && project {
+                        claudius_macos::hide_extension(&path);
+                    }
+                }
                 SAVED.lock().unwrap_or_else(|e| e.into_inner()).push(done);
                 crate::pick::repaint();
             });
