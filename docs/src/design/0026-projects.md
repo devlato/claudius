@@ -41,11 +41,12 @@ has unsaved changes, Cmd+S saves it, work is not lost to a crash, and on a Mac e
    list. The list is `.recent.json` in the songs folder, folder paths and when each was worked on, read as a settings
    file is ([0016](0016-settings-any-later-ludwie-reads.md)): in the songs folder rather than the settings folder, so
    that each songs folder (and each test's) has its own.
-5. **Nothing lost to a crash.** While a song has unsaved changes, ludwie writes it every two minutes, and when the app
-   quits, into a recovery folder (`recovery` in ludwie's settings folder, `config::settings_dir`, one folder per
-   project), never over the project. Saving or closing the project without its changes removes it. At start, a recovery folder that a crash left
-   is offered once: "Recover “Glass Garden” as it was at 14:32?", which opens it as the project with its changes not
-   saved, or throws it away.
+5. **Nothing lost to a crash.** While a song has changes that its folder does not have, ludwie copies it every two
+   minutes into a recovery folder (`.recovery` in the songs folder, a folder for each session), never over the project:
+   in the songs folder for the reason the recent list is there. Each session locks its copy's folder while it runs, so
+   a copy that no session holds was left by a session that ended without saving. Saving the project, or closing it
+   without its changes, removes the copy. At start, the newest copy that a crash left is offered once: "Recover “Glass
+   Garden”?", which opens it as the project with its changes not saved, or throws it away.
 6. **Several projects at once, later.** A process will hold a session per open project, each as 0005 describes one now
    (its song, history, render, log and one job), and the clients say which project they act on: the app opens a window
    per project, the web studio a tab (`?project=`), the HTTP API and the MCP tools take the project, defaulting to the

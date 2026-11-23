@@ -185,6 +185,22 @@ pub struct State {
     /// the projects worked on most recently, newest first (design 0026)
     #[serde(default)]
     pub recent: Vec<RecentProject>,
+    /// a copy of a song that a session left without saving it (a crash), offered until it is kept or thrown away
+    /// (`Command::Recover`; design 0026)
+    #[serde(default)]
+    pub recovery: Option<RecoveryView>,
+}
+
+/// a copy of a song that a session left without saving it: the song's title, when it was copied (seconds since 1970),
+/// the project's folder it belongs to (none: a song never saved), and the copy's own folder
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct RecoveryView {
+    pub title: String,
+    pub at: u64,
+    #[serde(default)]
+    pub folder: Option<String>,
+    pub copy: String,
 }
 
 /// a project worked on recently: its folder, its song's title, genre and length, and when it was saved or opened
@@ -2086,6 +2102,11 @@ pub enum Command {
         /// the file's name, which says what it holds
         name: String,
         text: String,
+    },
+    /// the copy of a song that a session left without saving it (`State::recovery`): kept (`keep`), it is the open
+    /// song again, in the project it belonged to, its changes not saved; else thrown away (design 0026)
+    Recover {
+        keep: bool,
     },
     /// write blueprint.json + song.wav/mp3 + script into a folder (default: a fresh folder under out/)
     Save {

@@ -1695,6 +1695,12 @@ impl eframe::App for Studio {
                 server: self.server_url.as_deref(),
                 now,
             };
+            // a song a crash left, offered once (design 0026)
+            if let Some(offer) = cx.state.recovery.clone()
+                && let Some(keep) = panels::transport::recovery_offer(&ctx, &offer)
+            {
+                cx.out.push(Command::Recover { keep });
+            }
             panels::transport::new_song_dialog(&ctx, &mut cx);
             panels::transport::change_genre_dialog(&ctx, &mut cx);
             panels::arrange::add_track_dialog(&ctx, &mut cx);

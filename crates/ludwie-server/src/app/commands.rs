@@ -73,6 +73,8 @@ impl App {
     /// A song opened with its history (`history.jsonl` beside it): the history it was saved with takes the place of
     /// the session's, undo and redo as they were, and opening it is no change of its own.
     fn reopen(self: &Arc<Self>, bp: Blueprint, log: &str, msg: String) -> Reply {
+        // the song the copy held is no longer open
+        self.forget_copy();
         let v = self.update(|s| {
             let bp = Some(bp);
             s.history = History::open(log, &bp);
@@ -322,6 +324,7 @@ impl App {
                 ok("the chat is cleared", v)
             }
             Command::Load { path } => self.load(Path::new(&path)),
+            Command::Recover { keep } => self.recover(keep),
             Command::OpenText { name, text } => self.open_text(&name, &text, None),
             Command::Save { path, stems } => self.save(path.map(PathBuf::from), stems),
             Command::RenameSong { title } => self.rename(&title),
@@ -843,6 +846,47 @@ impl App {
         self.commit_song(Some(bp), format!("{verb} {path} as {genre}{told}:\n{}", analysis_text(&a)))
     }
 
+    /// The copy that a session left without saving (`State::recovery`), kept as the open song, in the project it
+    /// belonged to and with its changes not saved, or thrown away.
+    fn recover(self: &Arc<Self>, keep: bool) -> Reply {
+        let v = self.version();
+        let Some(offer) = self.lock().recovery.clone() else { return no("there is no copy of a song to recover", v) };
+        let copy = PathBuf::from(&offer.copy);
+        let ago = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+            .saturating_sub(offer.at);
+        let when = match ago / 60 {
+            0 => "less than a minute before".to_string(),
+            1 => "a minute before".to_string(),
+            m if m < 120 => format!("{m} minutes before"),
+            m => format!("{} hours before", m / 60),
+        };
+        if !keep {
+            super::recover::discard(&copy);
+            self.update(|s| s.recovery = None);
+            return ok(format!("threw away the copy of “{}” kept {when}", offer.title), self.version());
+        }
+        let Some((bp, log)) = super::recover::song(&copy) else {
+            self.update(|s| s.recovery = None);
+            return no(format!("the copy of “{}” does not read any more", offer.title), v);
+        };
+        let r = self.reopen(bp, &log, format!("recovered “{}” as it was {when} ludwie stopped", offer.title));
+        // the project it belonged to, if its folder is still there, with the changes the copy holds not saved
+        let folder = offer.folder.map(PathBuf::from).filter(|d| d.is_dir());
+        self.update(|s| {
+            s.folder = folder;
+            s.saved = None;
+            s.recovery = None;
+        });
+        // the song recovered is copied into this session's copy before the copy it came from goes: a crash meanwhile
+        // leaves one of them to offer. Without a copy of this session's, the one it came from stays, to offer again.
+        if self.keep_copy() {
+            super::recover::discard(&copy);
+        }
+        r
+    }
+
     fn load(self: &Arc<Self>, path: &Path) -> Reply {
         let v = self.version();
         let path = if path.is_dir() { path.join("blueprint.json") } else { path.to_path_buf() };
@@ -909,7 +953,11 @@ impl App {
                     self.lock().folder = folder.map(Path::to_path_buf);
                     let r = match folder.and_then(|d| std::fs::read_to_string(d.join("history.jsonl")).ok()) {
                         Some(log) => self.reopen(bp, &log, format!("{said} {name}, with its history")),
-                        None => self.commit_song(Some(bp), format!("{said} {name}")),
+                        None => {
+                            // the song the copy held is no longer open
+                            self.forget_copy();
+                            self.commit_song(Some(bp), format!("{said} {name}"))
+                        }
                     };
                     // a song opened from its folder is the song its folder holds, with nothing to save yet
                     self.update(|s| s.saved = s.folder.is_some().then_some(s.song_version));
@@ -1148,6 +1196,8 @@ impl App {
         self.keep_release(&dir);
         self.update(|s| super::release::moved(s, dir.clone()));
         self.worked_on(&dir);
+        // saved, it needs no copy against a crash
+        self.forget_copy();
         loop {
             let dir2 = dir.clone();
             if self.start_job("saving", move |app| app.render_job(false, vec![(dir2, stems)])).ok {

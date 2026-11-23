@@ -1895,6 +1895,36 @@ pub(crate) fn save_as(cx: &mut Cx) {
     let _ = cx;
 }
 
+/// The offer of a song that a session left without saving it (design 0026): a dialog that holds the studio until it is
+/// answered, as the studio's other questions that must be answered do (`widgets::dialog`), so that nothing opened or
+/// changed meanwhile is replaced by the song recovered. Some(true) to keep it, Some(false) to throw it away, once a
+/// button is pressed; neither Escape nor a click beside it answers.
+pub(crate) fn recovery_offer(ctx: &egui::Context, offer: &ludwie_api::RecoveryView) -> Option<bool> {
+    let mut answer = None;
+    widgets::dialog(ctx, "recovery_offer").show(ctx, |ui| {
+        ui.set_width(420.0);
+        ui.label(RichText::new(format!("Recover “{}”?", offer.title)).strong().size(15.0));
+        ui.add_space(4.0);
+        ui.label(small("ludwie stopped before the song's changes were saved, and kept a copy of it as it was then."));
+        if let Some(folder) = &offer.folder {
+            ui.label(small(format!("Its project: {folder}")));
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if widgets::primary(ui, "Recover", true)
+                .on_hover_text("open the song as it was, its changes not saved")
+                .clicked()
+            {
+                answer = Some(true);
+            }
+            if ui.button("Throw it away").on_hover_text("let the copy go: it is not offered again").clicked() {
+                answer = Some(false);
+            }
+        });
+    });
+    answer
+}
+
 /// The projects worked on most recently (design 0026), at most `most`, each a row of its title, genre and length, its
 /// folder in its tooltip: the folder of the one clicked, to open.
 pub(crate) fn recent_list(ui: &mut Ui, recent: &[ludwie_api::RecentProject], most: usize) -> Option<String> {

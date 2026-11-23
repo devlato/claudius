@@ -58,6 +58,8 @@ pub(super) fn moved(s: &mut Session, dir: PathBuf) {
 impl super::App {
     /// the open song is a new one, in no folder yet: Save puts it in one of its own
     pub(super) fn unfiled(&self) {
+        // the song the copy held is no longer open
+        self.forget_copy();
         let mut s = self.lock();
         s.folder = None;
         s.saved = None;
