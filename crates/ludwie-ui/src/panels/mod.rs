@@ -506,6 +506,17 @@ pub enum AddKind {
     Sampled,
 }
 
+/// The window closing while the song has changes not saved (design 0026): not asked to, being asked about it, saving
+/// before it closes, or let close.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Closing {
+    #[default]
+    No,
+    Asking,
+    Saving,
+    Done,
+}
+
 pub struct View {
     pub tab: Tab,
     pub section: usize,
@@ -547,6 +558,8 @@ pub struct View {
     pub project_file: bool,
     /// a file of ludwie's to save, from the export menu in the app: its path on ludwie and the name to save it as
     pub save_file: Option<(String, String)>,
+    /// the window closing while the song had changes not saved: asked about, saving first, or let go (design 0026)
+    pub closing: Closing,
     /// the script reference (markdown from `/api/reference`), its window, and whether it is on its way
     pub reference: Option<String>,
     pub reference_open: bool,
@@ -674,6 +687,7 @@ impl Default for View {
             download: None,
             project_file: false,
             save_file: None,
+            closing: Closing::No,
             reference: None,
             reference_open: false,
             reference_loading: false,
