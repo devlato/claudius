@@ -1,7 +1,7 @@
 ---
 name: claudius-songs
 description: >-
-  Makes and edits songs with claudius, a beatmaker that composes, arranges, mixes and masters music from real
+  Makes and edits songs with claudius, a music producer that composes, arranges, mixes and masters music from real
   synthesized and sampled sounds and judges every render with a critic. Covers starting a song in a genre, writing
   beats, basslines, chords and melodies as Strudel-style patterns, arranging builds and drops, mixing, fixing what
   the critic finds, and saving the result. Use it whenever someone wants to make, change, improve or finish a song,

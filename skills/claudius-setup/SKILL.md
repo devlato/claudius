@@ -1,7 +1,7 @@
 ---
 name: claudius-setup
 description: >-
-  Installs, connects and troubleshoots claudius, the beatmaker with MCP tools for assistants: the installers, the
+  Installs, connects and troubleshoots claudius, the music producer with MCP tools for assistants: the installers, the
   sample packs and listening models (claudius setup), checking an installation (claudius doctor), adding claudius to
   Claude Desktop, Claude Code, Cursor, Codex or a cloud assistant such as ChatGPT (claudius connect, a tunnel and a
   token), opening the studio, and fixing what goes wrong. Use it when claudius is not installed or not connected, its

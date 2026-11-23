@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Claudius
-GenericName=Beatmaker
+GenericName=Music Producer
 Comment=Make songs the way a producer does, with a critic that listens to them
 Exec=claudius studio %f
 Icon=claudius

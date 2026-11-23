@@ -64,7 +64,7 @@ test.describe("landing page", () => {
     const violations = await cspViolations(page);
     const res = await page.goto("/");
     expect(res.status()).toBe(200);
-    await expect(page.locator("h1")).toHaveText(/A beatmaker that listens to its own\ssongs/);
+    await expect(page.locator("h1")).toHaveText(/A music producer that listens to its own\ssongs/);
     await scrollThrough(page);
     await page.waitForLoadState("networkidle");
 
