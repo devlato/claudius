@@ -472,7 +472,9 @@ page leaves the engine's crates, and their JPEG decoder, to the worker. The app 
 same file (`Backend::project_file`, `GET /api/project`, `App::project_file`): it packs the song from the files it plays
 on its computer (`song::pack_song`, under `takes/` and `samples/`, each with what it was cut from beside it), leaves
 Apple loops and a pack's files where they are (`Packed::theirs`, said in `X-Claudius-Note`), and the app's save dialog
-keeps it (`keep::deliver`). claudius opens the project (`song::unpack_project`, from `load` or
+keeps it (`keep::deliver`). On a Mac the file saved then shows as its name (`claudius_macos::hide_extension`) and by the
+cover it carries as its icon (`publish::project_cover`, `claudius_macos::set_icon`: `NSWorkspace
+setIcon:forFile:options:`). claudius opens the project (`song::unpack_project`, from `load` or
 `POST /api/project`, which the studio sends a chosen `.claudius` or `.zip` to, `claudius_api::is_project`) into a song
 folder of its own; a song's paths that
 name no file of its own (`find_moved`) are read in its folder, so the samples play from there. A `blueprint.json` the

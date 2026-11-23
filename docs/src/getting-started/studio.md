@@ -357,7 +357,8 @@ land outside its folder is not opened, nor one that would unpack to more than 2 
 
 The app saves a song the same way: **Export**, then **Project file (.claudius)**, and choose where. The file holds the
 song, every recording it plays (its takes, the recordings it sampled with their credits, your own samples) and what
-you gave in Publish, so it opens the same on another computer. Two kinds of sound stay out of it, as their licences
+you gave in Publish, so it opens the same on another computer. On a Mac the Finder shows a project the app saved by the
+cover you gave in Publish, as its icon, and by its name without `.claudius`. Two kinds of sound stay out of it, as their licences
 ask: Apple loops, which Apple lets songs use but not hand on as files, and the sounds of claudius's packs, which
 claudius finds in the packs installed where it is opened. claudius says when a song plays any, since a computer
 without them plays the song without those sounds. The file holds the recordings themselves, so share it as you would

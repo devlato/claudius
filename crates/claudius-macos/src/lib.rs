@@ -59,6 +59,20 @@ pub fn hide_extension(path: &std::path::Path) -> bool {
     marked
 }
 
+/// Gives the file at `path` the picture `image` (a JPEG or a PNG) for its icon in the Finder, as a sleeve shows a
+/// record: a project the app saves shows the cover Publish keeps with it. Whether it was set. Elsewhere than on a Mac
+/// it does nothing: a Linux file manager shows a project's cover through the thumbnailer the packages install.
+pub fn set_icon(path: &std::path::Path, image: &[u8]) -> bool {
+    #[cfg(target_os = "macos")]
+    let set = mac::set_icon(path, image);
+    #[cfg(not(target_os = "macos"))]
+    let set = {
+        let _ = (path, image);
+        false
+    };
+    set
+}
+
 /// Where the window's buttons go, in a title bar's own terms: the height of the strip at the window's top they are
 /// centred in, and each one's left edge, from the close button's at `left` on, `step` apart (AppKit's spacing).
 pub fn buttons_layout(middle: f64, left: f64, step: f64) -> (f64, [f64; 3]) {
@@ -286,6 +300,20 @@ mod mac {
         // hidden-extension resource takes is an NSNumber holding a BOOL, as `yes` is.
         unsafe { url.setResourceValue_forKey_error(Some(value), objc2_foundation::NSURLHasHiddenExtensionKey) }.is_ok()
     }
+
+    /// the picture `image` as the Finder's icon for the file at `path` (`NSWorkspace setIcon:forFile:options:`); false
+    /// for a path that is not text, bytes that are no picture, or a file that cannot take an icon
+    pub fn set_icon(path: &std::path::Path, image: &[u8]) -> bool {
+        use objc2::AllocAnyThread;
+        let Some(text) = path.to_str() else { return false };
+        let data = objc2_foundation::NSData::with_bytes(image);
+        let Some(picture) = objc2_app_kit::NSImage::initWithData(objc2_app_kit::NSImage::alloc(), &data) else {
+            return false;
+        };
+        let options = objc2_app_kit::NSWorkspaceIconCreationOptions::empty();
+        let file = objc2_foundation::NSString::from_str(text);
+        objc2_app_kit::NSWorkspace::sharedWorkspace().setIcon_forFile_options(Some(&picture), &file, options)
+    }
 }
 
 #[cfg(test)]
@@ -309,6 +337,27 @@ mod tests {
         std::fs::write(&file, b"PK").unwrap();
         assert!(super::hide_extension(&file), "a file saved takes the mark");
         assert!(!super::hide_extension(&dir.join("gone.claudius")), "a file that is not there does not");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_project_saved_with_a_cover_shows_it_as_its_icon_in_the_finder() {
+        // the smallest PNG there is: one pixel
+        let png: &[u8] = &[
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+            0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+            0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D,
+            0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ];
+        let dir = std::env::temp_dir().join(format!("claudius-set-icon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Glass Garden.claudius");
+        std::fs::write(&file, b"PK").unwrap();
+        assert!(super::set_icon(&file, png), "a picture becomes its icon");
+        // the Finder keeps a custom icon in the file's resource fork
+        let fork = std::fs::metadata(format!("{}/..namedfork/rsrc", file.display())).map_or(0, |m| m.len());
+        assert!(fork > 0, "the icon is kept with the file");
+        assert!(!super::set_icon(&file, b"not a picture"), "bytes that are no picture are not");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

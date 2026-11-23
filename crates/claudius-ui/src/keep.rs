@@ -32,16 +32,20 @@ pub fn deliver(d: Delivery) -> Result<Option<String>, String> {
             std::thread::spawn(move || {
                 let Some(file) = pollster::block_on(dialog) else { return };
                 let path = file.path().to_path_buf();
-                let done = std::fs::write(&path, bytes)
+                let done = std::fs::write(&path, &bytes)
                     .map(|()| path.display().to_string())
                     .map_err(|e| format!("cannot write {}: {e}", path.display()));
-                // a project shows as its name in the Finder, with Claudius's icon, as a document another app saves does
+                // a project shows as its name in the Finder, as a document another app saves does, and by the cover
+                // Publish keeps with it, as a record by its sleeve (else by Claudius's icon)
                 #[cfg(target_os = "macos")]
                 {
                     let ext = path.extension();
                     let project = ext.is_some_and(|e| e.eq_ignore_ascii_case(claudius_api::PROJECT_EXTENSION));
                     if done.is_ok() && project {
                         claudius_macos::hide_extension(&path);
+                        if let Some(cover) = claudius::publish::project_cover(std::io::Cursor::new(&bytes)) {
+                            claudius_macos::set_icon(&path, &cover);
+                        }
                     }
                 }
                 SAVED.lock().unwrap_or_else(|e| e.into_inner()).push(done);
