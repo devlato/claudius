@@ -811,18 +811,25 @@ mod tests {
 
     #[test]
     fn the_record_goes_round_and_bad_moves_are_refused() {
+        // where the needle reads, past the record's end and before its start, read as samples are (the physics' own
+        // tests are below)
         let rec = ramp(1.0);
         let moves =
             [Move { t: 0.0, at: 0.75, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: 1.25, fader: 1.0, press: 0.0 }];
-        let out = read(&rec, &moves, true).unwrap();
+        let out = read(&rec, &moves, false).unwrap();
         assert!((at(&out, 0.1) - at(&rec, 0.85)).abs() < 1e-3, "before its end");
         assert!((at(&out, 0.4) - at(&rec, 0.15)).abs() < 1e-3, "past its end, from its start");
         // pulled back past its start, the needle is in the lead-in groove: silent there, not the record's end
         let back =
             [Move { t: 0.0, at: 0.25, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: -0.25, fader: 1.0, press: 0.0 }];
-        let pulled = read(&rec, &back, true).unwrap();
+        let pulled = read(&rec, &back, false).unwrap();
         assert!((at(&pulled, 0.1) - at(&rec, 0.15)).abs() < 1e-3, "after its start, the record");
         assert!(at(&pulled, 0.4).abs() < 1e-6, "before its start, the lead-in's silence: {}", at(&pulled, 0.4));
+        // through the turntable's physics too: the playback curve undoes the cut exactly only forwards, and leaves the
+        // record pulled back a few milliseconds behind (its phase), as a record played backwards is
+        let pulled = read(&rec, &back, true).unwrap();
+        assert!((at(&pulled, 0.1) - at(&rec, 0.15)).abs() < 0.01, "pulled back, the record: {}", at(&pulled, 0.1));
+        assert!(at(&pulled, 0.4).abs() < 1e-6, "and the lead-in's silence: {}", at(&pulled, 0.4));
         assert!(render(&rec, &moves[..1]).is_err());
         assert!(render(&Stereo::zeros(0), &moves).is_err());
         let back = [Move { t: 1.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: 0.5, fader: 1.0, press: 0.0 }];
