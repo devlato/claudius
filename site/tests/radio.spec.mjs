@@ -176,6 +176,24 @@ test.describe("the radio", () => {
     }
   });
 
+  test("the speaker mutes the station, and it or the volume brings the sound back", async ({ page }) => {
+    await page.goto("/radio/?soon");
+    await expect(page.locator("#skip")).toHaveAccessibleName("Skip");
+    const speaker = page.locator("#mute");
+    await expect(speaker).toHaveAccessibleName("Mute");
+    await expect(speaker).toHaveAttribute("aria-pressed", "false");
+    await speaker.click();
+    await expect(speaker).toHaveAccessibleName("Unmute");
+    await expect(speaker).toHaveAttribute("aria-pressed", "true");
+    await speaker.click();
+    await expect(speaker).toHaveAttribute("aria-pressed", "false");
+    // muted again, then the volume moved: the sound comes back, as a player's does
+    await speaker.click();
+    await page.getByLabel("Volume").fill("0.5");
+    await expect(speaker).toHaveAttribute("aria-pressed", "false");
+    await expect(speaker).toHaveAccessibleName("Mute");
+  });
+
   test("keeps to the genres chosen, hands the song on air over as a file, opens it in the studio and skips", async ({ baseURL }) => {
     test.setTimeout(420_000);
     const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
