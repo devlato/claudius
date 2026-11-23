@@ -315,6 +315,7 @@ fn rename(ui: &mut Ui, view: &mut View, out: &mut Vec<Command>, demo: bool) {
 }
 
 fn song_params(ui: &mut Ui, cx: &mut Cx, level: usize) {
+    let unsaved = cx.state.unsaved;
     let Some(song) = cx.state.song.as_mut() else {
         ui.label(RichText::new("no song yet").color(TEXT_FAINT));
         return;
@@ -328,9 +329,25 @@ fn song_params(ui: &mut Ui, cx: &mut Cx, level: usize) {
                 ui.set_max_width([240.0, 240.0, 240.0, 240.0, 120.0, 90.0][level.min(5)]);
                 let title = RichText::new(&song.title).size(15.5).strong().color(TEXT);
                 let named = ui
-                    .add(egui::Label::new(title).truncate().sense(Sense::click()))
-                    .on_hover_cursor(egui::CursorIcon::Text)
-                    .on_hover_text(format!("{}\nclick to rename it", about(song)));
+                    .horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let named = ui
+                            .add(egui::Label::new(title).truncate().sense(Sense::click()))
+                            .on_hover_cursor(egui::CursorIcon::Text)
+                            .on_hover_text(format!("{}\nclick to rename it", about(song)));
+                        // changes the project's folder does not have yet (design 0026), as a document's window says
+                        if unsaved {
+                            let (dot, r) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), Sense::hover());
+                            ui.painter().circle_filled(dot.center(), 3.5, TEXT_DIM);
+                            let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
+                            r.on_hover_text(format!(
+                                "changes not saved yet: Save ({}) keeps them in the song's folder",
+                                super::keys::shown("Cmd+S", mac)
+                            ));
+                        }
+                        named
+                    })
+                    .inner;
                 if named.clicked() {
                     cx.view.rename.clone_from(&song.title);
                 }
@@ -1855,6 +1872,18 @@ pub(crate) fn ask_download(
     } else if state.busy.is_none() && (state.render.is_none() || super::render_stale(state)) {
         out.push(Command::Render { stems: false });
     }
+}
+
+/// Save As (design 0026): the system's dialog asks where to keep the project and by what name, the song's title to
+/// start with; ludwie saves it in the folder named, which is the song's project from then on. Only the app has a
+/// ludwie on this computer, whose folders a dialog can name.
+pub(crate) fn save_as(cx: &mut Cx) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(song) = cx.state.song.as_ref().filter(|_| cx.server.is_some()) {
+        crate::keep::choose_place(&song.title);
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = cx;
 }
 
 /// a song title as a file name: `Glass Garden` -> `glass-garden`

@@ -26,9 +26,11 @@ has unsaved changes, Cmd+S saves it, work is not lost to a crash, and on a Mac e
    new project folder named after its song (`Glass Garden`, then `Glass Garden 2`), so that saving never repacks a
    large file and the person's file is never written over. **Export → Project file** packs the project whenever one is
    wanted.
-2. **The studio shows which project is open.** The window's title is the song's title, with a dot after it while there
-   are changes not saved (`Glass Garden •`), as a document app's is; on a Mac the window also marks itself as edited,
-   so the close button shows the dot. The web studio's tab says the same.
+2. **The studio shows which project is open.** The window's title is the song's title, with a dot before it while there
+   are changes not saved (`• Glass Garden — ludwie`), so that a title cut short in the Dock or the Window menu still
+   shows the dot; the top bar shows the dot after the song's title. The web studio's tab says the same. A Mac window
+   can also mark itself as edited, which puts the dot in its close button, but that needs the native window, which the
+   studio does not reach (its crate has no unsafe code): until it does, the title's dot says it.
 3. **Save and Save As.** Save (Cmd+S, Ctrl+S elsewhere, and Cmd+K) saves the project into its folder; a song never
    saved goes into a new folder of the songs folder named after it, and the toast says where. Save As (Cmd+Shift+S)
    saves a copy under the name and in the place chosen (a folder anywhere the person may write), which is the open

@@ -98,6 +98,8 @@ struct Session {
     pending_saves: Vec<(PathBuf, bool)>,
     /// the folder the song was opened from or last saved to
     folder: Option<PathBuf>,
+    /// the version of the song its folder holds: as it was opened from it or last saved to it (none: not in one)
+    saved: Option<u64>,
     /// the folders a rename moved while the running job ran, each from where to where: a save the job holds is
     /// written where its folder went (`jobs::render_job`)
     moved_folders: Vec<(PathBuf, PathBuf)>,
@@ -454,6 +456,8 @@ impl App {
             voice: s.voice.as_ref().map(|v| v.describe()),
             phone,
             pieces: s.pieces.as_ref().map(|(_, v)| v.clone()),
+            folder: s.folder.as_ref().map(|d| d.display().to_string()),
+            unsaved: s.bp.is_some() && s.saved != Some(s.song_version),
         }
     }
 

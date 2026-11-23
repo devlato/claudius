@@ -176,6 +176,12 @@ pub struct State {
     /// the pieces the auto-sampler offers from a recording, until some are kept or another offer replaces them
     #[serde(default)]
     pub pieces: Option<PiecesView>,
+    /// the project the open song is kept in: its folder, where it was opened from or last saved to (design 0026)
+    #[serde(default)]
+    pub folder: Option<String>,
+    /// whether the open song has changes its folder does not have yet: never saved, or changed since (design 0026)
+    #[serde(default)]
+    pub unsaved: bool,
 }
 
 /// The pieces the auto-sampler offers from a recording before any goes into the song (`sample_pieces`), each as it was

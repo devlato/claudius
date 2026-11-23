@@ -46,6 +46,9 @@ pub struct Studio {
     out: Vec<Command>,
     actions: Vec<Action>,
     title: String,
+    /// the page's title as last set, in a browser (`page_title`)
+    #[cfg(target_arch = "wasm32")]
+    page_title: String,
     loop_region: Option<(f64, f64)>,
     /// the server's base URL, for links to its files
     server_url: Option<String>,
@@ -147,6 +150,8 @@ impl Studio {
             out: Vec::new(),
             actions: Vec::new(),
             title: String::new(),
+            #[cfg(target_arch = "wasm32")]
+            page_title: String::new(),
             loop_region: None,
             fallback_to_demo: false,
             native: None,
@@ -1449,6 +1454,26 @@ fn set_title(ctx: &egui::Context, title: &str) {
     }
 }
 
+impl Studio {
+    /// The page's title, as the app's window's (`desktop::title`): the song's, with a dot first while it has changes
+    /// its project's folder does not have yet, and the studio's.
+    #[cfg(target_arch = "wasm32")]
+    fn page_title(&mut self) {
+        let song = self.state.song.as_ref().map(|s| s.title.trim()).filter(|t| !t.is_empty());
+        let title = match song {
+            Some(s) if self.state.unsaved => format!("• {s} — ludwie"),
+            Some(s) => format!("{s} — ludwie"),
+            None => "ludwie studio".to_string(),
+        };
+        if title != self.page_title {
+            if let Some(document) = web_sys::window().and_then(|w| w.document()) {
+                document.set_title(&title);
+            }
+            self.page_title = title;
+        }
+    }
+}
+
 impl eframe::App for Studio {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let now = ctx.input(|i| i.time);
@@ -1462,6 +1487,14 @@ impl eframe::App for Studio {
         // the media keys, Now Playing and the notifications, while the window is hidden too
         #[cfg(not(target_arch = "wasm32"))]
         self.desktop.tick(ctx, &self.state, &mut self.player);
+        // in a browser, the page's title says the song as the app's window does, with its unsaved dot
+        #[cfg(target_arch = "wasm32")]
+        self.page_title();
+        // Save As chose where the project goes: ludwie saves it there, and it is the project from then on
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(dir) = crate::keep::placed() {
+            self.out.push(Command::Save { path: Some(dir.display().to_string()), stems: false });
+        }
         self.deliver(now);
         self.finish_update(ctx, now);
         if let Some((path, file)) = self.view.save_file.take()

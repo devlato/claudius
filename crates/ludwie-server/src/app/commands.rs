@@ -258,7 +258,7 @@ impl App {
                     bp.bpm,
                     bp.key.name()
                 );
-                self.lock().folder = None;
+                self.unfiled();
                 self.commit_song(Some(bp), msg)
             }
             Command::RequestTake { from, role, name, note } => self.request_take(from, role, name, note),
@@ -787,7 +787,7 @@ impl App {
         };
         let lib = self.lib.as_deref().map(|l| l as &dyn compose::Library);
         let (bp, said) = listen::song_like(&a, &name, &g, seed.unwrap_or_else(now_seed), lib);
-        self.lock().folder = None;
+        self.unfiled();
         self.commit_song(Some(bp), said)
     }
 
@@ -839,7 +839,7 @@ impl App {
         if let Some(r) = stopped() {
             return r;
         }
-        self.lock().folder = None;
+        self.unfiled();
         self.commit_song(Some(bp), format!("{verb} {path} as {genre}{told}:\n{}", analysis_text(&a)))
     }
 
@@ -907,10 +907,13 @@ impl App {
             match checked {
                 Ok(()) => {
                     self.lock().folder = folder.map(Path::to_path_buf);
-                    match folder.and_then(|d| std::fs::read_to_string(d.join("history.jsonl")).ok()) {
+                    let r = match folder.and_then(|d| std::fs::read_to_string(d.join("history.jsonl")).ok()) {
                         Some(log) => self.reopen(bp, &log, format!("{said} {name}, with its history")),
                         None => self.commit_song(Some(bp), format!("{said} {name}")),
-                    }
+                    };
+                    // a song opened from its folder is the song its folder holds, with nothing to save yet
+                    self.update(|s| s.saved = s.folder.is_some().then_some(s.song_version));
+                    r
                 }
                 Err(e) => no(format!("cannot open {name}: {e}"), v),
             }
@@ -926,6 +929,7 @@ impl App {
                     if s.history.log().len() > ops {
                         s.history.began(&s.bp);
                     }
+                    s.saved = s.folder.is_some().then_some(s.song_version);
                 });
                 // what was opened, before what its script says it did (a lane laid back, a groove taken)
                 if !r.message.starts_with(&opened) {

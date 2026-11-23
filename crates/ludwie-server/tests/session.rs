@@ -1119,10 +1119,15 @@ async fn a_song_renamed_takes_its_folder_and_its_history_along_and_stays_one_pro
         complexity: None,
     };
     assert!(app.command(new).ok);
+    // a new song is in no project's folder yet, and has changes to save (design 0026)
+    let st = app.state();
+    assert!(st.unsaved && st.folder.is_none(), "{} {:?}", st.unsaved, st.folder);
     // before it is saved, only its title
     let r = app.command(Command::RenameSong { title: "  First Light ".into() });
     assert!(r.ok && r.message == "renamed the song to First Light", "{}", r.message);
     assert!(app.command(Command::Save { stems: false, path: None }).ok);
+    let st = app.state();
+    assert!(!st.unsaved && st.folder.as_deref().is_some_and(|f| f.ends_with("house-first-light-4")), "{:?}", st.folder);
     app.settled(Duration::from_secs(240)).await;
     let folders = || {
         let mut v: Vec<String> =
@@ -1146,10 +1151,14 @@ async fn a_song_renamed_takes_its_folder_and_its_history_along_and_stays_one_pro
     assert_eq!(saved.title, "Night Drive");
     let history = std::fs::read_to_string(dir.join("history.jsonl")).unwrap();
     assert!(history.contains("First Light") && history.contains("Night Drive"), "both names in its history");
+    assert!(!app.state().unsaved, "moved, and saved there");
     // undone, it is still the one project: saved again into the folder it lives in
     assert!(app.command(Command::Undo).ok);
-    assert_eq!(app.state().song.unwrap().title, "First Light");
+    let st = app.state();
+    assert_eq!(st.song.unwrap().title, "First Light");
+    assert!(st.unsaved, "its folder holds the song before the undo");
     assert!(app.command(Command::Save { stems: false, path: None }).ok);
+    assert!(!app.state().unsaved);
     app.settled(Duration::from_secs(240)).await;
     assert_eq!(folders(), ["house-night-drive-4"], "no second folder");
     // and exported into it too, whatever its title says now

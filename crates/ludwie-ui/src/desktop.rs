@@ -139,7 +139,7 @@ impl Desktop {
                 _ => {}
             }
         }
-        let title = title(state.song.as_ref().map(|s| s.title.as_str()));
+        let title = title(state.song.as_ref().map(|s| s.title.as_str()), state.unsaved);
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
@@ -232,9 +232,11 @@ fn tell(ctx: &egui::Context, summary: &str, body: &str) {
     });
 }
 
-/// the window's title: the song's, and the app's
-pub fn title(song: Option<&str>) -> String {
+/// The window's title: the song's, and the app's, with a dot first while the song has changes its project's folder
+/// does not have yet (`unsaved`; design 0026), where a title cut short still shows it.
+pub fn title(song: Option<&str>, unsaved: bool) -> String {
     match song.filter(|s| !s.trim().is_empty()) {
+        Some(s) if unsaved => format!("• {s} — ludwie"),
         Some(s) => format!("{s} — ludwie"),
         None => "ludwie".to_string(),
     }
@@ -464,9 +466,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_title_says_the_song() {
-        assert_eq!(title(Some("Glass Garden")), "Glass Garden — ludwie");
-        assert_eq!((title(None), title(Some("  "))), ("ludwie".to_string(), "ludwie".to_string()));
+    fn the_title_says_the_song_and_a_dot_first_while_it_has_changes_not_saved() {
+        assert_eq!(title(Some("Glass Garden"), false), "Glass Garden — ludwie");
+        assert_eq!(title(Some("Glass Garden"), true), "• Glass Garden — ludwie");
+        assert_eq!((title(None, true), title(Some("  "), false)), ("ludwie".to_string(), "ludwie".to_string()));
     }
 
     fn at<'a>(busy: Option<&'a str>, away: bool, now: f64) -> At<'a> {
