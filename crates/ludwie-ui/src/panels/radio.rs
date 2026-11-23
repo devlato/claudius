@@ -178,7 +178,7 @@ fn body(ui: &mut Ui, _cx: &mut Cx) {
 fn body(ui: &mut Ui, cx: &mut Cx) {
     use crate::radio::{Radio, said};
     use crate::theme::{self, TEXT_DIM};
-    use crate::widgets;
+    use crate::widgets::{self, Icon};
     let ctx = ui.ctx().clone();
     let r = cx.view.radio.radio.get_or_insert_with(|| Radio::new(Some(ctx.clone())));
     let original = &mut cx.view.radio.original;
@@ -252,13 +252,28 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
         r.toggle();
     }
     ui.add_space(10.0);
+    // a player's controls: Skip with its next-track mark, then the speaker that mutes beside the volume
     ui.horizontal(|ui| {
         let on = r.on_air().is_some();
-        if ui.add_enabled(on, egui::Button::new("Skip")).on_hover_text("the next song, in on the beat").clicked() {
+        let skip = widgets::tool_button(ui, Icon::Next, "Skip", on, false);
+        if skip.on_hover_text("the next song, mixed in on the beat").clicked() {
             r.skip();
         }
-        let mut v = r.volume();
-        if ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false).text("Volume")).changed() {
+        ui.add_space(10.0);
+        let muted = r.muted();
+        let (icon, tip) = if muted { (Icon::Muted, "Unmute") } else { (Icon::Speaker, "Mute") };
+        if widgets::icon_button(ui, icon, 28.0, muted, true, tip).clicked() {
+            r.toggle_mute();
+        }
+        // muted, the volume shows where it will come back to, dimmed; moving it brings the sound back
+        let mut v = r.volume_kept();
+        let slider = ui.scope(|ui| {
+            if muted {
+                ui.set_opacity(0.45);
+            }
+            ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).on_hover_text("Volume")
+        });
+        if slider.inner.changed() {
             r.set_volume(v);
         }
     });
