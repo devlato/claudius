@@ -26,13 +26,17 @@ const cases = [
   ['a song name too long', { ...base, song: Array(8).fill('drum_and_bass_x').join('+').repeat(2) }, 400],
   ['nothing written', { ...base, text: '   ' }, 400],
   ['too much written', { ...base, text: 'x'.repeat(4001) }, 400],
+  ['as much as the studio lets one write, an emoji among it', { ...base, text: 'x'.repeat(3999) + '🎛' }, 204],
+  ['as much, all emoji', { ...base, text: '🎛'.repeat(4000) }, 204],
+  ['one character more', { ...base, text: 'x'.repeat(4000) + '🎛' }, 400],
+  ['where to answer, in emoji', { ...base, contact: '😀'.repeat(200) }, 204],
   ['from somewhere else', { ...base, where: 'email' }, 400],
   ['an extra field', { ...base, ip: '1.2.3.4' }, 400],
   ['a long address', { ...base, contact: 'x'.repeat(201) }, 400],
   ['a version that is not one', { ...base, version: 'latest' }, 400],
   ['a song that is not a genre', { ...base, song: '../../etc' }, 400],
   ['another version of the message', { ...base, v: 2 }, 400],
-  ['a long body', 'x'.repeat(7000), 413],
+  ['a long body', 'x'.repeat(40000), 413],
   ['not JSON', '{', 400],
 ];
 let ok = true;
