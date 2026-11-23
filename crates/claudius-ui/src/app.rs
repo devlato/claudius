@@ -614,7 +614,7 @@ impl Studio {
             }
         }
         // a window over the studio that takes its keys: the song behind it does not move
-        if self.view.new_song.open || self.view.change_genre.open {
+        if self.view.takes_the_keys() {
             return;
         }
         // the arrangement's keys only while it is the view shown: the signal flow and the script have their own

@@ -62,10 +62,11 @@ fn keyed() -> Vec<(&'static Entry, KeyboardShortcut)> {
 }
 
 /// The catalogue's action whose keys were pressed, done as the palette does it: none while a field is typed in, while
-/// the palette, the New song or the Change the genre dialog is open, or for Space and Enter while a control has the
-/// keyboard, which press it instead. What the app does itself for it (`Asked`), if anything.
+/// the palette or a window that takes the keys is open (New song, Change the genre, Add a track:
+/// `View::takes_the_keys`), or for Space and Enter while a control has the keyboard, which press it instead. What the app
+/// does itself for it (`Asked`), if anything.
 pub fn answer(ctx: &egui::Context, cx: &mut Cx) -> Option<Asked> {
-    if ctx.text_edit_focused() || cx.view.palette.open || cx.view.new_song.open || cx.view.change_genre.open {
+    if ctx.text_edit_focused() || cx.view.palette.open || cx.view.takes_the_keys() {
         return None;
     }
     let focused = ctx.memory(|m| m.focused().is_some());
