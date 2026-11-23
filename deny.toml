@@ -52,6 +52,24 @@ multiple-versions = "allow"
 wildcards = "deny"
 # the workspace crates depend on each other by path; that is allowed because every one of them says publish = false
 allow-wildcard-paths = true
+# The studio's UI is egui, in the app and in the browser, and stays Rust (AGENTS.md, "Keep the UI in Rust"; design
+# 0008): no webview to draw it in HTML, and no web UI framework to write it in.
+deny = [
+    { crate = "tauri", reason = "a webview shell: the studio is egui and stays Rust" },
+    { crate = "tauri-runtime-wry", reason = "a webview shell: the studio is egui and stays Rust" },
+    { crate = "wry", reason = "a webview: the studio is egui and stays Rust" },
+    { crate = "tao", reason = "the windowing of webview shells: the studio's window is eframe's" },
+    { crate = "web-view", reason = "a webview: the studio is egui and stays Rust" },
+    { crate = "webview2-com", reason = "a webview: the studio is egui and stays Rust" },
+    { crate = "webkit2gtk", reason = "a webview: the studio is egui and stays Rust" },
+    { crate = "cef", reason = "an embedded browser: the studio is egui and stays Rust" },
+    { crate = "dioxus", reason = "a UI written as HTML elements: the studio is egui" },
+    { crate = "dioxus-desktop", reason = "a UI written as HTML elements in a webview: the studio is egui" },
+    { crate = "dioxus-web", reason = "a UI written as HTML elements: the studio is egui" },
+    { crate = "leptos", reason = "a web UI framework: the studio is egui" },
+    { crate = "yew", reason = "a web UI framework: the studio is egui" },
+    { crate = "sycamore", reason = "a web UI framework: the studio is egui" },
+]
 
 [sources]
 unknown-registry = "deny"

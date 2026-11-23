@@ -52,6 +52,12 @@ Text is 13.5 points (13 on a button, 11.5 small, 16 a heading); a control is 24 
 corners are 6 points on a control, 7 to 9 on a segment or a card, and 12 on a window. The keyboard reaches every part,
 and the part it is on shows a ring (`focus_ring`).
 
+`DESIGN.md`, at the root of the repository, says what the look is, for people and for agents; `PRODUCT.md` says who
+the studio is for, what egui draws and what it does not, and each platform's ways. A change to the look changes
+`theme.rs`, `widgets.rs` and `DESIGN.md` together, in Rust: nothing of the studio moves to HTML, CSS or JavaScript.
+[Working with AI agents](../contributing/agents.md#design-skills) says how a change is checked, with screenshots before
+and after.
+
 ## Layout
 
 ```text
@@ -603,7 +609,8 @@ LUDWIE_UI_PLAN='wait:4;shot:/tmp/a.png;tab:mixer;play;wait:2;shot:/tmp/b.png;exi
 The steps: `wait:<s>`, `tab:<name>`, `section:<i>`, `play`, `pause`, `seek:<s>`, `newsong`, `close`,
 `tour[:<step>]`, `assistants` (the Connect an assistant dialog), `publish` (the Publish dialog), `radio` (the Infinite
 Radio window), `cmd:<command JSON>`,
-`size:<w>,<h>`, `script:<code>`
+`size:<w>,<h>`, `look:<dark|light|system>` (the look, as the Look menu chooses it), `theme:<name>` (a theme added,
+worn), `script:<code>`
 (into the editor, `\n` for a newline and `%3B` for `;`), `run`, `reference`, `audiopath:<file>`, `shot:<file.png>`
 (the window as rendered), `exit`, and synthetic pointer input in points: `move:x,y`, `click:x,y`, `rclick:x,y`,
 `drag:x1,y1,x2,y2`, `sdrag:x1,y1,x2,y2` (with shift). A scripted run starts the first-run tour only when a `tour` step

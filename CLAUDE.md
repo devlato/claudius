@@ -29,6 +29,20 @@ installed on this computer, in a home of their own, with CI's build settings. Th
 passed, the push goes out at once, from whichever worktree of the repository holds that commit. A refusal says what
 to fix. If the hook is wrong, say so instead of working around it.
 
+## Design work
+
+The design skills are in `.claude/skills/` ([their sources and licences](.claude/skills/README.md)). Load
+`ui-design` first for any change to how the studio looks or behaves. It says how to see each screen, how to carry
+advice written for the web into egui, and which skill does what:
+
+- `impeccable` (`/impeccable critique`, `polish`, `layout`, `typeset` and the rest), against `PRODUCT.md` and
+  `DESIGN.md`;
+- `macos-design-guidelines`, for the Mac app's behaviour;
+- the design plugin's critique, accessibility review and UX copy, where it is installed.
+
+The UI stays in Rust. Impeccable's web tools (live mode, the detector, its hook, HTML sketches) are left out or off,
+and its advice lands in `theme.rs` and `widgets.rs`, never in HTML, CSS or JavaScript.
+
 ## Keeping what you are told
 
 - Write a standing instruction down when it is given, one that outlasts the task at hand: in `CLAUDE.local.md` when
