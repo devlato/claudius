@@ -344,7 +344,7 @@ pub const LEAD_IN: f64 = 0.002;
 fn levels(record: &Stereo, physics: bool) -> Vec<Stereo> {
     let mut first = record.clone();
     if physics {
-        cut(&mut first);
+        engrave(&mut first);
     }
     let fade = ((LEAD_IN * SRF) as usize).min(first.len());
     for i in 0..fade {
@@ -402,9 +402,9 @@ fn riaa(cutting: bool) -> Iir2 {
     Iir2 { b: num.map(|c| c / den[0]), a: [den[1] / den[0], den[2] / den[0]], z: [0.0; 2] }
 }
 
-/// `record` as its groove holds it: through the cutting equalizer, which playback undoes. A record goes round, so the
-/// equalizer first hears its last tenth of a second, as the needle would come round to its start.
-fn cut(record: &mut Stereo) {
+/// `record` as its groove holds it, engraved through the cutting equalizer, which playback undoes. A record goes round,
+/// so the equalizer first hears its last tenth of a second, as the needle would come round to its start.
+fn engrave(record: &mut Stereo) {
     let n = record.len();
     let warm = n.min((0.1 * SRF) as usize);
     for side in [&mut record.l, &mut record.r] {
