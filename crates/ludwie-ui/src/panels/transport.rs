@@ -1532,9 +1532,9 @@ pub(crate) fn mic_told(v: &View) -> String {
 
 /// What a rebuild is in a browser, which can neither take a recording apart nor hear the notes its parts play
 /// (`rebuild::rebuild` without stems or ears): the genre's parts on its chords, and its drums' habits where its kick is.
-const REBUILD_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recording apart or hear the notes it \
-     plays yet, so a rebuild here is a song on its chords: the genre's own parts play them, with drums where its kick \
-     is, and its voice stays out. The desktop app takes it apart and rebuilds each part from the notes it plays.";
+const REBUILD_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recording apart or hear its notes yet. A \
+     rebuild here is a song on its chords: the genre's parts play them, drums fall where its kick is, and its voice \
+     stays out. The desktop app rebuilds each part from the notes it plays.";
 
 /// What to do with a recording, chosen or recorded (`file`, None until there is one: the main button says
 /// `none_yet`), in which genre, and the button that does it.
