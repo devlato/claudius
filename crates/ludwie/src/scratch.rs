@@ -150,13 +150,15 @@ pub fn sample_record(bp: &Blueprint, s: &Sample, bars: u32) -> Result<Stereo, St
     Ok(r)
 }
 
-/// Where the record was under the needle `t` seconds into the scratch, `at` seconds into the record, and how far the
-/// crossfader let it through (0 shut, 1 open).
+/// Where the record was under the needle `t` seconds into the scratch, `at` seconds into the record, how far the
+/// crossfader let it through (0 shut, 1 open), and how hard a finger pressed on the record (`press`, 0 when none was on
+/// it, as when it ran on by itself, to 1).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Move {
     pub t: f64,
     pub at: f64,
     pub fader: f32,
+    pub press: f32,
 }
 
 /// A scratch on one of the song's tracks, or on the whole mix (`MIX`): the record, `bars` bars of track `track` from
@@ -298,7 +300,14 @@ fn cut(bp: &Blueprint, track: &str, bar: u32, bars: u32) -> Result<crate::model:
 /// its start the needle is in its lead-in groove, which is silent, so a record pulled back past its first sound plays
 /// nothing there, as a vinyl record does, rather than a blip of its end; held still, it is silent.
 pub fn render(record: &Stereo, moves: &[Move]) -> Result<Stereo, String> {
-    let mut x = read(record, moves)?;
+    render_with(record, moves, true)
+}
+
+/// `render`, with the turntable's physics (`physics`: the needle's output following its speed, the playback
+/// equalizer, the hand's judder and scrape, the needle mistracking) or without them, the record read as samples are
+/// (as ludwie read it before 24 November)
+pub fn render_with(record: &Stereo, moves: &[Move], physics: bool) -> Result<Stereo, String> {
+    let mut x = read(record, moves, physics)?;
     // a still record holds a sample, which is no sound: a high-pass at about 10 Hz takes it out
     let pole = 1.0 - (2.0 * std::f64::consts::PI * 10.0 / SRF) as f32;
     for side in [&mut x.l, &mut x.r] {
@@ -332,8 +341,11 @@ pub const LEAD_IN: f64 = 0.002;
 /// sixteenth of the rate (at 9.6, 4.8 and 2.4 kHz), so that a record moved at two, four or eight times its speed does
 /// not alias, its highs carried past half the rate and folded back as a scratch's whistle. Its first `LEAD_IN` comes
 /// in out of silence.
-fn levels(record: &Stereo) -> Vec<Stereo> {
+fn levels(record: &Stereo, physics: bool) -> Vec<Stereo> {
     let mut first = record.clone();
+    if physics {
+        cut(&mut first);
+    }
     let fade = ((LEAD_IN * SRF) as usize).min(first.len());
     for i in 0..fade {
         let g = i as f32 / fade as f32;
@@ -341,14 +353,139 @@ fn levels(record: &Stereo) -> Vec<Stereo> {
         first.r[i] *= g;
     }
     let mut out = vec![first];
+    // the record as cut carries its treble some 30 dB up, which a gentler slope would let fold back
+    let order = if physics { 8 } else { 4 };
     for k in 2..=4 {
         let mut x = out[out.len() - 1].clone();
         for side in [&mut x.l, &mut x.r] {
-            crate::dsp::filter::butter(side, false, 0.8 * SRF / 2f64.powi(k), SRF, 4);
+            crate::dsp::filter::butter(side, false, 0.8 * SRF / 2f64.powi(k), SRF, order);
         }
         out.push(x);
     }
     out
+}
+
+/// The RIAA curve records are cut and played back with: its time constants (3180, 318 and 75 µs), and the 3.18 µs one
+/// a cutting lathe adds, which keeps the cut's treble boost finite.
+const RIAA: [f64; 4] = [3180e-6, 318e-6, 75e-6, 3.18e-6];
+
+/// a second-order filter, as a record's equalizer is (transposed direct form II)
+#[derive(Clone, Copy, Debug)]
+struct Iir2 {
+    b: [f64; 3],
+    a: [f64; 2],
+    z: [f64; 2],
+}
+
+impl Iir2 {
+    fn run(&mut self, x: f64) -> f64 {
+        let y = self.b[0] * x + self.z[0];
+        self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
+        self.z[1] = self.b[2] * x - self.a[1] * y;
+        y
+    }
+}
+
+/// The RIAA playback equalizer at the audio's rate, or with `cutting` the equalizer a record is cut with, its inverse:
+/// the analog curves through the bilinear transform. A record cut with one and played through the other at its own
+/// speed comes back as it was.
+fn riaa(cutting: bool) -> Iir2 {
+    let k = 2.0 * SRF;
+    let [t1, t2, t3, t4] = RIAA;
+    let term = |t: f64| (1.0 + k * t, 1.0 - k * t);
+    let ((n0, n1), (m0, m1), (d0, d1), (e0, e1)) = (term(t2), term(t4), term(t1), term(t3));
+    let mut num = [n0 * m0, n0 * m1 + n1 * m0, n1 * m1];
+    let mut den = [d0 * e0, d0 * e1 + d1 * e0, d1 * e1];
+    if cutting {
+        std::mem::swap(&mut num, &mut den);
+    }
+    Iir2 { b: num.map(|c| c / den[0]), a: [den[1] / den[0], den[2] / den[0]], z: [0.0; 2] }
+}
+
+/// `record` as its groove holds it: through the cutting equalizer, which playback undoes. A record goes round, so the
+/// equalizer first hears its last tenth of a second, as the needle would come round to its start.
+fn cut(record: &mut Stereo) {
+    let n = record.len();
+    let warm = n.min((0.1 * SRF) as usize);
+    for side in [&mut record.l, &mut record.r] {
+        let mut eq = riaa(true);
+        for v in &side[n - warm..] {
+            eq.run(f64::from(*v));
+        }
+        side.iter_mut().for_each(|v| *v = eq.run(f64::from(*v)) as f32);
+    }
+}
+
+/// How fast a record runs under the needle before the needle starts to mistrack, in times its own speed: past it, the
+/// stylus skates over the groove's walls, its output squashed more the faster it goes, up to `MISTRACK_FULL`.
+const MISTRACK_FROM: f64 = 1.5;
+const MISTRACK_FULL: f64 = 4.5;
+
+/// a needle's output `y` as it mistracks at `speed` times the record's own: as it is up to `MISTRACK_FROM`, then more and
+/// more squashed (a soft clip)
+fn mistrack(y: f64, speed: f64) -> f64 {
+    let e = ((speed.abs() - MISTRACK_FROM) / (MISTRACK_FULL - MISTRACK_FROM)).clamp(0.0, 1.0);
+    if e == 0.0 { y } else { y + e * ((1.5 * y).tanh() / 1.5 - y) }
+}
+
+/// The deepest judder of a record dragged slowly under a firm finger, in seconds of the record: the finger sticks and
+/// slips, so the record goes in jerks a few dozen times a second rather than smoothly. None once it moves at
+/// `JUDDER_UNDER` of its speed or faster.
+const JUDDER: f64 = 0.0006;
+const JUDDER_UNDER: f64 = 0.6;
+/// how loud the needle scrapes in the groove under a full press, at the record's own speed
+const SCRAPE: f64 = 0.05;
+
+/// What a hand on the record adds to what the needle reads (devlato, 24 November: "the needle vibrating too much + the
+/// sound of needle physically scratching/damaging the surface of the vinyl due to applied pressure"): the judder of a
+/// record dragged slowly under a pressing finger, and the scrape of the needle forced along the groove, louder the
+/// harder the press and the faster the record moves.
+struct Hand {
+    seed: u64,
+    /// the judder: white noise through two one-pole low-passes at about 35 Hz, and where it was a sample ago
+    j: [f64; 2],
+    was: f64,
+    /// the scrape: white noise through a band-pass round 2.8 kHz
+    band: crate::dsp::filter::Biquad,
+}
+
+impl Hand {
+    fn new() -> Hand {
+        let band = crate::dsp::filter::Biquad::new(crate::dsp::filter::BiquadKind::Bandpass, 2800.0, SRF, 0.7, 0.0);
+        Hand { seed: 0x9E37_79B9_7F4A_7C15, j: [0.0; 2], was: 0.0, band }
+    }
+
+    /// white noise, -1 to 1
+    fn noise(&mut self) -> f64 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        (self.seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+    }
+
+    /// how far the judder moves the record from where the hand takes it, in seconds of it, and how fast it moves it
+    /// then (seconds of the record a second), under a finger pressing `press` on a record moving at `speed`
+    fn judder(&mut self, press: f32, speed: f64) -> (f64, f64) {
+        let g = 1.0 - (-2.0 * std::f64::consts::PI * 35.0 / SRF).exp();
+        let n = self.noise();
+        self.j[0] += (n - self.j[0]) * g;
+        self.j[1] += (self.j[0] - self.j[1]) * g;
+        // two such low-passes leave white noise of variance v with v g / 4 of it (uniform noise: v = 1/3), brought back
+        // to a deviation of 1
+        let unit = 1.0 / (g / 12.0).sqrt();
+        let depth = JUDDER * f64::from(press) * (1.0 - speed.abs() / JUDDER_UNDER).max(0.0);
+        let off = depth * unit * self.j[1];
+        let moved = (off - self.was) * SRF;
+        self.was = off;
+        (off, moved)
+    }
+
+    /// the needle's scrape in the groove under a finger pressing `press` on a record moving at `speed`
+    fn scrape(&mut self, press: f32, speed: f64) -> f64 {
+        let n = self.noise() as f32;
+        let level = SCRAPE * f64::from(press).powf(1.3) * speed.abs().min(4.0).powf(0.7);
+        level * f64::from(self.band.tick(n))
+    }
 }
 
 /// Where the record is at `t`, in seconds of it, and how fast it moves (seconds of it a second), between moves `k` and
@@ -395,13 +532,22 @@ fn needle(levels: &[Stereo], pos: f64, speed: f64) -> (f32, f32) {
     (a.0 + (b.0 - a.0) * mix, a.1 + (b.1 - a.1) * mix)
 }
 
-/// the record read along `moves` through the crossfader, as it is under the needle
-fn read(record: &Stereo, moves: &[Move]) -> Result<Stereo, String> {
+/// The record read along `moves` through the crossfader, as it is under the needle. With `physics`, as a turntable
+/// reads it: the needle's cartridge sends as much as the needle moves, so the groove (the record as cut) is read at the
+/// record's speed times that speed, then through the playback equalizer; at its own speed the record comes back as it
+/// was, slower it is quieter in its middle and duller, and still it is silent; a pressing finger judders it and scrapes
+/// the groove, and a record run fast mistracks.
+fn read(record: &Stereo, moves: &[Move], physics: bool) -> Result<Stereo, String> {
     if moves.len() < 2 {
         return Err("a scratch needs the record to move: two moves at least".into());
     }
-    if let Some(m) = moves.iter().find(|m| !(m.t.is_finite() && m.at.is_finite() && (0.0..=1.0).contains(&m.fader))) {
-        return Err(format!("a move has a time, a place on the record and a fader from 0 to 1, not {m:?}"));
+    let fine = |m: &Move| {
+        m.t.is_finite() && m.at.is_finite() && (0.0..=1.0).contains(&m.fader) && (0.0..=1.0).contains(&m.press)
+    };
+    if let Some(m) = moves.iter().find(|m| !fine(m)) {
+        return Err(format!(
+            "a move has a time, a place on the record, and a fader and a press from 0 to 1, not {m:?}"
+        ));
     }
     if moves.windows(2).any(|w| w[1].t < w[0].t) || moves[0].t < 0.0 {
         return Err("the moves go in time order, from 0 s on".into());
@@ -413,13 +559,14 @@ fn read(record: &Stereo, moves: &[Move]) -> Result<Stereo, String> {
     if record.is_empty() {
         return Err("the record is silent: it has no sound to scratch".into());
     }
-    let levels = levels(record);
+    let levels = levels(record, physics);
     let n = (end * SRF).round() as usize;
     let mut out = Stereo::zeros(n);
     // the fader moves in about 2 ms, as a crossfader's does, so cutting the sound does not click
     let slew = 1.0 - (-1.0 / (0.002 * SRF)).exp() as f32;
     let mut fader = opening(moves[0].fader);
     let mut k = 0;
+    let (mut eq, mut hand) = ([riaa(false), riaa(false)], Hand::new());
     for i in 0..n {
         let t = i as f64 / SRF;
         while k + 2 < moves.len() && moves[k + 1].t <= t {
@@ -429,9 +576,20 @@ fn read(record: &Stereo, moves: &[Move]) -> Result<Stereo, String> {
         let w = if b.t > a.t { ((t - a.t) / (b.t - a.t)).clamp(0.0, 1.0) } else { 1.0 };
         fader += (opening(a.fader + (b.fader - a.fader) * w as f32) - fader) * slew;
         let (pos, speed) = place(moves, k, t);
-        let (l, r) = needle(&levels, pos, speed.abs());
-        out.l[i] = l * fader;
-        out.r[i] = r * fader;
+        if !physics {
+            let (l, r) = needle(&levels, pos, speed.abs());
+            out.l[i] = l * fader;
+            out.r[i] = r * fader;
+            continue;
+        }
+        let press = a.press + (b.press - a.press) * w as f32;
+        let (off, moved) = hand.judder(press, speed);
+        let v = (speed + moved).abs();
+        let (l, r) = needle(&levels, pos + off, v);
+        let (l, r) = (eq[0].run(f64::from(l) * v), eq[1].run(f64::from(r) * v));
+        let scrape = hand.scrape(press, speed);
+        out.l[i] = (mistrack(l, v) + scrape) as f32 * fader;
+        out.r[i] = (mistrack(r, v) + scrape) as f32 * fader;
     }
     Ok(out)
 }
@@ -457,8 +615,9 @@ mod tests {
     #[test]
     fn a_record_moved_at_its_speed_plays_as_it_is() {
         let rec = ramp(2.0);
-        let moves = [Move { t: 0.0, at: 0.0, fader: 1.0 }, Move { t: 2.0, at: 2.0, fader: 1.0 }];
-        let out = read(&rec, &moves).unwrap();
+        let moves =
+            [Move { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 2.0, at: 2.0, fader: 1.0, press: 0.0 }];
+        let out = read(&rec, &moves, true).unwrap();
         assert_eq!(out.len(), rec.len());
         for s in [0.25, 0.5, 1.0, 1.5] {
             assert!((at(&out, s) - at(&rec, s)).abs() < 1e-3, "{s} s: {} vs {}", at(&out, s), at(&rec, s));
@@ -470,13 +629,13 @@ mod tests {
     fn a_record_pulled_back_slows_through_the_turn_and_plays_backwards() {
         let rec = ramp(2.0);
         // forward over a second, then back over half a second
-        let moves = [(0.0, 0.0), (1.0, 1.0), (1.5, 0.0)].map(|(t, at)| Move { t, at, fader: 1.0 });
-        let out = read(&rec, &moves).unwrap();
+        let moves = [(0.0, 0.0), (1.0, 1.0), (1.5, 0.0)].map(|(t, at)| Move { t, at, fader: 1.0, press: 0.0 });
+        let out = read(&rec, &moves, true).unwrap();
         assert!(at(&out, 1.1) > at(&out, 1.4), "it goes backwards");
         assert!((at(&out, 1.499) - at(&rec, 0.0)).abs() < 0.01, "to where the hand took it");
         // a hand turning a record back slows it to a stop first: its speed takes no step at the turn
-        let slope = |s: f64| (at(&out, s + 0.001) - at(&out, s)) / 0.001;
-        assert!(slope(0.998).abs() < 0.1 && slope(1.0).abs() < 0.1, "{} {}", slope(0.998), slope(1.0));
+        let speed = |t: f64| place(&moves, usize::from(t >= 1.0), t).1;
+        assert!(speed(0.999).abs() < 0.05 && speed(1.001).abs() < 0.05, "{} {}", speed(0.999), speed(1.001));
     }
 
     #[test]
@@ -490,11 +649,12 @@ mod tests {
             (rec.l[i], rec.r[i]) = (v, v);
         }
         let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
-        let fast = [Move { t: 0.0, at: 0.0, fader: 1.0 }, Move { t: 0.2, at: 0.8, fader: 1.0 }];
-        let out = read(&rec, &fast).unwrap();
+        let fast = [Move { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 0.2, at: 0.8, fader: 1.0, press: 0.0 }];
+        let out = read(&rec, &fast, true).unwrap();
         assert!(rms(&out.l[960..8640]) < 0.02, "{}", rms(&out.l[960..8640]));
-        let plain = [Move { t: 0.0, at: 0.0, fader: 1.0 }, Move { t: 0.5, at: 0.5, fader: 1.0 }];
-        assert!(rms(&read(&rec, &plain).unwrap().l[960..]) > 0.3, "at its own speed it plays");
+        let plain =
+            [Move { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: 0.5, fader: 1.0, press: 0.0 }];
+        assert!(rms(&read(&rec, &plain, true).unwrap().l[960..]) > 0.3, "at its own speed it plays");
     }
 
     #[test]
@@ -509,18 +669,15 @@ mod tests {
             (rec.l[i], rec.r[i]) = (v, v);
         }
         let path = |t: f64| 0.5 + 0.08 * (t * 8.0 * std::f64::consts::TAU).sin();
-        let speed = |t: f64| (0.08 * 8.0 * std::f64::consts::TAU * (t * 8.0 * std::f64::consts::TAU).cos()).abs();
         let secs = 1.0;
         let moves = |every: usize| -> Vec<Move> {
             let k = (secs * SRF) as usize / every;
-            (0..=k).map(|j| (j * every) as f64 / SRF).map(|t| Move { t, at: path(t), fader: 1.0 }).collect()
+            (0..=k).map(|j| (j * every) as f64 / SRF).map(|t| Move { t, at: path(t), fader: 1.0, press: 0.0 }).collect()
         };
-        // the record under the needle along the path itself
-        let lv = levels(&rec);
-        let truth: Vec<f32> =
-            (0..(secs * SRF) as usize).map(|i| i as f64 / SRF).map(|t| needle(&lv, path(t), speed(t)).0).collect();
+        // the record under the needle along the path itself: a move at every sample
+        let truth: Vec<f32> = read(&rec, &moves(1), true).unwrap().l;
         let snr = |every: usize| {
-            let out = read(&rec, &moves(every)).unwrap();
+            let out = read(&rec, &moves(every), true).unwrap();
             let (a, b) = (2400, truth.len() - 2400);
             let signal: f64 = truth[a..b].iter().map(|v| (*v as f64).powi(2)).sum();
             let noise: f64 = truth[a..b].iter().zip(&out.l[a..b]).map(|(t, o)| (*t as f64 - *o as f64).powi(2)).sum();
@@ -530,6 +687,103 @@ mod tests {
         let (dense, blocks) = (snr(128), snr(1024));
         assert!(dense > 35.0, "a move every 2.7 ms plays it as played: {dense:.1} dB");
         assert!(dense > blocks + 15.0, "far nearer than a move every 21 ms: {dense:.1} against {blocks:.1} dB");
+    }
+
+    /// a tone of `hz` at amplitude 0.5, `secs` long
+    fn tone(hz: f64, secs: f64) -> Stereo {
+        let n = (secs * SRF) as usize;
+        let mut x = Stereo::zeros(n);
+        for i in 0..n {
+            let v = (0.5 * (i as f64 * hz * std::f64::consts::TAU / SRF).sin()) as f32;
+            (x.l[i], x.r[i]) = (v, v);
+        }
+        x
+    }
+
+    fn rms(x: &[f32]) -> f64 {
+        (x.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / x.len().max(1) as f64).sqrt()
+    }
+
+    /// the record read for `secs` at `speed` times its own, a finger pressing `press`
+    fn run(rec: &Stereo, speed: f64, secs: f64, press: f32) -> Stereo {
+        let moves =
+            [Move { t: 0.0, at: 0.1, fader: 1.0, press }, Move { t: secs, at: 0.1 + speed * secs, fader: 1.0, press }];
+        read(rec, &moves, true).unwrap()
+    }
+
+    #[test]
+    fn a_record_cut_and_played_back_at_its_own_speed_comes_back_as_it_was() {
+        let x = tone(1000.0, 0.5).l;
+        let (mut cutting, mut playing) = (riaa(true), riaa(false));
+        let back: Vec<f64> = x.iter().map(|v| playing.run(cutting.run(f64::from(*v)))).collect();
+        let worst = x.iter().zip(&back).skip(4800).map(|(a, b)| (f64::from(*a) - b).abs()).fold(0.0, f64::max);
+        assert!(worst < 1e-6, "{worst}");
+        // the groove holds its treble up and its bass down, as a record is cut
+        let groove = |hz: f64| {
+            let mut eq = riaa(true);
+            rms(&tone(hz, 0.5).l.iter().map(|v| eq.run(f64::from(*v)) as f32).collect::<Vec<_>>()[4800..])
+        };
+        // (the RIAA cutting curve: 13.7 dB up at 10 kHz, 16.9 dB down at 50 Hz, against 1 kHz)
+        let (high, mid, low) = (groove(10_000.0), groove(1000.0), groove(50.0));
+        assert!(high > 4.0 * mid && high < 6.0 * mid && low < 0.2 * mid && low > 0.1 * mid, "{high} {mid} {low}");
+    }
+
+    #[test]
+    fn a_record_moved_slower_than_its_speed_is_quieter_and_nearly_still_it_is_nearly_silent() {
+        // a velocity cartridge sends as much as its needle moves: half as fast, the middle of the record (here a 1 kHz
+        // tone, heard at 500 Hz) comes out quieter; nearly still (1 kHz heard at 10 Hz), it is nearly silent
+        let rec = tone(1000.0, 4.0);
+        let level = |speed: f64| rms(&run(&rec, speed, 1.0, 0.0).l[9600..43_200]);
+        let (own, half, still) = (level(1.0), level(0.5), level(0.01));
+        let db = |x: f64| 20.0 * (x / own).log10();
+        assert!((-7.0..=-1.0).contains(&db(half)), "half speed: {:.1} dB", db(half));
+        assert!(db(still) < -15.0, "nearly still: {:.1} dB", db(still));
+    }
+
+    #[test]
+    fn a_finger_pressing_on_a_moving_record_scrapes_the_groove_and_none_scrapes_without_one() {
+        // a 300 Hz tone moved at one and a half times its speed (450 Hz): above 1.5 kHz there is only the scrape
+        let rec = tone(300.0, 4.0);
+        let highs = |press: f32| {
+            let mut x = run(&rec, 1.5, 1.0, press).l;
+            crate::dsp::filter::butter(&mut x, true, 1500.0, SRF, 8);
+            rms(&x[9600..43_200])
+        };
+        let (none, firm) = (highs(0.0), highs(0.9));
+        assert!(none < 1e-3, "no finger, no scrape: {none}");
+        assert!(firm > 0.005 && firm > 10.0 * none, "a firm finger scrapes: {firm} against {none}");
+    }
+
+    #[test]
+    fn a_record_dragged_slowly_under_a_firm_finger_judders_and_nothing_else_does() {
+        let deviation = |press: f32, speed: f64| {
+            let mut hand = Hand::new();
+            let offs: Vec<f64> = (0..SRF as usize).map(|_| hand.judder(press, speed).0).collect();
+            (offs.iter().map(|o| o * o).sum::<f64>() / offs.len() as f64).sqrt()
+        };
+        let slow = deviation(1.0, 0.1);
+        let want = JUDDER * (1.0 - 0.1 / JUDDER_UNDER);
+        assert!((0.6 * want..1.4 * want).contains(&slow), "{slow} against {want}");
+        assert_eq!(deviation(0.0, 0.1), 0.0, "no finger, no judder");
+        assert_eq!(deviation(1.0, 0.7), 0.0, "moving at its speed, none");
+    }
+
+    #[test]
+    fn a_needle_mistracks_only_on_a_record_run_fast() {
+        assert_eq!(mistrack(0.9, 1.0), 0.9);
+        assert_eq!(mistrack(0.9, -1.4), 0.9);
+        assert!(mistrack(0.9, 4.5) < 0.6 && mistrack(0.9, 3.0) < 0.9 && mistrack(0.9, 3.0) > mistrack(0.9, 4.5));
+    }
+
+    #[test]
+    fn without_the_physics_a_record_is_read_as_samples_are() {
+        // a record still held under the needle reads its sample there (the high-pass of `render` takes it out), at the
+        // record's own level whatever the speed
+        let rec = tone(1000.0, 4.0);
+        let moves =
+            [Move { t: 0.0, at: 0.1, fader: 1.0, press: 0.0 }, Move { t: 1.0, at: 0.6, fader: 1.0, press: 0.0 }];
+        let plain = rms(&read(&rec, &moves, false).unwrap().l[9600..43_200]);
+        assert!((plain - 0.5 / 2f64.sqrt()).abs() < 0.02, "{plain}");
     }
 
     #[test]
@@ -543,12 +797,12 @@ mod tests {
         let mut rec = Stereo::zeros((2.0 * SRF) as usize);
         rec.l.iter_mut().chain(rec.r.iter_mut()).for_each(|s| *s = 0.5);
         let moves = [
-            Move { t: 0.0, at: 0.0, fader: 1.0 },
-            Move { t: 0.5, at: 0.5, fader: 1.0 },
-            Move { t: 0.5, at: 0.5, fader: 0.0 },
-            Move { t: 1.0, at: 1.0, fader: 0.0 },
+            Move { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 },
+            Move { t: 0.5, at: 0.5, fader: 1.0, press: 0.0 },
+            Move { t: 0.5, at: 0.5, fader: 0.0, press: 0.0 },
+            Move { t: 1.0, at: 1.0, fader: 0.0, press: 0.0 },
         ];
-        let out = read(&rec, &moves).unwrap();
+        let out = read(&rec, &moves, true).unwrap();
         assert!((at(&out, 0.25) - 0.5).abs() < 1e-3);
         assert!(at(&out, 0.75).abs() < 1e-4, "shut: {}", at(&out, 0.75));
         let jump = out.l.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
@@ -558,20 +812,22 @@ mod tests {
     #[test]
     fn the_record_goes_round_and_bad_moves_are_refused() {
         let rec = ramp(1.0);
-        let moves = [Move { t: 0.0, at: 0.75, fader: 1.0 }, Move { t: 0.5, at: 1.25, fader: 1.0 }];
-        let out = read(&rec, &moves).unwrap();
+        let moves =
+            [Move { t: 0.0, at: 0.75, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: 1.25, fader: 1.0, press: 0.0 }];
+        let out = read(&rec, &moves, true).unwrap();
         assert!((at(&out, 0.1) - at(&rec, 0.85)).abs() < 1e-3, "before its end");
         assert!((at(&out, 0.4) - at(&rec, 0.15)).abs() < 1e-3, "past its end, from its start");
         // pulled back past its start, the needle is in the lead-in groove: silent there, not the record's end
-        let back = [Move { t: 0.0, at: 0.25, fader: 1.0 }, Move { t: 0.5, at: -0.25, fader: 1.0 }];
-        let pulled = read(&rec, &back).unwrap();
+        let back =
+            [Move { t: 0.0, at: 0.25, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: -0.25, fader: 1.0, press: 0.0 }];
+        let pulled = read(&rec, &back, true).unwrap();
         assert!((at(&pulled, 0.1) - at(&rec, 0.15)).abs() < 1e-3, "after its start, the record");
         assert!(at(&pulled, 0.4).abs() < 1e-6, "before its start, the lead-in's silence: {}", at(&pulled, 0.4));
         assert!(render(&rec, &moves[..1]).is_err());
         assert!(render(&Stereo::zeros(0), &moves).is_err());
-        let back = [Move { t: 1.0, at: 0.0, fader: 1.0 }, Move { t: 0.5, at: 0.5, fader: 1.0 }];
+        let back = [Move { t: 1.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: 0.5, fader: 1.0, press: 0.0 }];
         assert!(render(&rec, &back).is_err());
-        let loud = [Move { t: 0.0, at: 0.0, fader: 2.0 }, Move { t: 0.5, at: 0.5, fader: 1.0 }];
+        let loud = [Move { t: 0.0, at: 0.0, fader: 2.0, press: 0.0 }, Move { t: 0.5, at: 0.5, fader: 1.0, press: 0.0 }];
         assert!(render(&rec, &loud).is_err());
     }
 
@@ -583,10 +839,11 @@ mod tests {
             rec.l[i] = (i as f32 * 440.0 * std::f32::consts::TAU / SRF as f32).sin() * 0.5 + 0.3;
             rec.r[i] = rec.l[i];
         }
-        let held = [Move { t: 0.0, at: 0.5, fader: 1.0 }, Move { t: 1.0, at: 0.5, fader: 1.0 }];
+        let held = [Move { t: 0.0, at: 0.5, fader: 1.0, press: 0.0 }, Move { t: 1.0, at: 0.5, fader: 1.0, press: 0.0 }];
         let still = render(&rec, &held).unwrap();
         assert!(still.l[24_000..].iter().all(|s| s.abs() < 0.01), "held still, it is silent");
-        let moving = [Move { t: 0.0, at: 0.0, fader: 1.0 }, Move { t: 1.0, at: 1.0, fader: 1.0 }];
+        let moving =
+            [Move { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 1.0, at: 1.0, fader: 1.0, press: 0.0 }];
         let played = render(&rec, &moving).unwrap();
         let peak = played.l[24_000..].iter().fold(0.0f32, |m, s| m.max(s.abs()));
         assert!((peak - 0.5).abs() < 0.05, "it plays the tone, without the offset: {peak}");
@@ -705,7 +962,8 @@ mod tests {
         assert!((lufs - f64::from(bp.mix.master.lufs)).abs() < 1.5, "{lufs} LUFS for {}", bp.mix.master.lufs);
         assert!((sample_record(&bp, &all[2], 1).unwrap().secs() - 1.5).abs() < 0.01, "a vocal chop whole");
         // a scratch on it credits it
-        let moves = vec![Move { t: 0.0, at: 0.0, fader: 1.0 }, Move { t: 0.5, at: 0.6, fader: 1.0 }];
+        let moves =
+            vec![Move { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: 0.6, fader: 1.0, press: 0.0 }];
         let t = Take { track: beat.track(), bar: 0, bars: 2, moves, recording: None };
         let (x, cut) = take(&bp, &t, Some(&lib), crate::take::credited).unwrap();
         assert!(x.secs() > 0.4);
@@ -727,7 +985,8 @@ mod tests {
         let peak = x.l.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         assert!((peak - 10f32.powf(bp.mix.master.ceiling_db / 20.0)).abs() < 1e-3, "its peak at the ceiling: {peak}");
         assert!((x.secs() - 1.0).abs() < 0.01);
-        let moves = vec![Move { t: 0.0, at: 0.0, fader: 1.0 }, Move { t: 0.5, at: 0.4, fader: 1.0 }];
+        let moves =
+            vec![Move { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 }, Move { t: 0.5, at: 0.4, fader: 1.0, press: 0.0 }];
         let t = Take { track: "mic".into(), bar: 0, bars: 1, moves, recording: Some(wav(1.0, 0.2)) };
         let (scratched, cut) = take(&bp, &t, None, crate::take::credited).unwrap();
         assert!(scratched.secs() > 0.4 && cut.is_empty(), "a person's own recording credits nothing");
