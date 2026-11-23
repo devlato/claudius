@@ -814,7 +814,7 @@ fn improve_menu(ui: &mut Ui, cx: &mut Cx) {
     let fixes = cx.state.verdict.as_ref().map(|v| v.fixes.clone()).unwrap_or_default();
     if !fixes.is_empty() {
         let stale = cx.render_stale();
-        let tip = "the verdict is of the song before its latest changes: let it render first";
+        let tip = "The verdict is of the song before your latest changes. Let it render first.";
         widgets::menu_group(ui, "Quick fixes");
         ui.label(small("what the critic heard that one change fixes, at once: no rounds of variations"));
         for f in &fixes {

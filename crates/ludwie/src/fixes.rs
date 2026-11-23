@@ -129,8 +129,8 @@ fn band(name: &str, m: &BTreeMap<String, f64>) -> Option<(String, Edit)> {
 pub fn apply(bp: &mut Blueprint, fixes: &[QuickFix]) -> Result<String, String> {
     if fixes.is_empty() {
         return Err(
-            "Nothing left to fix that way: the song already has those changes. Let it render to hear what the \
-                    critic says now."
+            "That quick fix no longer fits the song as it is now. Let it render, and the critic offers the ones \
+                    that fit."
                 .into(),
         );
     }

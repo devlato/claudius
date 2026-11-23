@@ -424,7 +424,7 @@ pub fn quick_fix(
     stale: bool,
 ) -> Result<String, String> {
     if stale {
-        return Err("the verdict is of the song before its last change: let it render, then fix what it says".into());
+        return Err("The verdict is of the song before its last change. Let it render, then fix what it says.".into());
     }
     if v.fixes.is_empty() {
         return Err(
@@ -1203,7 +1203,7 @@ mod tests {
         let err = quick_fix(&v, &mut bp, Some("form"), false).unwrap_err();
         assert!(err.starts_with("That issue has no quick fix (form)") && err.contains("band:presence-"), "{err}");
         let stale = quick_fix(&v, &mut bp, None, true).unwrap_err();
-        assert!(stale.starts_with("the verdict is of the song before its last change"), "{stale}");
+        assert!(stale.starts_with("The verdict is of the song before its last change."), "{stale}");
         let all = quick_fix(&v, &mut bp, None, false).unwrap();
         assert!(all.starts_with("quick fixes:") && all.contains("presence"), "{all}");
         let none = VerdictView { fixes: Vec::new(), ..v };

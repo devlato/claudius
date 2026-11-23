@@ -397,7 +397,7 @@ impl App {
                     let s = self.lock();
                     (s.verdict.clone(), s.render.as_ref().is_none_or(|r| r.view.version < s.song_version))
                 };
-                let verdict = verdict.ok_or("no verdict yet: let the song render first")?;
+                let verdict = verdict.ok_or("There is no verdict yet. Let the song render first.")?;
                 edit::quick_fix(&verdict, bp, target.as_deref(), stale)
             }),
             Command::KeepPieces { keep, sections, every } => self.keep_pieces(&keep, sections, every.as_deref()),
