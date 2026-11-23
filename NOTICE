@@ -28,6 +28,11 @@ crates/whistle is a Rust port of Whistle by Cactus Compute
 (https://github.com/cactus-compute/cactus, at commit bafcf73), Apache License 2.0.
 Its licence is in crates/whistle/LICENSE-whistle.
 
+.claude/skills/asd-ste100 is the ASD-STE100 skill by Dustin Yuchen Teng
+(https://github.com/danyuchn/asd-ste100-skill, at commit 65c8ab6), MIT License,
+which assistants working on claudius use to write plain English. Its licence is
+in .claude/skills/asd-ste100/LICENSE.
+
 The studio draws its text in Inter (https://github.com/rsms/inter), Copyright (c)
 2016 The Inter Project Authors, SIL Open Font License 1.1, and its icons from
 Lucide (https://lucide.dev), Copyright (c) 2026 Lucide Icons and Contributors,
