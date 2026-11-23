@@ -213,6 +213,52 @@ test.describe("playing from a phone", () => {
       await touch("pointerup");
       expect(await speed(150), "a spin back").toBeLessThan(-0.5);
       expect(await speed(1500)).toBeCloseTo(1, 1);
+      // a swipe that rests 200 ms before the finger lifts, which a busy page hears of all at once and late, each moment
+      // stamped with when the screen saw it: the lift came after a rest, so the record is not flung at the swipe's speed
+      await touch("pointerdown");
+      await phone.evaluate(async () => {
+        const c = $("platter");
+        const r = c.getBoundingClientRect();
+        const rad = Math.min(r.width, r.height) * 0.4;
+        const init = { pointerId: 8, pointerType: "touch", isPrimary: true, bubbles: true, pressure: 0.5, width: 1, height: 1 };
+        const at = (turn) => ({
+          clientX: r.left + r.width / 2 + rad * Math.cos(-Math.PI / 2 + turn),
+          clientY: r.top + r.height / 2 + rad * Math.sin(-Math.PI / 2 + turn),
+        });
+        const send = (type, where, stamp) => {
+          const ev = new PointerEvent(type, { ...init, ...where });
+          Object.defineProperty(ev, "timeStamp", { value: stamp });
+          c.dispatchEvent(ev);
+        };
+        const seen = performance.now();
+        await new Promise((done) => setTimeout(done, 450));
+        for (let i = 1; i <= 8; i++) send("pointermove", at(i * 0.25), seen + i * 16);
+        send("pointerup", at(2), seen + 8 * 16 + 200);
+      });
+      expect(await speed(20), "a lift after a rest does not fling it").toBeLessThan(1.3);
+      expect(await speed(1500)).toBeCloseTo(1, 1);
+      // and the next scratch follows the finger at its own pace: a new grab learns anew how late the page hears of the
+      // finger, rather than keeping that slow burst's gaps until eight moves have replaced them
+      await touch("pointerdown");
+      const gap = await phone.evaluate(async () => {
+        const c = $("platter");
+        const r = c.getBoundingClientRect();
+        const rad = Math.min(r.width, r.height) * 0.4;
+        const init = { pointerId: 6, pointerType: "touch", isPrimary: true, bubbles: true, pressure: 0.5, width: 1, height: 1 };
+        const at = (turn) => ({
+          clientX: r.left + r.width / 2 + rad * Math.cos(-Math.PI / 2 + turn),
+          clientY: r.top + r.height / 2 + rad * Math.sin(-Math.PI / 2 + turn),
+        });
+        for (let i = 1; i <= 4; i++) {
+          c.dispatchEvent(new PointerEvent("pointermove", { ...init, ...at(i * 0.25) }));
+          await new Promise((done) => setTimeout(done, 16));
+        }
+        const g = hand.gap;
+        c.dispatchEvent(new PointerEvent("pointerup", { ...init, ...at(1) }));
+        return g;
+      });
+      expect(gap, "a new scratch follows the finger at its own pace").toBeLessThan(0.1);
+      expect(await speed(1500)).toBeCloseTo(1, 1);
       // a finger dragging the record at a steady pace, a third of a turn a second, as a screen reports it every 16 ms:
       // the record goes with it at its pace through every audio block, rather than jumping to each place the page hears
       // of as a block begins and resting until the next (a buzz)

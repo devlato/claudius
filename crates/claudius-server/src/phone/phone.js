@@ -764,6 +764,9 @@ const hold = {
   moved: 0,
   turned: 0,
   speed: 0,
+  /** how far apart the screen saw its last few places, in seconds on its own clock (`when`), however late a busy page
+   * heard of them */
+  steps: [],
   /** the smallest and largest touches seen, in square pixels */
   lo: Infinity,
   hi: 0,
@@ -795,9 +798,12 @@ const FLING = 4;
  * moved it, on a slow phone as on a fast one. */
 const hand = { path: [], gap: 1 / 60, gaps: [] };
 
-/** a grab, or a jog wheel's first turn: the hand's path begins where the record is, at `time` (ms) */
+/** a grab, or a jog wheel's first turn: the hand's path begins where the record is, at `time` (ms), and how late the
+ * page hears of the hand is learnt anew, so that one slow burst in a scratch does not hold the next one back */
 function handFrom(pos, time) {
   hand.path = [{ t: time, x: pos }];
+  hand.gaps = [];
+  hand.gap = 1 / 60;
   deck.target = pos;
   deck.late = null;
 }
@@ -1236,6 +1242,8 @@ function fingerAt(e, c) {
   const secs = Math.max(0.004, (now - hold.moved) / 1000);
   hold.speed += ((d / (2 * Math.PI)) * TURN / secs - hold.speed) * 0.5;
   hold.moved = now;
+  hold.steps.push(secs);
+  if (hold.steps.length > 8) hold.steps.shift();
   if (hold.grab) {
     deck.turned += d;
     handTo(deck.start + (deck.turned / (2 * Math.PI)) * TURN, now);
@@ -1254,7 +1262,7 @@ function platter() {
     capture(c, e);
     const now = performance.now();
     Object.assign(deck, { touching: true, angle: angleOf(e, c), turned: 0, start: deck.pos, target: deck.pos });
-    Object.assign(hold, { grab: false, finger: true, rested: now, moved: now, turned: 0, speed: 0 });
+    Object.assign(hold, { grab: false, finger: true, rested: now, moved: now, turned: 0, speed: 0, steps: [] });
     feel(e, c);
   });
   c.addEventListener("pointermove", (e) => {
@@ -1266,11 +1274,16 @@ function platter() {
     feel(e, c);
   });
   for (const up of ["pointerup", "pointercancel"]) {
-    c.addEventListener(up, () => {
-      // let go while moving, the record runs on at the finger's speed: moving within the last 60 ms, or within two of
-      // the times the page goes without news of the finger, on a slow page that hears of it less often
-      const recent = Math.max(60, 2000 * hand.gap);
-      if (hold.grab && performance.now() - hold.moved < recent) deck.vel = Math.max(-FLING, Math.min(FLING, hold.speed));
+    c.addEventListener(up, (e) => {
+      // let go while moving, the record runs on at the finger's speed: lifted within 60 ms of its last move, or within
+      // two of the usual gaps between its moves where the screen reports them that sparsely, both as the screen saw
+      // them (`when`). A finger that rested before it lifted leaves the record held, however late a busy page hears of
+      // the lift: its speed is of its last moves, which a rest does not change.
+      const steps = [...hold.steps].sort((a, b) => a - b);
+      const usual = Math.min(0.15, steps.length ? steps[steps.length >> 1] : 0);
+      if (hold.grab && when(e) - hold.moved < Math.max(60, 2000 * usual)) {
+        deck.vel = Math.max(-FLING, Math.min(FLING, hold.speed));
+      }
       deck.touching = false;
       Object.assign(hold, { grab: false, finger: false });
     });
