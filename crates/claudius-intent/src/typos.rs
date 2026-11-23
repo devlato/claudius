@@ -107,12 +107,20 @@ fn slips(a: &[char], b: &[char], most: usize) -> Option<usize> {
 }
 
 /// The word `w` meant, when it is a word with a slip in it: the one known word nearest it (the more common of two as
-/// near), within a slip for a word of up to seven letters and two for a longer one, and starting as it does; none for a
-/// word known, an English word or a word near none, and for words of three letters or fewer, which are near too many.
+/// near), within a slip for a word of up to seven letters and two for a longer one, and starting as it does; for a word
+/// of three letters, only the one known word it is with two letters after the first swapped ("teh" for "the", "hpo" for
+/// "hop"), as any other slip of so short a word is near too many; none for a word known, an English word or a word near
+/// none, and for words of two letters or fewer.
 fn meant_word(w: &str, song: &[String]) -> Option<String> {
     let known = known();
-    if w.chars().count() < 4 || known.contains_key(w) || song.iter().any(|s| s == w) || english().contains(w) {
+    if w.chars().count() < 3 || known.contains_key(w) || song.iter().any(|s| s == w) || english().contains(w) {
         return None;
+    }
+    if w.chars().count() == 3 {
+        let c: Vec<char> = w.chars().collect();
+        let swapped: String = [c[0], c[2], c[1]].iter().collect();
+        let theirs = known.contains_key(swapped.as_str()) || song.contains(&swapped);
+        return (c[1] != c[2] && theirs).then_some(swapped);
     }
     let chars: Vec<char> = w.chars().collect();
     let most = if chars.len() >= 8 { 2 } else { 1 };
@@ -137,7 +145,14 @@ fn meant_word(w: &str, song: &[String]) -> Option<String> {
 /// `query` with each word typed with a slip read as the word meant (`meant_word`), the song's tracks' words known too;
 /// none when no word changes.
 pub fn meant(query: &str, song: Option<&SongView>) -> Option<String> {
-    let song = of_the_song(song);
+    meant_with(query, song, &[])
+}
+
+/// `meant`, with `also` known too: the words of the genres' names and their other names ("dubstep", "hip", "hop"), so
+/// that a genre typed with a slip is read as the genre
+pub fn meant_with(query: &str, song: Option<&SongView>, also: &[String]) -> Option<String> {
+    let mut song = of_the_song(song);
+    song.extend(also.iter().cloned());
     let mut out = String::with_capacity(query.len());
     let mut changed = false;
     let mut word = String::new();
@@ -184,6 +199,24 @@ mod tests {
         for q in ["redo four times", "centre the hats", "wash the pad in reverb", "before the tempo went up"] {
             assert_eq!(meant(q, None), None, "{q}");
         }
+    }
+
+    #[test]
+    fn a_genre_typed_with_a_slip_is_read_as_the_genre_and_a_short_word_with_two_letters_swapped_as_the_word() {
+        let genres: Vec<String> =
+            ["dubstep", "hip", "hop", "trip", "lofi", "techno"].iter().map(|w| w.to_string()).collect();
+        assert_eq!(meant_with("make a dubstpe song", None, &genres).as_deref(), Some("make a dubstep song"));
+        assert_eq!(meant_with("a hip hpo beat", None, &genres).as_deref(), Some("a hip hop beat"));
+        assert_eq!(meant_with("tehcno please", None, &genres).as_deref(), Some("techno please"));
+        assert_eq!(meant("teh drums louder", None).as_deref(), Some("the drums louder"));
+        // a short word whose swap is no word claudius knows, or whose first letter would change, is as it was
+        assert_eq!(meant_with("a hpi hop beat", None, &genres).as_deref(), Some("a hip hop beat"));
+        for q in ["the bas", "ont the drums"] {
+            assert_eq!(meant_with(q, None, &genres), None, "{q}");
+        }
+        // and the readings before are unchanged: English words, known words
+        assert_eq!(meant_with("redo four times", None, &genres), None);
+        assert_eq!(meant_with("generate a song", None, &genres), None);
     }
 
     #[test]
