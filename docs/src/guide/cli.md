@@ -382,7 +382,7 @@ grids, `X` is a hit in almost every bar, `x` a common one, `.` a rare one and `-
 | flag | default | what it does |
 |---|---|---|
 | `<file>` | | the audio file |
-| `-g`, `--genre` | none | a genre whose tempo range guides the beat tracker (else 70 to 180 BPM, centred on 120) |
+| `-g`, `--genre` | none | the song's own genre: the tempo is heard inside its range, which settles half or double (else 55 to 200 BPM, leaning to about 110). A song played outside the range comes out at the tempo in the range its beats fit best, so name the genre it is in, not the one you will remake it into |
 | `--json` | off | the whole analysis as JSON, including the chord of every bar |
 
 ### `ludwie voice`
@@ -448,7 +448,7 @@ The analysis is printed first, as `analyze` prints it.
 |---|---|---|
 | `<file>` | | the recording |
 | `--bars` | `2` | bars per loop |
-| `-g`, `--genre` | none | a tempo range for the beat tracker |
+| `-g`, `--genre` | none | the recording's own genre: the tempo is heard inside its range (as `analyze --genre`) |
 | `--find <description>` | none | also cuts out the moments that best match a description ("a vocal chop", "a snare hit"); repeatable; needs earshot's models |
 | `--top` | `3` | cuts per `--find` |
 | `-o`, `--out` | `out/chops` | the files go into `<out>/<file name>/` |

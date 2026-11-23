@@ -61,8 +61,9 @@ section's `cut`, where a piece of it is best taken: its first bar's line, or the
 Analysis is best on steady electronic music with a clear kick, and approximate everywhere else. Pulse clarity (0 to
 1) says how clearly a steady beat stands out; below about 0.3 the tempo is closer to a guess. Its usual mistakes:
 
-- half or double the tempo: `--genre` settles which of the two it is, by the genre's tempo range; it does not pull a
-  tempo that is simply outside the range into it;
+- half or double the tempo: `--genre` names the song's own genre, and the tempo is heard inside its tempo range, which
+  settles which of the two it is. A song played outside the range comes out at the tempo in the range that its beats
+  fit best, which is not its own, so name the genre the song is in, never the genre you will remake it into;
 - the relative or a neighbouring key: Bb major instead of D minor, say;
 - major where the music is minor on the same tonic, or the other way round. The numerals then look borrowed (F major
   with `i7` and `bIII`): the chords are right and the key name is not. A lead the critic finds outside the key while
