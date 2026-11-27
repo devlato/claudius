@@ -92,6 +92,8 @@ struct Session {
     busy: Option<String>,
     progress: Option<f32>,
     log: VecDeque<String>,
+    /// the lines the log has had in all (`State::logged`)
+    logged: u64,
     job: bool,
     /// a render was asked for while a job ran
     rerender: Option<bool>,
@@ -148,6 +150,7 @@ impl Session {
     fn say(&mut self, msg: impl Into<String>) {
         for line in msg.into().lines() {
             self.log.push_back(line.to_string());
+            self.logged += 1;
         }
         while self.log.len() > 200 {
             self.log.pop_front();
@@ -521,6 +524,7 @@ impl App {
             redo_label: s.history.redo_label(),
             history: s.history.done(),
             log: s.log.iter().cloned().collect(),
+            logged: s.logged,
             genres: self.genres.clone(),
             exports: self.exports.clone(),
             release,
@@ -996,6 +1000,19 @@ mod tests {
         assert!(app.command(Command::StopRemake { ticket: 8 }).ok);
         let kept: Vec<u64> = app.stopped_remakes.lock().unwrap().iter().copied().collect();
         assert_eq!(kept, [8]);
+    }
+
+    #[test]
+    fn the_state_counts_every_line_its_log_has_had_though_the_log_keeps_its_last_200() {
+        let app = app(None, false);
+        let before = app.state().logged;
+        for i in 0..250 {
+            app.lock().say(format!("line {i}"));
+        }
+        app.lock().say("two\nlines");
+        let st = app.state();
+        assert_eq!(st.logged, before + 252, "each line once, those of a message in two lines both");
+        assert_eq!((st.log.len(), st.log.last().map(String::as_str)), (200, Some("lines")));
     }
 
     #[test]
