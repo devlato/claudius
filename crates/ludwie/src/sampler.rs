@@ -1780,21 +1780,18 @@ pub fn find(
 const NEAR_BEST: f64 = 1.2;
 const CHOOSY: f64 = 0.6;
 
-/// `pool`, the best first, drawn again for a later take: those that score within `NEAR_BEST` of the best, in an order
-/// the better of which come first the likelier (Gumbel-top-k), whatever the ears made of the scores; one the take
-/// before offered (`shown`) as though it scored `NEAR_BEST` less, so that the take offers others where there are any.
+/// `pool`, the best first, drawn again for a later take: of those that score within `NEAR_BEST` of the best, the ones no
+/// take before offered (`shown`) first, in an order the better of which come first the likelier (Gumbel-top-k),
+/// whatever the ears made of the scores, and the ones offered before only after them, best first: asking for others
+/// gives others for as long as there are any good enough.
 fn drawn(pool: Vec<Phrase>, shown: &dyn Fn(&Phrase) -> bool, rng: &mut crate::rng::Rng) -> Vec<Phrase> {
     let Some(best) = pool.first().map(|p| p.score) else { return pool };
-    let mut keyed: Vec<(f64, Phrase)> = pool
-        .into_iter()
-        .filter(|p| p.score >= best - NEAR_BEST)
-        .map(|p| {
-            let less = if shown(&p) { NEAR_BEST } else { 0.0 };
-            ((p.score - less - best) / CHOOSY - (-rng.range(1e-12, 1.0).ln()).ln(), p)
-        })
-        .collect();
+    let (fresh, seen): (Vec<Phrase>, Vec<Phrase>) =
+        pool.into_iter().filter(|p| p.score >= best - NEAR_BEST).partition(|p| !shown(p));
+    let mut keyed: Vec<(f64, Phrase)> =
+        fresh.into_iter().map(|p| ((p.score - best) / CHOOSY - (-rng.range(1e-12, 1.0).ln()).ln(), p)).collect();
     keyed.sort_by(|x, y| y.0.total_cmp(&x.0));
-    keyed.into_iter().map(|(_, p)| p).collect()
+    keyed.into_iter().map(|(_, p)| p).chain(seen).collect()
 }
 
 /// A span `p` of what `sings` sings (`sung`) cut whole: from the quiet before its first word to the quiet after its
@@ -2875,6 +2872,37 @@ pub(crate) mod tests {
         assert_eq!(leaning("house"), [Kind::Break, Kind::Hook, Kind::Phrase]);
         assert_eq!(leaning("house+jazz"), leaning("house"), "a fusion as its lead genre does");
         assert!(leaning("no such genre").is_empty());
+    }
+
+    #[test]
+    fn other_phrases_are_others_for_as_long_as_there_are_any() {
+        // five phrases scored from 5 down to 4.2, all near the best; the take before offered the best two
+        let phrase = |i: usize| Phrase {
+            start: i as f64 * 8.0,
+            first: i as i64 * 4,
+            bars: 4,
+            z: None,
+            sung: 0.8,
+            centred: 0.8,
+            score: 5.0 - 0.2 * i as f64,
+            within: None,
+        };
+        let pool: Vec<Phrase> = (0..5).map(phrase).collect();
+        let shown = |p: &Phrase| p.first < 8;
+        for seed in 1..20 {
+            let mut rng = crate::rng::Rng::new(seed);
+            let order = drawn(pool.clone(), &shown, &mut rng);
+            // the three never shown come first, however the draw falls, and the two shown come last
+            assert!(
+                order.iter().take(3).all(|p| !shown(p)),
+                "seed {seed}: {:?}",
+                order.iter().map(|p| p.first).collect::<Vec<_>>()
+            );
+            assert!(order.iter().skip(3).all(shown), "seed {seed}");
+        }
+        // all of them shown: the best first again
+        let order = drawn(pool.clone(), &|_| true, &mut crate::rng::Rng::new(1));
+        assert_eq!(order.iter().map(|p| p.first).collect::<Vec<_>>(), [0, 4, 8, 12, 16]);
     }
 
     #[test]

@@ -875,7 +875,9 @@ impl Host {
                 Some((o, _)) => {
                     let (src, name, found, mut opt, last) =
                         (o.src.clone(), o.name.clone(), o.found.clone(), o.opt.clone(), o.seed);
-                    opt.shown = ludwie::sampler::shown(&o.pieces);
+                    // every piece offered so far, not only the last ones, so that asking again and again goes on to
+                    // others
+                    opt.shown.extend(ludwie::sampler::shown(&o.pieces));
                     self.offer_pieces(src, &name, found, opt, seed.unwrap_or(last + 1))
                 }
                 None => self.no("no pieces to draw again: sample a recording first"),
