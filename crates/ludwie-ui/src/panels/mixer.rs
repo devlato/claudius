@@ -156,7 +156,7 @@ fn strip(
             }
             let dim = t.muted || silenced;
             // the strip's head: what the track is, as the arrangement's rows show it, and its name; what it plays and how
-            // it is mixed on hover, and a word under it only while another track's solo silences it
+            // it is mixed on hover
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let (tile, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
@@ -170,9 +170,6 @@ fn strip(
                     t.role
                 ));
             });
-            if silenced {
-                ui.label(RichText::new("silent: another track is soloed").size(9.5).color(theme::SOLO));
-            }
             let pct = |v: f32| format!("{:.0}%", v * 100.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
@@ -244,7 +241,9 @@ fn strip(
                     }
                 });
             });
-            // its foot: mute and solo, and its level, in one row under the fader
+            // its foot: mute and solo, and its level, in one row under the fader; while another track's solo silences it,
+            // the word for that in place of its level, so that every strip keeps one height and its fader lines up
+            // (Bugbot, on #453)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.0;
                 if toggle(ui, t.muted, "M", theme::alpha(theme::BAD, 0.85), 22.0, "mute").clicked() {
@@ -264,13 +263,19 @@ fn strip(
                     t.solo = !t.solo;
                     out.push(MixEdit { solo: Some(t.solo), ..Default::default() }.on(&t.name));
                 }
+                // the number alone, as a fader's reading is, so that it fits beside the buttons in the strip's width
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(format!("{:+.1} dB", t.level_db)).monospace().size(11.0).color(if dim {
-                        TEXT_FAINT
+                    if silenced {
+                        ui.label(RichText::new("silent").size(11.0).color(theme::SOLO))
+                            .on_hover_text("another track is soloed: this one plays again once no track is soloed");
                     } else {
-                        TEXT
-                    }))
-                    .on_hover_text("its level: how much louder or quieter it is than tracks of its role are mixed at");
+                        let ink = if dim { TEXT_FAINT } else { TEXT };
+                        ui.label(RichText::new(format!("{:+.1}", t.level_db)).monospace().size(11.0).color(ink))
+                            .on_hover_text(
+                                "its level, in dB: how much louder or quieter it is than tracks of its role are mixed \
+                                 at",
+                            );
+                    }
                 });
             });
         })
