@@ -19,6 +19,11 @@ pub const OPENERS: [&str; 10] =
     ["house", "deep_house", "nu_disco", "hip_hop", "lofi", "afrobeats", "dnb", "synthwave", "trap", "funk"];
 /// how often the next song is one that mixes into the playing one beat for beat
 const BLEND: f64 = 0.75;
+/// The songs in a row a station blends at one tempo before it moves on to a tempo of its own for the next, after an echo
+/// or a stop, as a DJ moves a set on: a genre's songs are not all at one tempo
+const HELD: usize = 3;
+/// How far, in BPM, the tempo of a song after an echo or a stop is at least from the one before, where its range leaves room
+const MOVED: f64 = 3.0;
 /// how often a song that does not mix in beat for beat comes in after the last one stops like a record: only after a song
 /// of the families whose DJs do it (`BRAKES`), an echo out after any other
 const BRAKE: f64 = 0.3;
@@ -138,13 +143,15 @@ pub struct Station {
     keep: BTreeSet<String>,
     recent: VecDeque<String>,
     rng: Rng,
+    /// the songs blended in a row at the tempo the station plays at (`HELD`)
+    held: usize,
 }
 
 impl Station {
     /// a station of `genres` (the engine's, less those it leaves out)
     pub fn new(genres: &[GenreInfo], seed: u64) -> Station {
         let all = genres.iter().filter(|g| !LEAVE_OUT.contains(&g.name.as_str())).cloned().collect();
-        Station { all, keep: BTreeSet::new(), recent: VecDeque::new(), rng: Rng::new(seed) }
+        Station { all, keep: BTreeSet::new(), recent: VecDeque::new(), rng: Rng::new(seed), held: 0 }
     }
 
     /// keeps the station to `genres` (none: every one), from the next song it plans
@@ -168,7 +175,7 @@ impl Station {
         if chosen.is_empty() { self.all.iter().collect() } else { chosen }
     }
 
-    /// its first song: one of the openers among its genres (else any of them), at the middle of its tempo range
+    /// its first song: one of the openers among its genres (else any of them), at a tempo drawn from its range
     pub fn first(&mut self) -> Option<Spec> {
         let genres: Vec<GenreInfo> = self.genres().into_iter().cloned().collect();
         if genres.is_empty() {
@@ -180,7 +187,7 @@ impl Station {
         let sampled = self.sampled(&g);
         let spec = Spec {
             genre: g.name.clone(),
-            bpm: ((g.bpm.0 + g.bpm.1) / 2.0).round(),
+            bpm: self.rng.range(g.bpm.0, g.bpm.1).round(),
             key: None,
             seed: self.seed(),
             how: How::Echo,
@@ -219,7 +226,9 @@ impl Station {
             .iter()
             .flat_map(|g| [1.0, 2.0, 0.5].into_iter().filter(move |f| fits(g, bpm * f)).map(move |f| (g, bpm * f)))
             .collect();
-        let (g, mut spec) = if !mixable.is_empty() && self.rng.chance(BLEND) {
+        let blend = !mixable.is_empty() && self.rng.chance(BLEND) && self.held < HELD;
+        self.held = if blend { self.held + 1 } else { 0 };
+        let (g, mut spec) = if blend {
             let (g, bpm) = *self.rng.pick(&mixable);
             let spec = Spec {
                 genre: g.name.clone(),
@@ -232,7 +241,15 @@ impl Station {
             (g.clone(), spec)
         } else {
             let g = self.rng.pick(&pool).clone();
-            let bpm = self.rng.range(g.bpm.0, g.bpm.1).round();
+            // a tempo of its own: not within a few BPM of the one the station plays at, where its range leaves room
+            let mut own = self.rng.range(g.bpm.0, g.bpm.1).round();
+            for _ in 0..8 {
+                if (own - bpm).abs() >= MOVED || g.bpm.1 - g.bpm.0 < 2.0 * MOVED {
+                    break;
+                }
+                own = self.rng.range(g.bpm.0, g.bpm.1).round();
+            }
+            let bpm = own;
             let key = Key { tonic: self.rng.below(12) as u8, minor: MINOR.contains(&g.family.as_str()) };
             // a record stop after a song of a family whose DJs do it, an echo out after any other
             let first = genre.split('+').next().unwrap_or(genre);
@@ -687,7 +704,7 @@ mod tests {
         let first = s.first().unwrap();
         assert!(OPENERS.contains(&first.genre.as_str()));
         let g = s.all().iter().find(|g| g.name == first.genre).unwrap();
-        assert_eq!(first.bpm, ((g.bpm.0 + g.bpm.1) / 2.0).round(), "at the middle of its range");
+        assert!(first.bpm >= g.bpm.0 && first.bpm <= g.bpm.1, "{first:?}: a tempo of its range, {g:?}");
         // every one: no genre comes round again within four songs, and most mix in beat for beat, at a tempo of theirs
         let (mut now, mut blends) = (first, 0);
         let mut played = vec![now.genre.clone()];
@@ -721,6 +738,36 @@ mod tests {
             // now and then the two fused
             assert!(now.genre.split('+').all(|g| g == "house" || g == "techno"), "{now:?}");
         }
+    }
+
+    #[test]
+    fn a_station_of_one_genre_moves_its_tempo_on_as_a_dj_moves_a_set_on() {
+        let mut s = Station::new(&genres(), 3);
+        s.keep_to(["house".to_string()]);
+        let g = s.all().iter().find(|g| g.name == "house").unwrap().clone();
+        // first songs drawn from the range, not one tempo for every station
+        let firsts: BTreeSet<i64> = (1..=12)
+            .map(|seed| {
+                let mut s = Station::new(&genres(), seed);
+                s.keep_to(["house".to_string()]);
+                s.first().unwrap().bpm as i64
+            })
+            .collect();
+        assert!(firsts.len() >= 3, "twelve stations' first songs at {firsts:?}");
+        let (mut now, mut run, mut longest) = (s.first().unwrap(), 1, 1);
+        let mut tempos = BTreeSet::from([now.bpm as i64]);
+        let key = Key { tonic: 9, minor: true };
+        for _ in 0..40 {
+            let next = s.next(&now.genre, now.bpm, key).unwrap();
+            assert!(next.bpm >= g.bpm.0 * 0.98 && next.bpm <= g.bpm.1 * 1.02, "{next:?}");
+            run = if next.bpm == now.bpm { run + 1 } else { 1 };
+            longest = longest.max(run);
+            tempos.insert(next.bpm as i64);
+            now = next;
+        }
+        // blends hold a tempo for a few songs at most, then the set moves on
+        assert!(longest <= HELD + 1, "{longest} songs in a row at one tempo");
+        assert!(tempos.len() >= 4, "41 songs at {tempos:?}");
     }
 
     /// a song of `secs` of a sine at `hz` (and its octave, quieter), at `bpm`, of `bars` bars and the sections given
