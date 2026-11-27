@@ -402,6 +402,26 @@
       ]
     },
     {
+      "name": "emilyguitar",
+      "title": "Emilyguitar (Karoryfer)",
+      "description": "Epiphone Emily the Strange electric guitar, played and mapped by D. Smolken, recorded direct (both pickups, all knobs on 10, flatwound strings): notes from Db2 to D6 every minor third, 4 velocity layers and 3 round robins each; the noises and the chord maps are left out. A guitar as it leaves the instrument, for an amp and its cabinet to play (the amp and cab effects). Downloaded as WAV, stored as lossless FLAC.",
+      "categories": ["guitar"],
+      "licence": "CC0-1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Emilyguitar by Karoryfer Samples (CC0)",
+      "attribution_required": false,
+      "licence_note": "LICENSE of sfzinstruments/karoryfer.emilyguitar: CC0 1.0 Universal; its readme: 'Royalty-free for all commercial and non-commercial use. Copyright 2014 Karoryfer Lecolds.'",
+      "source": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
+      "default": false,
+      "size_mb": 49,
+      "version": "b4920dc",
+      "flac": true,
+      "fetch": {"github": "sfzinstruments/karoryfer.emilyguitar", "rev": "b4920dc662fd9cad6dcaccdeecffdd91c8725d8c"},
+      "instruments": [
+        {"name": "di_guitar", "category": "guitar", "description": "electric guitar recorded direct, clean, for an amp and its cabinet to play (Epiphone, both pickups)", "sfz": "emily_clean.sfz", "keys": [33, 89], "release": 0.2, "veltrack": 0.6, "aliases": ["guitar_di", "direct_guitar", "emily_guitar"]}
+      ]
+    },
+    {
       "name": "voice",
       "title": "Hadzi-Fia vowel (Karoryfer)",
       "description": "Sustained 'a' vowel by a low male voice, sung chromatically C2 to A#3 (from Karoryfer's Hadzi-Fia library, published as the SFZ legato tutorial; its SFZ maps it an octave up, corrected here). 'choir' renders it as a 5-voice ensemble (detuned, staggered, spread): no clearly licensed multisampled choir could be found, so the choir is built from this solo voice, and notes above A#3 are pitched up from the top sample.",

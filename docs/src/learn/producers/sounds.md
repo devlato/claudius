@@ -43,6 +43,7 @@ with them. `ludwie-packs install --defaults` installs 22 packs (a 3.2 GB downloa
 | `muldjord` | an acoustic drum kit | CC BY 4.0 |
 | `freepats` | upright piano, organ, guitars, basses, synth pads and leads, glasses of water, a hang | CC0 |
 | `doublebass`, `growlybass` | upright and electric bass | CC0 |
+| `emilyguitar` | an electric guitar recorded direct, for an amp and its cabinet (installed by name) | CC0 |
 | `voice` | a sung vowel and a choir | CC0 |
 | `solocello`, `erhu`, `steelpan` | a solo cello, an erhu, a steel pan | CC0; Unlicense |
 | `sonicpi` | Sonic Pi's one-shots, drones, vinyl, tabla and loops | CC0 |
