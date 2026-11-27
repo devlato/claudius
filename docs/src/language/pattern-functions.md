@@ -439,6 +439,8 @@ are ignored.
 | `.hpf(hz)` | a highpass filter on the track | Hz |
 | `.crush(bits)` | a bitcrusher | bits, 1..24 |
 | `.distort(db)` | tanh saturation | drive in dB |
+| `.amp(db)` | a guitar amp ([`amp`](mixing.md#effect-chains)) | gain in dB: 0 clean, 15 crunch, 30 a rhythm guitar's |
+| `.cab(mic)` | a guitar's 4x12 cabinet ([`cab`](mixing.md#effect-chains)) | `"sm57"`, `"c414"` or `"ribbon"` |
 
 `.scale()` and `.arp()` check their argument: `unknown scale 'Q:minor' (try "A:minor", "C:major", "D:dorian",
 "E:minor:pentatonic")`, `unknown arp 'sideways' ("up", "down" or "updown")`. The numeric settings raise

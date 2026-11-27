@@ -80,6 +80,29 @@ pub struct EqBand {
     pub q: f32,
 }
 
+/// the mic a guitar cabinet is heard through (`Effect::Cab`)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CabMic {
+    /// a dynamic mic close to the cone: the rock sound, bright and forward
+    #[default]
+    Sm57,
+    /// a large condenser close up: fuller, smoother highs
+    C414,
+    /// a ribbon a little further back: darker and rounder, with the most low end
+    Ribbon,
+}
+
+impl CabMic {
+    pub fn name(self) -> &'static str {
+        match self {
+            CabMic::Sm57 => "sm57",
+            CabMic::C414 => "c414",
+            CabMic::Ribbon => "ribbon",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SatKind {
@@ -212,6 +235,28 @@ pub enum Effect {
         attack_db: f32,
         sustain_db: f32,
     },
+    /// a guitar amplifier (`tone::amp`): `gain_db` how hard its stages are driven (0 clean, 15 crunch, 30 a rhythm
+    /// guitar's, 40 a lead's), its tone stack in dB, and its level
+    Amp {
+        gain_db: Param,
+        #[serde(default)]
+        bass: f32,
+        #[serde(default)]
+        mid: f32,
+        #[serde(default)]
+        treble: f32,
+        #[serde(default)]
+        presence: f32,
+        #[serde(default)]
+        level_db: f32,
+    },
+    /// a guitar cabinet, a 4x12, heard through `mic` (`tone::cab`)
+    Cab {
+        #[serde(default)]
+        mic: CabMic,
+        #[serde(default = "full")]
+        mix: Param,
+    },
     Tape {
         wow: f32,
         flutter: f32,
@@ -291,6 +336,8 @@ pub const EFFECT_NAMES: &[&str] = &[
     "auto_pan",
     "gate",
     "transient",
+    "amp",
+    "cab",
     "tape",
     "vinyl",
     "tape_stop",
@@ -331,6 +378,8 @@ impl Effect {
             Effect::AutoPan { .. } => "auto_pan",
             Effect::Gate { .. } => "gate",
             Effect::Transient { .. } => "transient",
+            Effect::Amp { .. } => "amp",
+            Effect::Cab { .. } => "cab",
             Effect::Tape { .. } => "tape",
             Effect::Vinyl { .. } => "vinyl",
             Effect::TapeStop { .. } => "tape_stop",
@@ -345,6 +394,8 @@ impl Effect {
     pub fn params_mut(&mut self, f: &mut dyn FnMut(&mut Param)) {
         match self {
             Effect::Gain { db } => f(db),
+            Effect::Amp { gain_db, .. } => f(gain_db),
+            Effect::Cab { mix, .. } => f(mix),
             Effect::Filter { cutoff, res, mix, .. } => {
                 f(cutoff);
                 f(res);
@@ -411,6 +462,7 @@ impl Effect {
             Effect::Filter { mix, .. }
             | Effect::Compressor { mix, .. }
             | Effect::Saturate { mix, .. }
+            | Effect::Cab { mix, .. }
             | Effect::Bitcrush { mix, .. }
             | Effect::Reverb { mix, .. }
             | Effect::Delay { mix, .. }
@@ -425,6 +477,8 @@ impl Effect {
     pub fn tail_secs(&self, bpm: f64) -> f64 {
         match self {
             Effect::Reverb { decay, predelay_ms, .. } => *decay as f64 * 1.2 + *predelay_ms as f64 / 1000.0,
+            // the cabinet's response rings 25 ms
+            Effect::Cab { .. } => 0.03,
             Effect::Delay { beats, feedback, .. } => {
                 let fb = feedback.peak().min(0.95);
                 let reps = if fb > 0.01 { (-60.0 / (20.0 * (fb as f64).log10())).min(40.0) } else { 1.0 };
@@ -497,6 +551,10 @@ fn run(fx: &Effect, x: &mut Stereo, ctx: &Ctx) {
             modulation::phaser(x, *rate_hz, *stages, *depth, *feedback, k(mix), ctx)
         }
         Effect::Width { width, mono_below_hz } => modulation::width(x, width, *mono_below_hz, ctx),
+        Effect::Amp { gain_db, bass, mid, treble, presence, level_db } => {
+            tone::amp(x, gain_db, [*bass, *mid, *treble, *presence], *level_db, ctx)
+        }
+        Effect::Cab { mic, mix } => tone::cab(x, *mic, k(mix), ctx),
         Effect::Tremolo { beats, depth } => modulation::tremolo(x, *beats, *depth, ctx),
         Effect::AutoPan { beats, depth } => modulation::autopan(x, *beats, *depth, ctx),
         Effect::Gate { steps, step_beats, depth, smooth_ms } => {
@@ -607,6 +665,74 @@ mod tests {
         assert_eq!(written["fx"], "off");
         assert_eq!(serde_json::from_value::<Effect>(written).unwrap(), off[0]);
         assert_eq!(off[0].tail_secs(120.0), 0.0);
+    }
+
+    /// a sine of `hz` at `amp`, half a second at 48 kHz, in both channels
+    fn sine48(hz: f64, amp: f32) -> Stereo {
+        let l: Vec<f32> =
+            (0..24_000).map(|i| amp * (std::f64::consts::TAU * hz * i as f64 / 48_000.0).sin() as f32).collect();
+        Stereo { l: l.clone(), r: l }
+    }
+
+    const CTX48: Ctx = Ctx { sr: 48_000.0, bpm: 120.0, seed: 1, start: 0, total: 0 };
+
+    #[test]
+    fn a_guitar_amp_stays_clean_at_no_gain_and_breaks_up_more_the_harder_it_is_driven() {
+        // the share of the second half's power that is not the 220 Hz it was given: the distortion the amp adds
+        let distortion = |x: &Stereo| {
+            let tail = &x.l[12_000..];
+            let (mut c, mut s) = (0.0f64, 0.0f64);
+            for (k, v) in tail.iter().enumerate() {
+                let w = std::f64::consts::TAU * 220.0 * (12_000 + k) as f64 / 48_000.0;
+                (c, s) = (c + *v as f64 * w.cos(), s + *v as f64 * w.sin());
+            }
+            let n = tail.len() as f64;
+            let fundamental = 2.0 * (c * c + s * s) / (n * n);
+            let total = tail.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / n;
+            1.0 - fundamental / total
+        };
+        let through = |gain: f32| {
+            let mut x = sine48(220.0, 0.2);
+            let amp =
+                Effect::Amp { gain_db: gain.into(), bass: 0.0, mid: 0.0, treble: 0.0, presence: 0.0, level_db: 0.0 };
+            apply(&amp, &mut x, &CTX48);
+            x
+        };
+        let outs = [through(0.0), through(15.0), through(30.0)];
+        // full scale stays about full scale whatever the gain; a wave clipped flat and then band-limited (as it must
+        // be, or its harmonics fold back) overshoots its flat top as a square wave does through a lowpass: a +-1
+        // square through the power stage's 7 kHz lowpass and the 21.6 kHz one after it peaks at 1.096
+        for x in &outs {
+            let peak = x.l.iter().chain(&x.r).fold(0f32, |m, v| m.max(v.abs()));
+            assert!(x.l.iter().all(|v| v.is_finite()) && peak <= 1.19, "peak {peak}: over 1.5 dB above full scale");
+        }
+        let d: Vec<f64> = outs.iter().map(distortion).collect();
+        assert!(d[0] < 0.05, "clean at no gain: {d:?}");
+        assert!(d[0] < d[1] && d[1] < d[2], "more gain, more distortion: {d:?}");
+        // a square wave, a sine clipped as far as it goes, holds 1 - 8/pi^2 (19%) of its power outside its fundamental
+        let square = 1.0 - 8.0 / std::f64::consts::PI.powi(2);
+        assert!(d[2] > 0.5 * square, "a rhythm guitar's gain clips it more than halfway to square: {d:?}");
+    }
+
+    #[test]
+    fn a_guitar_cabinet_lifts_its_lows_and_presence_and_lets_nothing_much_through_above_its_cone() {
+        // the level of a sine through the cabinet, once it has settled, in dB
+        let level = |hz: f64, mic: CabMic| {
+            let mut x = sine48(hz, 0.5);
+            apply(&Effect::Cab { mic, mix: 1.0.into() }, &mut x, &CTX48);
+            let tail = &x.l[12_000..];
+            10.0 * (tail.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / tail.len() as f64).log10()
+        };
+        for mic in [CabMic::Sm57, CabMic::C414, CabMic::Ribbon] {
+            let (low, mid, presence, top) =
+                (level(120.0, mic), level(1_000.0, mic), level(3_000.0, mic), level(10_000.0, mic));
+            assert!(low > mid && presence > mid + 5.0, "{mic:?}: 120 Hz {low:.1}, 1 kHz {mid:.1}, 3 kHz {presence:.1}");
+            assert!(top < mid - 10.0, "{mic:?}: 10 kHz {top:.1} against 1 kHz {mid:.1}");
+        }
+        // written as a blueprint writes it, and read back
+        let e: Effect = serde_json::from_str(r#"{"fx": "cab", "mic": "ribbon"}"#).unwrap();
+        assert_eq!(e, Effect::Cab { mic: CabMic::Ribbon, mix: 1.0.into() });
+        assert_eq!(serde_json::from_value::<Effect>(serde_json::to_value(&e).unwrap()).unwrap(), e);
     }
 
     #[test]

@@ -429,6 +429,10 @@ pub struct TrackOpts {
     pub root: bool,
     pub crush: Option<f32>,
     pub drive: Option<f32>,
+    /// through a guitar amp, driven this many dB (`Effect::Amp`): 0 clean, 15 crunch, 30 a rhythm guitar's
+    pub amp: Option<f32>,
+    /// through a guitar cabinet heard by this mic (`Effect::Cab`: sm57, c414 or ribbon)
+    pub cab: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

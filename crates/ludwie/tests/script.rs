@@ -58,6 +58,28 @@ fn layered_and_sparse_songs_print_as_scripts_that_change_nothing() {
 }
 
 #[test]
+fn a_guitar_track_plays_through_an_amp_and_its_cabinet_and_a_mic_it_has_not_is_refused() {
+    use ludwie::fx::{CabMic, Effect};
+    let code =
+        r#"song("alt_rock", 3); track("gtr", chord("prog").struct("x x x x").s("supersaw").amp(30).cab("ribbon"));"#;
+    let bp = script::run(code, None, None).unwrap().bp.unwrap();
+    let gtr = bp.patterns.iter().find(|t| t.name == "gtr").unwrap();
+    // the amp, then the cabinet
+    match gtr.mix.fx.as_slice() {
+        [Effect::Amp { gain_db, .. }, Effect::Cab { mic: CabMic::Ribbon, .. }] => {
+            assert_eq!(gain_db.first(), 30.0)
+        }
+        other => panic!("{other:?}"),
+    }
+    // printed and run again, the same
+    let again = script::run(&script::to_script(&bp), Some(bp.clone()), None).unwrap().bp.unwrap();
+    assert!(again == bp, "printed and run again, the same");
+    let wrong = r#"song("alt_rock", 3); track("gtr", chord("prog").s("supersaw").cab("marshall"));"#;
+    let e = script::run(wrong, None, None).err().expect("a mic it has not is refused").to_string();
+    assert!(e.contains("cab(\"marshall\"): no such mic; the cabinet is heard by sm57, c414, ribbon"), "{e}");
+}
+
+#[test]
 fn a_part_doubles_another_and_says_why_it_cannot() {
     let run = |code: &str| script::run(code, None, None);
     let made = r#"song("house", 3); part("chords_double", #{ role: "chords", doubles: "chords", octave: 1, preset: "bell" });"#;

@@ -172,7 +172,7 @@ A pattern is a cycle of events; **one cycle is one bar**. Each section starts it
 | `.voicing()`, `.voicing(48, 72)` | voice chords with voice leading in a range (MIDI) |
 | `.arp("up")`, `"down"`, `"updown"` | arpeggiate chords over each event |
 | `.root()` | chords play only their root (or slash bass) in octave 2 (`.octave(n)` moves it): a bass line that follows `chord("prog")` |
-| `.level(-3) .pan(-0.4) .room(0.3) .delay(0.2) .duck(0.5) .lpf(1200) .hpf(200) .crush(8) .distort(6)` | mix and inserts |
+| `.level(-3) .pan(-0.4) .room(0.3) .delay(0.2) .duck(0.5) .lpf(1200) .hpf(200) .crush(8) .distort(6) .amp(30) .cab("sm57")` | mix and inserts |
 | `.role("lead")` | mixing role when it is not obvious (kick, snare, clap, hat, perc, bass, chords, pad, lead, arp, keys). Without it: a drum word anywhere in the sound's name gives its drum role (`tr808:sd` is a snare), percussion from the packs is `perc`, bass presets and low notes are `bass`, chord patterns are `chords`, the rest `lead` |
 
 ### Sounds

@@ -105,7 +105,7 @@ Everything on one page. Each name links to its full entry.
 | `.root()` | a chord pattern's roots (or slash basses), octave 2 |
 | `.role("pad")` | mixing role |
 | `.level(-3) .pan(-0.4) .room(0.3) .delay(0.2) .duck(0.5)` | mix |
-| `.lpf(1200) .hpf(200) .crush(8) .distort(6)` | inserts |
+| `.lpf(1200) .hpf(200) .crush(8) .distort(6) .amp(30) .cab("sm57")` | inserts |
 
 ## Sounds
 
