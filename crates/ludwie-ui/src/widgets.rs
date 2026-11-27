@@ -655,9 +655,31 @@ pub fn primary(ui: &mut Ui, label: &str, enabled: bool) -> Response {
 }
 
 /// A dialog shown as a modal, framed as a window is (its margins, corners, fill and shadow) rather than as egui frames a
-/// modal, a popup's, so that a dialog and a window look alike; its first line is its `head`.
-pub fn dialog(ctx: &egui::Context, id: &str) -> egui::Modal {
-    egui::Modal::new(egui::Id::unique(id)).frame(egui::Frame::window(&ctx.global_style()))
+/// modal, a popup's, so that a dialog and a window look alike; its first line is its `head`. It is never taller than the
+/// window it opens in (`Dialog::show`).
+pub fn dialog(ctx: &egui::Context, id: &str) -> Dialog {
+    Dialog(egui::Modal::new(egui::Id::unique(id)).frame(egui::Frame::window(&ctx.global_style())))
+}
+
+/// The room a dialog leaves above and below it, in points, within the window it opens in
+pub const FIT_MARGIN: f32 = 16.0;
+
+/// A dialog (`dialog`), shown with `show`.
+pub struct Dialog(egui::Modal);
+
+impl Dialog {
+    /// The dialog, with what `add` puts in it. It is never taller than the window less `FIT_MARGIN` above and below:
+    /// what does not fit scrolls within it, so that in a small window its head and its buttons stay in reach.
+    pub fn show<R>(self, ctx: &egui::Context, add: impl FnOnce(&mut Ui) -> R) -> egui::ModalResponse<R> {
+        self.0.show(ctx, |ui| {
+            let m = ui.spacing().window_margin;
+            let tall = (ctx.content_rect().height() - 2.0 * FIT_MARGIN - m.topf() - m.bottomf()).max(120.0);
+            // a scroll bar of its own beside what it scrolls, not floating over its right edge, where the head's close
+            // button is
+            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+            egui::ScrollArea::vertical().max_height(tall).auto_shrink([true, true]).show(ui, add).inner
+        })
+    }
 }
 
 /// A dialog's head, as egui draws a window's title bar and the Add a recording mockups draw it: a band across the top of
@@ -676,7 +698,9 @@ pub fn head(ui: &mut Ui, title: &str) -> bool {
     let r = ui.visuals().window_corner_radius;
     let corners = CornerRadius { nw: r.nw, ne: r.ne, sw: 0, se: 0 };
     let fill = ui.visuals().widgets.open.weak_bg_fill;
-    ui.ctx().layer_painter(ui.layer_id()).rect_filled(band, corners, fill);
+    // drawn only where the dialog shows it: a dialog taller than its window scrolls, and its head with it
+    let shows = ui.clip_rect().expand2(vec2(m.leftf().max(m.rightf()), m.topf()));
+    ui.ctx().layer_painter(ui.layer_id()).with_clip_rect(shows).rect_filled(band, corners, fill);
     let (rect, _) = ui.allocate_exact_size(vec2(width, row), Sense::hover());
     let p = ui.painter().clone();
     p.text(rect.center(), Align2::CENTER_CENTER, title, theme::medium(16.0), TEXT_DIM.into());
