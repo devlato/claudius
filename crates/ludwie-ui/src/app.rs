@@ -806,6 +806,7 @@ impl Studio {
                 Step::ImportUse(n) => self.view.import.use_nth = Some(n),
                 Step::ImportSample => self.view.import.sample_now = true,
                 Step::ImportPieces => self.view.import.every_piece_now(),
+                Step::ImportSpan(from, to) => self.view.import.span_next = Some((from, to)),
                 Step::ImportHear(id, treated) => self.view.import.hear_now = Some((id, treated)),
                 Step::Pick(want) => crate::pick::choose(ctx, want),
                 // the file chosen comes a moment after its dialog opens (seconds later on a slow computer): Analyze and
@@ -829,6 +830,7 @@ impl Studio {
                         found: None,
                         recording: false,
                         ticket: None,
+                        span: None,
                     });
                 }
                 // a scripted run ends without asking about changes not saved
@@ -1841,10 +1843,10 @@ impl eframe::App for Studio {
         if let Some(wav) = self.view.palette.say.take() {
             self.backend.hear(wav);
         }
-        if let Some((file, found, kinds)) = self.view.import.offer.take() {
+        if let Some(panels::import::Offer { file, found, kinds, span }) = self.view.import.offer.take() {
             self.inflight += 1;
             self.inflight_since = now;
-            self.backend.offer_pieces(file.bytes.clone(), &file.name, found, kinds);
+            self.backend.offer_pieces(file.bytes.clone(), &file.name, found, kinds, span);
         }
         if let Some(file) = self.view.import.next_to_hear() {
             self.inflight += 1;
@@ -1862,6 +1864,7 @@ impl eframe::App for Studio {
                 found: None,
                 recording: true,
                 ticket: None,
+                span: None,
             });
         }
         if let Some(l) = self.view.listen.take() {
@@ -2125,6 +2128,7 @@ mod tests {
             found: None,
             recording: false,
             ticket: None,
+            span: None,
         };
         assert!(!listen_pauses(&sent(false, false, false)), "heard only");
         assert!(listen_pauses(&sent(true, false, false)), "flipped");

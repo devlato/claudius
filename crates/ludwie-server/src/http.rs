@@ -462,6 +462,11 @@ struct PiecesQuery {
     /// the kinds of piece to offer, by name, separated by commas
     #[serde(default)]
     kinds: Option<String>,
+    /// the span to offer pieces of, chosen by hand, from `start` to `end` seconds in
+    #[serde(default)]
+    start: Option<f64>,
+    #[serde(default)]
+    end: Option<f64>,
 }
 
 /// the auto-sampler's pieces of a recording sent as the file itself, as `sample_pieces` offers a path's
@@ -481,12 +486,13 @@ async fn sample_pieces(
     let app = c.app.clone();
     let name = q.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "the recording".into());
     let said: Vec<String> = q.kinds.as_deref().unwrap_or_default().split(',').map(String::from).collect();
-    let kinds = match ludwie_session::listen::kinds(&said) {
+    let span = ludwie_session::listen::span(q.start, q.end);
+    let (kinds, span) = match ludwie_session::listen::kinds(&said).and_then(|k| Ok((k, span?))) {
         Ok(k) => k,
         Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
     };
     let opt = crate::app::sampling(q.count, q.bars, q.find, Vec::new(), None)
-        .map(|o| ludwie::sampler::Options { kinds, ..o })
+        .map(|o| ludwie::sampler::Options { kinds, span, ..o })
         .unwrap_or_default();
     let seed = q.seed.unwrap_or(0);
     match tokio::task::spawn_blocking(move || app.pieces_bytes(body.to_vec(), &name, opt, seed)).await {
@@ -629,6 +635,11 @@ struct TakeQuery {
     /// the name of the file it is, which says its kind when its bytes do not
     #[serde(default)]
     file: Option<String>,
+    /// the span of it chosen by hand, from `start` to `end` seconds in: the take is cut to it
+    #[serde(default)]
+    start: Option<f64>,
+    #[serde(default)]
+    end: Option<f64>,
 }
 
 /// a body sent as a file itself: an audio type, or bytes, which a cross-site form cannot send
@@ -649,9 +660,21 @@ async fn add_take(State(c): State<Ctx>, Query(q): Query<TakeQuery>, headers: Hea
         )
             .into_response();
     }
+    let span = match ludwie_session::listen::span(q.start, q.end) {
+        Ok(s) => s,
+        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+    };
     let app = c.app.clone();
     let reply = tokio::task::spawn_blocking(move || {
-        app.add_take_bytes(body.to_vec(), &q.from, q.name.as_deref(), q.role.as_deref(), q.request, q.file.as_deref())
+        let t = crate::app::TakeSent {
+            from: &q.from,
+            name: q.name.as_deref(),
+            role: q.role.as_deref(),
+            request: q.request,
+            file: q.file.as_deref(),
+            span,
+        };
+        app.add_take_bytes(body.to_vec(), &t)
     })
     .await
     .unwrap_or_else(|e| ludwie_api::Reply { ok: false, message: format!("internal error: {e}"), version: 0 });
@@ -838,6 +861,11 @@ struct SampleQuery {
     /// the kinds of piece to sample, comma-separated: phrase, hook, passage, break, bass, stab (its phrases, when none)
     #[serde(default)]
     kinds: Option<String>,
+    /// the span to sample, chosen by hand, from `start` to `end` seconds in (ludwie chooses, when none)
+    #[serde(default)]
+    start: Option<f64>,
+    #[serde(default)]
+    end: Option<f64>,
 }
 
 /// a recording whose vocals to sample into the song, as the file itself, as `sample_song` samples a path's
@@ -862,8 +890,9 @@ async fn sample(State(c): State<Ctx>, Query(q): Query<SampleQuery>, headers: Hea
     let sections = q.sections.unwrap_or_default().split(',').map(|s| s.trim().to_string()).collect();
     let kinds: Vec<String> = q.kinds.unwrap_or_default().split(',').map(|k| k.trim().to_string()).collect();
     let opt = match crate::app::sampling(q.count, q.bars, q.find, sections, q.how.as_deref()).and_then(|o| {
-        let every = ludwie_session::listen::every(q.every.as_deref())?;
-        Ok(ludwie::sampler::Options { every, kinds: ludwie_session::listen::kinds(&kinds)?, ..o })
+        let (every, span) =
+            (ludwie_session::listen::every(q.every.as_deref())?, ludwie_session::listen::span(q.start, q.end)?);
+        Ok(ludwie::sampler::Options { every, kinds: ludwie_session::listen::kinds(&kinds)?, span, ..o })
     }) {
         Ok(opt) => opt,
         Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),

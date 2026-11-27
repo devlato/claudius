@@ -137,13 +137,15 @@ impl App {
             }
         };
         Ok(match c {
-            Command::AddTake { path, from, name, role } => Command::AddTake { path: file(path)?, from, name, role },
-            Command::SampleSong { path, count, bars, find, sections, how, every, kinds } => {
-                Command::SampleSong { path: file(path)?, count, bars, find, sections, how, every, kinds }
+            Command::AddTake { path, from, name, role, start, end } => {
+                Command::AddTake { path: file(path)?, from, name, role, start, end }
+            }
+            Command::SampleSong { path, count, bars, find, sections, how, every, kinds, start, end } => {
+                Command::SampleSong { path: file(path)?, count, bars, find, sections, how, every, kinds, start, end }
             }
             Command::Analyze { path } => Command::Analyze { path: file(path)? },
-            Command::SamplePieces { path, seed, count, bars, find, kinds } => {
-                Command::SamplePieces { path: file(path)?, seed, count, bars, find, kinds }
+            Command::SamplePieces { path, seed, count, bars, find, kinds, start, end } => {
+                Command::SamplePieces { path: file(path)?, seed, count, bars, find, kinds, start, end }
             }
             Command::Remake { path, genre, seed, bpm, sampled, flip, rebuild } => {
                 Command::Remake { path: file(path)?, genre, seed, bpm, sampled, flip, rebuild }

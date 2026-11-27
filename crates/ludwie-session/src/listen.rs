@@ -312,7 +312,32 @@ pub fn sampling(
         kinds: Vec::new(),
         shown: Vec::new(),
         lean: Vec::new(),
+        span: None,
     })
+}
+
+/// The span of a recording a request chose by hand, from `start` to `end` seconds into it (`Command::SampleSong`'s,
+/// `Command::SamplePieces`' and `Command::AddTake`'s): both or neither.
+pub fn span(start: Option<f64>, end: Option<f64>) -> Result<Option<(f64, f64)>, String> {
+    match (start, end) {
+        (Some(s), Some(e)) => Ok(Some((s, e))),
+        (None, None) => Ok(None),
+        _ => Err("a span of the recording needs its start and its end, in seconds".into()),
+    }
+}
+
+/// `x`, a recording, cut to the span chosen by hand (`span`), as a take of it is; all of it without one. Why not, when
+/// the span is not in it or is shorter than a tenth of a second.
+pub fn cut_to(x: Stereo, span: Option<(f64, f64)>) -> Result<Stereo, String> {
+    let Some((from, to)) = span else { return Ok(x) };
+    let secs = x.secs();
+    if !(from >= 0.0 && to <= secs + 0.05 && to - from >= 0.1) {
+        return Err(format!(
+            "the span from {from:.1} s to {to:.1} s is not a tenth of a second or more of the recording, which lasts \
+             {secs:.1} s"
+        ));
+    }
+    Ok(x.slice(audio::secs_to_samples(from), audio::secs_to_samples(to.min(secs))))
 }
 
 /// a piece offered, as `sample_pieces` lists it: "1: in hook 2, bars 12-13, 0:31, 96% sung; treated, dusty: ...", and

@@ -376,16 +376,27 @@ impl App {
                 }
                 Err(e) => no(e, v),
             },
-            Command::AddTake { path, from, name, role } => {
-                self.add_take_file(Path::new(&path), &from, name.as_deref(), role.as_deref())
+            Command::AddTake { path, from, name, role, start, end } => {
+                let span = match listen::span(start, end) {
+                    Ok(s) => s,
+                    Err(e) => return no(e, v),
+                };
+                let t = super::TakeSent {
+                    from: &from,
+                    name: name.as_deref(),
+                    role: role.as_deref(),
+                    span,
+                    ..Default::default()
+                };
+                self.add_take_file(Path::new(&path), &t)
             }
-            Command::SamplePieces { path, seed, count, bars, find, kinds } => {
-                let kinds = match listen::kinds(&kinds) {
+            Command::SamplePieces { path, seed, count, bars, find, kinds, start, end } => {
+                let (kinds, span) = match listen::kinds(&kinds).and_then(|k| Ok((k, listen::span(start, end)?))) {
                     Ok(k) => k,
                     Err(e) => return no(e, v),
                 };
                 let opt = sampling(count, bars, find, Vec::new(), None)
-                    .map(|o| ludwie::sampler::Options { kinds, ..o })
+                    .map(|o| ludwie::sampler::Options { kinds, span, ..o })
                     .unwrap_or_default();
                 if let Err(e) = self.readable(Path::new(&path)) {
                     return no(e, v);
@@ -503,10 +514,10 @@ impl App {
                     Err(e) => no(format!("cannot read {path}: {e}"), v),
                 }
             }
-            Command::SampleSong { path, count, bars, find, sections, how, every, kinds } => {
+            Command::SampleSong { path, count, bars, find, sections, how, every, kinds, start, end } => {
                 let opt = match sampling(count, bars, find, sections, how.as_deref()).and_then(|o| {
                     let (every, kinds) = (listen::every(every.as_deref())?, listen::kinds(&kinds)?);
-                    Ok(ludwie::sampler::Options { every, kinds, ..o })
+                    Ok(ludwie::sampler::Options { every, kinds, span: listen::span(start, end)?, ..o })
                 }) {
                     Ok(opt) => opt,
                     Err(e) => return no(e, v),

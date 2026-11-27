@@ -79,6 +79,9 @@ pub enum Step {
     ImportSample,
     /// every kind of piece of the recording held offered, as the Pieces of it card's button offers them
     ImportPieces,
+    /// a span of the recording held chosen, from where to where in seconds, as a drag across its waveform chooses one
+    /// (once it is heard; what is sampled after it waits for it)
+    ImportSpan(f64, f64),
     /// a piece the Sample window offers played to be heard, by its id, treated or as it was cut, as its button plays it
     ImportHear(u32, bool),
     /// a file dialog, as the button for what it is for opens one
@@ -398,6 +401,11 @@ impl Plan {
             "import" if arg == "whole" => Some(Step::ImportWhole),
             "import" if arg == "sample" => Some(Step::ImportSample),
             "import" if arg == "pieces" => Some(Step::ImportPieces),
+            "import" if arg.starts_with("span:") => {
+                let span =
+                    arg["span:".len()..].split_once(':').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)));
+                span.map(|(a, b)| Step::ImportSpan(a, b))
+            }
             "import" if arg.starts_with("search:") => Some(Step::ImportSearch(arg["search:".len()..].to_string())),
             "import" if arg.starts_with("use:") => arg["use:".len()..].parse().ok().map(Step::ImportUse),
             "import" if arg.starts_with("hear:") => {

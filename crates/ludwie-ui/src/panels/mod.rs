@@ -207,6 +207,9 @@ pub struct Listen {
     pub recording: bool,
     /// a remake's ticket, which a stop names it by (`Command::StopRemake`)
     pub ticket: Option<u64>,
+    /// the span of it the person chose to sample, from where to where in seconds (`Command::SampleSong`'s `start` and
+    /// `end`); none: ludwie chooses
+    pub span: Option<(f64, f64)>,
 }
 
 /// what the studio knows about its connection

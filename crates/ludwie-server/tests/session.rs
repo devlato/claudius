@@ -1288,7 +1288,14 @@ async fn files_a_studio_read_open_and_are_listened_to_by_their_contents() {
     // the parts of the recording heard last, by name wherever a command takes a recording: without the ears, the
     // recording itself alone
     let first = app.state().song.map(|s| s.sections[0].name.clone()).unwrap();
-    let take = |path: &str| Command::AddTake { path: path.into(), from: first.clone(), name: None, role: None };
+    let take = |path: &str| Command::AddTake {
+        path: path.into(),
+        from: first.clone(),
+        name: None,
+        role: None,
+        start: None,
+        end: None,
+    };
     let r = app.command(take("stems:recording"));
     assert!(r.ok, "{}", r.message);
     let r = app.command(take("stems:vocals"));
@@ -1644,6 +1651,8 @@ async fn a_recordings_vocals_are_sampled_into_the_song_and_kept_with_it() {
         how: None,
         every: None,
         kinds: Vec::new(),
+        start: None,
+        end: None,
     };
     let r = app.command(ask(vec!["nowhere".into()]));
     assert!(!r.ok && r.message.contains("no section or kind 'nowhere'"), "{}", r.message);
@@ -1656,6 +1665,8 @@ async fn a_recordings_vocals_are_sampled_into_the_song_and_kept_with_it() {
         how: Some("slices".into()),
         every: None,
         kinds: Vec::new(),
+        start: None,
+        end: None,
     });
     assert!(!r.ok && r.message.starts_with("no way 'slices' to sample a recording"), "{}", r.message);
     let r = app.command(Command::SampleSong {
@@ -1667,6 +1678,8 @@ async fn a_recordings_vocals_are_sampled_into_the_song_and_kept_with_it() {
         how: None,
         every: Some("3".into()),
         kinds: Vec::new(),
+        start: None,
+        end: None,
     });
     assert!(!r.ok && r.message.starts_with("no '3' for how often a phrase plays"), "{}", r.message);
     let r = app.command(ask(Vec::new()));
@@ -1713,6 +1726,8 @@ async fn a_recordings_vocals_are_sampled_into_the_song_and_kept_with_it() {
         how: None,
         every: None,
         kinds: kinds.iter().map(|k| k.to_string()).collect(),
+        start: None,
+        end: None,
     };
     let r = app.command(kind(&["break"]));
     assert!(r.ok && r.message.starts_with("sampled a drum break of recording.wav into the song"), "{}", r.message);
@@ -2286,6 +2301,8 @@ async fn a_beat_played_or_beatboxed_becomes_the_drum_lanes() {
         from,
         name: Some("beat".into()),
         role: Some("drums".into()),
+        start: None,
+        end: None,
     };
     let r = app.command(take);
     assert!(r.ok, "{}", r.message);
@@ -2353,7 +2370,14 @@ async fn a_whole_recording_added_as_a_take_is_trimmed_and_undone_whole() {
     let from = app.state().song.unwrap().sections[0].name.clone();
     let file = std::env::temp_dir().join(format!("ludwie-whole-song-{}.wav", std::process::id()));
     ludwie::audio::save_wav(&file, &beat(8, 100.0, 0.0), true).unwrap();
-    let add = Command::AddTake { path: file.display().to_string(), from, name: Some("song".into()), role: None };
+    let add = Command::AddTake {
+        path: file.display().to_string(),
+        from,
+        name: Some("song".into()),
+        role: None,
+        start: None,
+        end: None,
+    };
     assert!(app.command(add).ok);
     let seconds = || app.state().song.unwrap().tracks.iter().find(|t| t.name == "song").and_then(|t| t.seconds);
     let whole = seconds().expect("a take says how long it is");
@@ -2383,7 +2407,14 @@ async fn a_library_recording_a_take_comes_from_is_credited_and_one_no_search_fou
     };
     assert!(app.command(song).ok);
     let from = app.state().song.unwrap().sections[0].name.clone();
-    let unknown = Command::AddTake { path: "library:freesound:1".into(), from: from.clone(), name: None, role: None };
+    let unknown = Command::AddTake {
+        path: "library:freesound:1".into(),
+        from: from.clone(),
+        name: None,
+        role: None,
+        start: None,
+        end: None,
+    };
     let r = app.command(unknown);
     assert!(!r.ok && r.message.contains("no recording 'freesound:1' among the searches"), "{}", r.message);
     // a recording a library offered, downloaded with its credit beside it, as `library:<id>` downloads one
@@ -2398,7 +2429,14 @@ async fn a_library_recording_a_take_comes_from_is_credited_and_one_no_search_fou
         "audio": "https://example.org/rain.wav", "filetype": "wav", "seconds": 4.8
     });
     std::fs::write(dir.join("rain.wav.json"), found.to_string()).unwrap();
-    let add = Command::AddTake { path: file.display().to_string(), from, name: Some("rain".into()), role: None };
+    let add = Command::AddTake {
+        path: file.display().to_string(),
+        from,
+        name: Some("rain".into()),
+        role: None,
+        start: None,
+        end: None,
+    };
     assert!(app.command(add).ok);
     let bp = app.blueprint().unwrap();
     let Sound::Loop { path, .. } = &bp.loops.iter().find(|l| l.name == "rain").unwrap().sound else {
@@ -2442,7 +2480,7 @@ async fn pieces_are_offered_to_hear_drawn_again_and_kept_treated() {
     let path = file.display().to_string();
     let offer = |bars| {
         let (path, kinds) = (path.clone(), vec!["phrase".to_string()]);
-        Command::SamplePieces { path, seed: None, count: Some(1), bars, find: None, kinds }
+        Command::SamplePieces { path, seed: None, count: Some(1), bars, find: None, kinds, start: None, end: None }
     };
     // a phrase is cut whole: eight seconds of a voice never go in two bars
     let r = app.command(offer(Some(2)));
@@ -2488,7 +2526,16 @@ async fn pieces_are_offered_to_hear_drawn_again_and_kept_treated() {
     // its hats as a break: what the piece is and why, and kept, a drum loop
     let breaks = |kinds: &[&str]| {
         let kinds = kinds.iter().map(|k| k.to_string()).collect();
-        Command::SamplePieces { path: path.clone(), seed: None, count: None, bars: None, find: None, kinds }
+        Command::SamplePieces {
+            path: path.clone(),
+            seed: None,
+            count: None,
+            bars: None,
+            find: None,
+            kinds,
+            start: None,
+            end: None,
+        }
     };
     let r = app.command(breaks(&["break"]));
     assert!(r.ok && r.message.contains(": a ") && r.message.contains("-bar drum break, the drums"), "{}", r.message);
@@ -2510,6 +2557,8 @@ async fn pieces_are_offered_to_hear_drawn_again_and_kept_treated() {
         bars: Some(1),
         find: None,
         kinds,
+        start: None,
+        end: None,
     });
     let view = app.state().pieces.unwrap();
     assert!(r.ok && r.message.contains("\nno phrase: ") && !view.no_phrase.is_empty(), "{}", r.message);

@@ -138,10 +138,8 @@ pub struct Import {
     /// a piece to hear now, by its id, treated or as it was cut, as its button plays it (a scripted run's
     /// `import:hear:<n>[:treated]`)
     pub hear_now: Option<(u32, bool)>,
-    /// a recording held, to send for the auto-sampler's pieces (`/api/sample/pieces`), with the library's record of
-    /// it when a free library offered it (which the demo's engine credits it by), and the kinds of piece asked for
-    /// (every kind it holds, when none)
-    pub offer: Option<(Arc<Picked>, Option<serde_json::Value>, Vec<String>)>,
+    /// a recording held, to send for the auto-sampler's pieces (`/api/sample/pieces`)
+    pub offer: Option<Offer>,
     /// whether the Sample window offers every kind of piece (the way Pieces of it), not its phrases alone
     every_kind: bool,
     /// the recording held is to be sampled now, as its Choose its phrases button samples it (a scripted run's
@@ -166,6 +164,28 @@ pub struct Import {
     offer_version: u64,
     /// the pieces chosen are in the song: the window closes
     kept: bool,
+    /// the span of the recording the person chose on its timeline to sample, from where to where in seconds, on its bar
+    /// lines or beats (`snapped`); none: ludwie chooses
+    pub chosen: Option<(f64, f64)>,
+    /// where a drag on the timeline that chooses it is anchored, in seconds, while it is under way
+    drag: Option<f64>,
+    /// a span to choose once the recording held is heard (a scripted run's `import:span:<from>:<to>`): what is sampled
+    /// meanwhile waits for it
+    pub span_next: Option<(f64, f64)>,
+    /// the span chosen plays round and round, as its Hear it button plays it
+    looping: bool,
+    /// the span the Sample window's pieces were cut from, when the person chose one: what its headings say
+    offer_span: Option<(f64, f64)>,
+}
+
+/// A recording held, sent for the auto-sampler's pieces (`/api/sample/pieces`): the library's record of it, when a free
+/// library offered it (which the demo's engine credits it by), the kinds of piece asked for (every kind it holds, when
+/// none), and the span of it chosen by hand to offer pieces of (all of it, when none).
+pub struct Offer {
+    pub file: Arc<Picked>,
+    pub found: Option<serde_json::Value>,
+    pub kinds: Vec<String>,
+    pub span: Option<(f64, f64)>,
 }
 
 /// what to do with a piece the auto-sampler offers
@@ -239,6 +259,20 @@ impl Import {
     fn held_anew(&mut self, file: Option<Arc<Picked>>) {
         self.held += 1;
         (self.heard, self.heard_failed, self.hear_it) = (None, None, file);
+        // a span chosen in another recording is not this one's
+        (self.chosen, self.drag) = (None, None);
+        self.stop_loop();
+    }
+
+    /// the span chosen no longer plays round and round
+    fn stop_loop(&mut self) {
+        if std::mem::take(&mut self.looping)
+            && let Some(player) = self.player.as_mut()
+        {
+            player.set_loop(None);
+            player.pause();
+            self.hearing = None;
+        }
     }
 
     fn heard_anew(&mut self, file: Arc<Picked>) {
@@ -367,6 +401,7 @@ impl Import {
         self.awaiting = open;
         // its timeline is the recording it offers pieces of, whatever is held after
         (self.offer_heard, self.offer_held) = (self.heard.clone().filter(|_| open), self.held);
+        self.offer_span = self.chosen.filter(|_| open);
     }
 
     /// what plays to be heard, for a scripted run to read: that it plays, once it has played a moment, or why not
@@ -471,6 +506,11 @@ impl Import {
                     self.hearing = None;
                 }
             }
+            // the span chosen stops going round once it no longer plays
+            if self.looping && self.hearing.is_none() {
+                self.looping = false;
+                player.set_loop(None);
+            }
         }
     }
 
@@ -525,10 +565,25 @@ impl Import {
     /// already: what ludwie kept of it, from the ludwie that heard it, or the file itself where it kept nothing
     /// (the demo's page, which plays any file a browser does). The recording is fetched once for all its phrases.
     fn hear_span(&mut self, ctx: &egui::Context, server: Option<&str>, from: f64, to: f64) {
-        let id = format!("span:{from:.2}");
+        self.play(ctx, server, (from, to), false);
+    }
+
+    /// the span chosen on the timeline played round and round, as its Hear it button plays it; asked for again while
+    /// it plays, it stops
+    fn hear_chosen(&mut self, ctx: &egui::Context, server: Option<&str>) {
+        if let Some(span) = self.chosen {
+            self.play(ctx, server, span, true);
+        }
+    }
+
+    /// `from` to `to` seconds of the recording held played once, stopping at `to`, or round and round (`round`); the
+    /// same asked for again while it plays stops it
+    fn play(&mut self, ctx: &egui::Context, server: Option<&str>, (from, to): (f64, f64), round: bool) {
+        let id = if round { "chosen".to_string() } else { format!("span:{from:.2}") };
         let player = self.player.get_or_insert_with(|| Player::new(ctx));
         player.pause();
-        self.play_said = None;
+        player.set_loop(None);
+        (self.play_said, self.looping) = (None, false);
         if self.hearing.as_deref() == Some(id.as_str()) {
             (self.hearing, self.span) = (None, None);
             return;
@@ -550,9 +605,14 @@ impl Import {
         // played as it is clicked, since a browser lets a page play what the person has just asked for and may not
         // later on; one still on its way plays from the phrase once it is here
         player.seek(from);
+        if round {
+            player.set_loop(Some((from, to)));
+        }
         player.play();
-        (self.hearing, self.hearing_as) = (Some(id), format!("the phrase at {}", clock(from)));
-        self.span = Some((from, to));
+        let named =
+            if round { format!("your span from {}", clock(from)) } else { format!("the phrase at {}", clock(from)) };
+        (self.hearing, self.hearing_as) = (Some(id), named);
+        (self.span, self.looping) = ((!round).then_some((from, to)), round);
     }
 
     /// Holds `hit`: with a ludwie at once, by its id, which ludwie downloads once and credits, its audio fetched
@@ -666,9 +726,105 @@ fn fit(p: &egui::Painter, cell: Rect, text: &str, size: f32, color: impl Into<Co
     fits
 }
 
+/// The times a drag on a recording's timeline snaps to: its bar lines (`lines`: each bar's start, then where its last
+/// ends), bars as long as its first before them and as its last after them, so that they cover all of it (`secs`
+/// long); and its beats, four a bar, with `beats`.
+fn grid(lines: &[f64], secs: f64, beats: bool) -> Vec<f64> {
+    let (Some(&first), Some(&last)) = (lines.first(), lines.last()) else { return vec![0.0, secs] };
+    let long = |a: usize, b: usize| lines.get(b).zip(lines.get(a)).map_or(2.0, |(y, x)| (y - x).max(0.05));
+    let (head, tail) = (long(0, 1), long(lines.len().saturating_sub(2), lines.len() - 1));
+    let mut bars: Vec<f64> = Vec::new();
+    let mut t = first;
+    while t > 0.0 {
+        t -= head;
+    }
+    while t < first - 1e-9 {
+        bars.push(t);
+        t += head;
+    }
+    bars.extend_from_slice(lines);
+    let mut t = last + tail;
+    while t < secs + tail {
+        bars.push(t);
+        t += tail;
+    }
+    if !beats {
+        return bars;
+    }
+    let quarters = bars.windows(2).flat_map(|w| (0..4).map(move |k| w[0] + (w[1] - w[0]) * k as f64 / 4.0));
+    quarters.chain(bars.last().copied()).collect()
+}
+
+/// A drag on a recording's timeline from `a` to `b` seconds (either way), as the span it chooses: on the nearest bar
+/// lines when it covers three quarters of a bar or more, else on the nearest beats, a beat at least; as it was dragged
+/// with `free` (a tenth of a second at least); within the recording, `secs` long. `lines` as `grid` takes them.
+fn snapped(lines: &[f64], secs: f64, a: f64, b: f64, free: bool) -> (f64, f64) {
+    let (lo, hi) = (a.min(b).clamp(0.0, secs), a.max(b).clamp(0.0, secs));
+    if free {
+        return (lo.min((secs - 0.1).max(0.0)), hi.max(lo + 0.1).min(secs));
+    }
+    let bars = grid(lines, secs, false);
+    let bar = bars.windows(2).find(|w| w[1] > lo).map_or(2.0, |w| w[1] - w[0]);
+    let points = if hi - lo >= 0.75 * bar { bars } else { grid(lines, secs, true) };
+    let near = |t: f64| points.iter().copied().min_by(|x, y| (x - t).abs().total_cmp(&(y - t).abs())).unwrap_or(t);
+    let (from, mut to) = (near(lo).max(0.0), near(hi).min(secs));
+    if to <= from + 1e-6 {
+        to = points.iter().copied().find(|&p| p > from + 1e-6).unwrap_or(secs).min(secs);
+    }
+    (from, to)
+}
+
+/// a moment of a recording to the tenth of a second: 1:12.4
+fn clock_tenths(secs: f64) -> String {
+    let t = (secs.max(0.0) * 10.0).round() / 10.0;
+    format!("{}:{:04.1}", (t / 60.0) as u64, t % 60.0)
+}
+
+/// A span chosen on a recording's timeline in words: its bars and how many when it falls on its bar lines (`lines`, as
+/// `grid` takes them), else how many beats, and from when to when: "bars 33-36 · 4 bars · 1:12.0 to 1:20.0".
+fn span_words(lines: &[f64], (from, to): (f64, f64)) -> String {
+    let at = |t: f64| lines.iter().position(|&l| (l - t).abs() < 0.02);
+    let times = format!("{} to {}", clock_tenths(from), clock_tenths(to));
+    match (at(from), at(to)) {
+        (Some(i), Some(j)) if j == i + 1 => format!("bar {} · 1 bar · {times}", i + 1),
+        (Some(i), Some(j)) if j > i => format!("bars {}-{j} · {} bars · {times}", i + 1, j - i),
+        _ => {
+            let bar = lines.windows(2).find(|w| w[1] > from).map_or(2.0, |w| w[1] - w[0]);
+            let beats = (to - from) / (bar / 4.0);
+            match (beats - beats.round()).abs() < 0.05 && beats.round() >= 1.0 {
+                true if beats.round() == 1.0 => format!("1 beat · {times}"),
+                true => format!("{} beats · {times}", beats.round()),
+                false => format!("{:.2} s · {times}", to - from),
+            }
+        }
+    }
+}
+
+/// a recording's bar lines as the window's timeline snaps to them: each bar's start, then where its last ends
+fn bar_lines(l: &Listened) -> Vec<f64> {
+    l.bars.iter().map(|b| b.start).chain(std::iter::once(l.end)).collect()
+}
+
+/// The span the person chooses on a timeline that lets them (the Add a recording window's): the span chosen (none
+/// yet), where a drag that chooses it was anchored (its other edge, or where it began), and whether it snaps to
+/// nothing (Alt held).
+struct Pick<'a> {
+    chosen: &'a mut Option<(f64, f64)>,
+    drag: &'a mut Option<f64>,
+    free: bool,
+}
+
+/// what was pressed on a timeline: a mark, by its place among the marks, or the span chosen
+#[derive(Debug, PartialEq)]
+enum Pressed {
+    Mark(usize),
+    Chosen,
+}
+
 /// The recording's sections over its waveform, with `marks` on it, and the playhead at `at` seconds when it plays:
-/// the mark pressed, by its place in `marks`.
-fn timeline(ui: &mut Ui, l: &Listened, marks: &[Mark], at: Option<f64>) -> Option<usize> {
+/// what was pressed. With `pick`, a drag across it chooses a span to sample (`snapped`), shown over it, whose edges a
+/// drag moves.
+fn timeline(ui: &mut Ui, l: &Listened, marks: &[Mark], at: Option<f64>, pick: Option<Pick>) -> Option<Pressed> {
     let total = l.secs.max(l.end).max(1e-3);
     let width = ui.available_width();
     let (strip, _) = ui.allocate_exact_size(vec2(width, 18.0), Sense::hover());
@@ -680,7 +836,8 @@ fn timeline(ui: &mut Ui, l: &Listened, marks: &[Mark], at: Option<f64>) -> Optio
         fit(&p, cell, &name, 11.0, TEXT_DIM);
     }
     ui.add_space(2.0);
-    let (wave, r) = ui.allocate_exact_size(vec2(width, 64.0), Sense::click());
+    let sense = if pick.is_some() { Sense::click_and_drag() } else { Sense::click() };
+    let (wave, r) = ui.allocate_exact_size(vec2(width, 64.0), sense);
     let p = ui.painter_at(wave);
     p.rect_filled(wave, 5.0, WELL);
     let mid = wave.center().y;
@@ -722,18 +879,145 @@ fn timeline(ui: &mut Ui, l: &Listened, marks: &[Mark], at: Option<f64>) -> Optio
             );
         }
     }
+    let Some(pick) = pick else {
+        if let Some(t) = at {
+            p.vline(x(t), wave.y_range(), Stroke::new(2.0, ACCENT));
+        }
+        let r = match over.and_then(|i| marks.get(i)) {
+            Some(m) => r.on_hover_text(format!("hear it: {} to {}", clock(m.from), clock(m.to))),
+            None => r,
+        };
+        if over.is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        return over.filter(|_| r.clicked()).map(Pressed::Mark);
+    };
+    let lines = bar_lines(l);
+    let at_x = |px: f32| ((px - wave.left()) / width).clamp(0.0, 1.0) as f64 * total;
+    // a drag from an edge of the span chosen moves that edge, the other one its anchor; from anywhere else it
+    // chooses a span anew from where it began
+    if r.drag_started()
+        && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+    {
+        *pick.drag = Some(match *pick.chosen {
+            Some((a, b)) if (origin.x - x(a)).abs() <= EDGE => b,
+            Some((a, b)) if (origin.x - x(b)).abs() <= EDGE => a,
+            _ => at_x(origin.x),
+        });
+    }
+    if let (Some(anchor), Some(q)) = (*pick.drag, r.interact_pointer_pos().filter(|_| r.dragged())) {
+        *pick.chosen = Some(snapped(&lines, total, anchor, at_x(q.x), pick.free));
+    }
+    if r.drag_stopped() {
+        *pick.drag = None;
+    }
+    // the keys, once Tab reaches the waveform: a span a bar at a time (`span_keys`); the arrows (and Esc, while a span is
+    // chosen) are the waveform's then, not what moves the focus on
+    if r.has_focus() {
+        let escape = pick.chosen.is_some();
+        let filter = egui::EventFilter { horizontal_arrows: true, escape, ..Default::default() };
+        ui.memory_mut(|m| m.set_focus_lock_filter(r.id, filter));
+    }
+    let heard_by_key = r.has_focus() && span_keys(ui, &lines, total, pick.chosen);
+    // the bar lines, faint, for the span to be chosen on them
+    let tick = Stroke::new(1.0, theme::alpha(TEXT_FAINT, 0.35));
+    for &t in lines.iter().filter(|&&t| t > 0.0 && t < total) {
+        p.vline(x(t), wave.bottom() - 6.0..=wave.bottom() - 1.0, tick);
+    }
+    let mut inside = false;
+    if let Some((from, to)) = *pick.chosen {
+        let cell =
+            Rect::from_min_max(pos2(x(from), wave.top() + 1.0), pos2(x(to).max(x(from) + 2.0), wave.bottom() - 1.0));
+        inside = pointer.is_some_and(|q| cell.contains(q));
+        p.rect_filled(cell, 3.0, theme::alpha(theme::INFO, if inside { 0.28 } else { 0.2 }));
+        p.rect_stroke(cell, 3.0, Stroke::new(1.5, theme::INFO), egui::StrokeKind::Inside);
+        // a grip on each edge, which a drag moves
+        for edge in [cell.left() + 1.5, cell.right() - 1.5] {
+            p.vline(edge, cell.center().y - 8.0..=cell.center().y + 8.0, Stroke::new(3.0, theme::INFO));
+        }
+    }
     if let Some(t) = at {
         p.vline(x(t), wave.y_range(), Stroke::new(2.0, ACCENT));
     }
-    let r = match over.and_then(|i| marks.get(i)) {
-        Some(m) => r.on_hover_text(format!("hear it: {} to {}", clock(m.from), clock(m.to))),
-        None => r,
+    let near_edge =
+        pointer.zip(*pick.chosen).is_some_and(|(q, (a, b))| (q.x - x(a)).abs() <= EDGE || (q.x - x(b)).abs() <= EDGE);
+    let tip = match (*pick.chosen, over.and_then(|i| marks.get(i))) {
+        (Some(c), _) if inside => format!("hear your span: {}; drag an edge to move it", span_words(&lines, c)),
+        (_, Some(m)) => {
+            format!("hear it: {} to {} · drag across to choose a span yourself", clock(m.from), clock(m.to))
+        }
+        _ => "drag across to choose a span to sample: it snaps to the bars, under a bar to the beats (hold Alt for \
+              neither). With the keys: Tab to it, the arrows move a span a bar, Shift with them changes its length, \
+              Space hears it, Esc lets it go"
+            .to_string(),
     };
-    if over.is_some() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    let r = r.on_hover_text(tip);
+    let cursor = match () {
+        _ if pick.drag.is_some() || near_edge => egui::CursorIcon::ResizeHorizontal,
+        _ if inside || over.is_some() => egui::CursorIcon::PointingHand,
+        _ => egui::CursorIcon::Crosshair,
+    };
+    if pointer.is_some() || pick.drag.is_some() {
+        ui.ctx().set_cursor_icon(cursor);
     }
-    over.filter(|_| r.clicked())
+    match r.clicked() {
+        _ if heard_by_key => Some(Pressed::Chosen),
+        true if inside => Some(Pressed::Chosen),
+        true => over.map(Pressed::Mark),
+        false => None,
+    }
 }
+
+/// The keys of a timeline that lets a span be chosen (`timeline`'s `pick`), while it has the focus: the arrows move the
+/// span `chosen` a bar (the first bar of the recording, `lines` as `grid` takes them, when none is chosen yet), Shift
+/// with them moves its end a bar, a bar long at least, and Esc, Delete or Backspace lets it go; within the recording,
+/// `secs` long. Whether Space or Enter asked to hear it.
+fn span_keys(ui: &mut Ui, lines: &[f64], secs: f64, chosen: &mut Option<(f64, f64)>) -> bool {
+    use egui::{Key, Modifiers};
+    let (mut moved, mut longer, mut hear, mut clear) = (0i32, 0i32, false, false);
+    ui.input_mut(|i| {
+        for (key, by) in [(Key::ArrowRight, 1), (Key::ArrowLeft, -1)] {
+            while i.consume_key(Modifiers::SHIFT, key) {
+                longer += by;
+            }
+            while i.consume_key(Modifiers::NONE, key) {
+                moved += by;
+            }
+        }
+        // Space and Enter are the span's only when there is one to hear
+        hear = chosen.is_some()
+            && (i.consume_key(Modifiers::NONE, Key::Space) || i.consume_key(Modifiers::NONE, Key::Enter));
+        // Esc lets a span go first, then closes the window as it does
+        clear = chosen.is_some()
+            && [Key::Escape, Key::Delete, Key::Backspace].into_iter().any(|k| i.consume_key(Modifiers::NONE, k));
+    });
+    let bars: Vec<f64> = grid(lines, secs, false).into_iter().filter(|&t| t >= 0.0 && t <= secs + 1e-6).collect();
+    if bars.len() < 2 {
+        return false;
+    }
+    // the place among the bar lines of the one nearest `t`, `by` bars on, within them
+    let line = |t: f64, by: i32| {
+        let at = (0..bars.len()).min_by(|&i, &j| (bars[i] - t).abs().total_cmp(&(bars[j] - t).abs())).unwrap_or(0);
+        (at as i32 + by).clamp(0, bars.len() as i32 - 1) as usize
+    };
+    if clear {
+        *chosen = None;
+    } else if moved != 0 || longer != 0 {
+        let (a, b) = match *chosen {
+            Some((from, to)) => (line(from, 0), line(to, 0).max(line(from, 0) + 1)),
+            None => (0, 1),
+        };
+        // a span moved keeps its length and stays within the recording
+        let by = if chosen.is_none() { 0 } else { moved.clamp(-(a as i32), (bars.len() - 1 - b) as i32) };
+        let (a, b) = ((a as i32 + by) as usize, (b as i32 + by) as usize);
+        let b = (b as i32 + longer).clamp(a as i32 + 1, bars.len() as i32 - 1) as usize;
+        *chosen = Some((bars[a], bars[b]));
+    }
+    hear && chosen.is_some()
+}
+
+/// how near the pointer is to an edge of the span chosen on the timeline, in points, for a drag to move that edge
+const EDGE: f32 = 6.0;
 
 /// a card for each way the recording can go in, the one chosen lit
 fn ways(ui: &mut Ui, how: &mut &'static str) {
@@ -867,6 +1151,11 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
                 return;
             };
             recording(ui, im, &held);
+            if im.heard.is_some()
+                && let Some(span) = im.span_next.take()
+            {
+                im.chosen = Some(span);
+            }
             if im.browse {
                 ui.add_space(6.0);
                 library(ui, im, server.as_deref());
@@ -875,9 +1164,20 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
             if let Some(l) = im.heard.clone() {
                 let marks: Vec<Mark> =
                     l.phrases.iter().map(|[from, to]| Mark { from: *from, to: *to, number: None, on: false }).collect();
-                let at = im.span.and(im.player.as_ref()).filter(|p| !p.is_loading()).map(Player::position);
-                if let Some(i) = timeline(ui, &l, &marks, at) {
-                    im.hear_span(ui.ctx(), server.as_deref(), marks[i].from, marks[i].to);
+                let playing = im.span.is_some() || im.looping;
+                let at = im.player.as_ref().filter(|p| playing && !p.is_loading()).map(Player::position);
+                let free = ui.input(|i| i.modifiers.alt);
+                let pick = Pick { chosen: &mut im.chosen, drag: &mut im.drag, free };
+                match timeline(ui, &l, &marks, at, Some(pick)) {
+                    Some(Pressed::Mark(i)) => im.hear_span(ui.ctx(), server.as_deref(), marks[i].from, marks[i].to),
+                    Some(Pressed::Chosen) => im.hear_chosen(ui.ctx(), server.as_deref()),
+                    None => {}
+                }
+                // the span going round follows a change of it, by a drag or by the keys
+                if im.looping
+                    && let (Some(span), Some(player)) = (im.chosen, im.player.as_mut())
+                {
+                    player.set_loop(Some(span));
                 }
                 ui.horizontal(|ui| {
                     let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
@@ -898,6 +1198,7 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
                         ui.label(RichText::new(format!("could not play it: {why}")).size(11.5).color(theme::BAD));
                     }
                 });
+                chosen_row(ui, im, &l, server.as_deref());
             }
             if sections.is_empty() {
                 ui.add_space(8.0);
@@ -928,6 +1229,10 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
                 if demo {
                     ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), GET_THE_APP);
                 }
+                if im.chosen.is_some() {
+                    let words = "Its vocals take its whole voice: your span goes in the other ways.";
+                    ui.label(RichText::new(words).size(11.5).color(TEXT_FAINT));
+                }
             } else {
                 if demo && im.how == "phrases" {
                     ui.label(RichText::new(PHRASES_IN_A_BROWSER).size(12.0).color(TEXT_DIM));
@@ -953,31 +1258,43 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     // in a browser its voice cannot be taken apart: the button waits for the app
                     let free = im.sending.is_none() && !(demo && im.how == "vocals");
-                    let label = match im.how {
-                        "vocals" => "Put its vocals in the song",
-                        "whole" => "Add it whole",
-                        "phrases" => "Choose its phrases \u{2192}",
-                        "pieces" => "Choose its pieces \u{2192}",
-                        "passage" => "Sample a passage",
-                        "chops" => "Chop it",
-                        _ => "Sample a stab",
+                    // a span chosen on the timeline goes in whichever way is chosen, but its vocals
+                    let label = match (im.how, im.chosen.is_some()) {
+                        ("vocals", _) => "Put its vocals in the song",
+                        ("whole", false) => "Add it whole",
+                        ("whole", true) => "Add your span",
+                        ("phrases", false) => "Choose its phrases \u{2192}",
+                        ("phrases", true) => "Sample your span",
+                        ("pieces", false) => "Choose its pieces \u{2192}",
+                        ("pieces", true) => "Choose pieces of your span \u{2192}",
+                        ("passage", false) => "Sample a passage",
+                        ("passage", true) => "Sample your span as a passage",
+                        ("chops", false) => "Chop it",
+                        ("chops", true) => "Chop your span",
+                        (_, false) => "Sample a stab",
+                        (_, true) => "Sample a stab of your span",
                     };
                     let go = widgets::primary(ui, label, free).clicked();
                     cancel = ui.add(egui::Button::new("Cancel").min_size(vec2(0.0, 30.0))).clicked();
                     // with a ludwie, a library's recording goes by its id, which it downloads once and credits
                     let by_id = im.hit.as_ref().filter(|_| !demo).map(|h| format!("library:{}", h.id));
                     let found = im.hit.as_ref().and_then(|h| h.found.clone());
-                    let whole = std::mem::take(&mut im.whole) && free;
-                    let phrases = std::mem::take(&mut im.sample_now) && free;
+                    // what a scripted run asked for waits for the span it chose, which waits for the recording to be heard
+                    let asked = free && im.span_next.is_none();
+                    let whole = asked && std::mem::take(&mut im.whole);
+                    let phrases = asked && std::mem::take(&mut im.sample_now);
+                    // its phrases are heard and chosen first, but a span chosen by hand is its phrase
+                    let pick_first = im.how == "pieces" || im.how == "phrases" && im.chosen.is_none();
                     if whole || go && im.how == "whole" {
                         add_whole(cx.out, im, by_id.as_deref(), found.clone());
-                    } else if phrases || go && matches!(im.how, "phrases" | "pieces") {
+                    } else if phrases || go && pick_first {
                         // its phrases alone, or every kind of piece it holds
                         let kinds: Vec<String> = match im.how {
                             "pieces" => Vec::new(),
                             _ => vec!["phrase".into()],
                         };
                         im.every_kind = kinds.is_empty();
+                        let span = im.chosen;
                         match (&by_id, &im.file) {
                             (Some(path), _) => cx.out.push(Command::SamplePieces {
                                 path: path.clone(),
@@ -986,8 +1303,12 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
                                 bars: None,
                                 find: None,
                                 kinds,
+                                start: span.map(|s| s.0),
+                                end: span.map(|s| s.1),
                             }),
-                            (None, Some(file)) => im.offer = Some((file.clone(), found.clone(), kinds)),
+                            (None, Some(file)) => {
+                                im.offer = Some(Offer { file: file.clone(), found: found.clone(), kinds, span })
+                            }
                             (None, None) => {}
                         }
                         im.sample_afresh(true);
@@ -1017,6 +1338,32 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
         }
         (im.hearing, im.span) = (None, None);
     }
+}
+
+/// The span chosen on the timeline, under it: its bars (or beats) and where it is, a button that plays it round and
+/// round and one that lets ludwie choose again; before one is chosen, how to choose one.
+fn chosen_row(ui: &mut Ui, im: &mut Import, l: &Listened, server: Option<&str>) {
+    ui.horizontal(|ui| {
+        let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+        let (fill, edge) = (theme::alpha(theme::INFO, 0.25), Stroke::new(1.0, theme::INFO));
+        ui.painter().rect(dot, 2.0, fill, edge, egui::StrokeKind::Inside);
+        let Some(span) = im.chosen else {
+            let words = "or drag across the waveform to choose what to sample yourself · it snaps to the bars";
+            ui.label(RichText::new(words).size(11.5).color(TEXT_FAINT));
+            return;
+        };
+        ui.label(RichText::new(format!("your span: {}", span_words(&bar_lines(l), span))).size(11.5).color(TEXT_DIM));
+        let (icon, words) = if im.looping { (Icon::Stop, "Stop") } else { (Icon::Loop, "Hear it") };
+        let tip = "play your span round and round, as a loop of it would play";
+        if widgets::tool_button(ui, icon, words, true, false).on_hover_text(tip).clicked() {
+            im.hear_chosen(ui.ctx(), server);
+        }
+        let tip = "let ludwie choose what to sample again";
+        if widgets::tool_button(ui, Icon::Cancel, "Clear", true, false).on_hover_text(tip).clicked() {
+            im.stop_loop();
+            im.chosen = None;
+        }
+    });
 }
 
 /// the recording held: its name, what ludwie heard in it (or that it is listening), and another to choose instead
@@ -1111,7 +1458,15 @@ fn add_whole(out: &mut Vec<Command>, im: &mut Import, by_id: Option<&str>, found
     let role = if im.role.is_empty() { "vocal".to_string() } else { im.role.clone() };
     match (by_id, &im.file) {
         (Some(path), _) => {
-            out.push(Command::AddTake { path: path.to_string(), from: im.from.clone(), name, role: Some(role) });
+            let (start, end) = (im.chosen.map(|s| s.0), im.chosen.map(|s| s.1));
+            out.push(Command::AddTake {
+                path: path.to_string(),
+                from: im.from.clone(),
+                name,
+                role: Some(role),
+                start,
+                end,
+            });
             im.sending = im.hit.as_ref().map(|h| Sent::Hit(h.id.clone()));
         }
         (None, Some(file)) => {
@@ -1123,6 +1478,7 @@ fn add_whole(out: &mut Vec<Command>, im: &mut Import, by_id: Option<&str>, found
                 request: None,
                 file: Some(file.name.clone()),
                 found,
+                span: im.chosen,
             });
             im.sending = Some(Sent::File(file.clone()));
         }
@@ -1152,6 +1508,8 @@ fn sample(
                 how,
                 every: None,
                 kinds: Vec::new(),
+                start: im.chosen.map(|s| s.0),
+                end: im.chosen.map(|s| s.1),
             });
             im.sending = im.hit.as_ref().map(|h| Sent::Hit(h.id.clone()));
             None
@@ -1171,6 +1529,7 @@ fn sample(
                 found,
                 recording: false,
                 ticket: None,
+                span: im.chosen,
             })
         }
         (None, None) => None,
@@ -1212,11 +1571,12 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
                 if im.sample_said.as_ref().is_none_or(|(ok, _)| *ok) {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.weak(match im.every_kind {
-                            true => {
+                        ui.weak(match (im.offer_span.is_some(), im.every_kind) {
+                            (true, _) => "the auto-sampler is cutting your span ...",
+                            (false, true) => {
                                 "the auto-sampler is cutting what it holds: its drums, its bass, loops, phrases ..."
                             }
-                            false => "the auto-sampler is listening for the phrases it sings best ...",
+                            (false, false) => "the auto-sampler is listening for the phrases it sings best ...",
                         });
                     });
                 }
@@ -1249,7 +1609,7 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
                     .filter(|(p, _)| p.to > p.from)
                     .map(|(p, c)| Mark { from: p.from, to: p.to, number: Some(p.id), on: c.used })
                     .collect();
-                if let Some(i) = timeline(ui, &l, &marks, None) {
+                if let Some(Pressed::Mark(i)) = timeline(ui, &l, &marks, None, None) {
                     let id = marks[i].number;
                     if let Some(c) = offered.pieces.iter().position(|p| Some(p.id) == id) {
                         im.choices.1[c].used = !im.choices.1[c].used;
@@ -1263,10 +1623,10 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
             if sung > 0 {
                 ui.horizontal(|ui| {
                     let n = sung;
-                    let words = if n == 1 {
-                        "1 phrase it sings best".to_string()
-                    } else {
-                        format!("{n} phrases it sings best")
+                    let words = match (n, im.offer_span.is_some()) {
+                        (_, true) => "The phrase in your span".to_string(),
+                        (1, false) => "1 phrase it sings best".to_string(),
+                        _ => format!("{n} phrases it sings best"),
                     };
                     ui.label(RichText::new(words).strong());
                     ui.label(RichText::new("numbered as they come in the recording").size(11.5).color(TEXT_FAINT));
@@ -1286,7 +1646,10 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
                     if i == sung && others > 0 {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("Its drums, bass and loops").strong());
-                            let more = "the best of each kind it holds, and more where they differ";
+                            let more = match im.offer_span {
+                                Some(_) => "each kind your span holds, cut there",
+                                None => "the best of each kind it holds, and more where they differ",
+                            };
                             ui.label(RichText::new(more).size(11.5).color(TEXT_FAINT));
                         });
                         ui.add_space(4.0);
@@ -1768,5 +2131,98 @@ mod tests {
         im.hits = Some(Ok(vec![hit("freesound:6")]));
         im.took_first();
         assert_eq!(im.use_nth, None, "nothing is taken up in a window opened again");
+    }
+
+    #[test]
+    fn a_span_dragged_on_the_timeline_snaps_to_the_bars_and_under_a_bar_to_the_beats() {
+        // bars of 2 s from 1 s in, beats of half a second
+        let l = heard();
+        let lines = bar_lines(&l);
+        // most of a bar or more: the nearest bar lines, whichever way it was dragged
+        assert_eq!(snapped(&lines, l.secs, 5.3, 12.6, false), (5.0, 13.0));
+        assert_eq!(snapped(&lines, l.secs, 12.6, 5.3, false), (5.0, 13.0));
+        // under a bar: the nearest beats, a beat at least
+        assert_eq!(snapped(&lines, l.secs, 7.1, 7.9, false), (7.0, 8.0));
+        assert_eq!(snapped(&lines, l.secs, 7.1, 7.2, false), (7.0, 7.5));
+        // before the first bar and after the last, bars as long as those
+        assert_eq!(snapped(&lines, l.secs, 0.2, 2.8, false), (1.0, 3.0));
+        assert_eq!(snapped(&lines, l.secs, 30.1, 33.9, false), (31.0, 33.0));
+        // with Alt held, as dragged: a tenth of a second at least
+        assert_eq!(snapped(&lines, l.secs, 7.13, 7.71, true), (7.13, 7.71));
+        let (from, to) = snapped(&lines, l.secs, 7.13, 7.15, true);
+        assert!(from == 7.13 && (to - 7.23).abs() < 1e-9, "{to}");
+        // in words, as the row under the timeline says it
+        assert_eq!(span_words(&lines, (5.0, 13.0)), "bars 3-6 · 4 bars · 0:05.0 to 0:13.0");
+        assert_eq!(span_words(&lines, (5.0, 7.0)), "bar 3 · 1 bar · 0:05.0 to 0:07.0");
+        assert_eq!(span_words(&lines, (7.0, 8.0)), "2 beats · 0:07.0 to 0:08.0");
+        assert_eq!(span_words(&lines, (7.0, 7.5)), "1 beat · 0:07.0 to 0:07.5");
+        assert_eq!(span_words(&lines, (7.13, 7.71)), "0.58 s · 0:07.1 to 0:07.7");
+    }
+
+    #[test]
+    fn a_span_chosen_goes_in_whichever_way_is_chosen_and_another_recording_lets_it_go() {
+        let mut im = Import::default();
+        im.holds(Picked { name: "song.mp3".into(), bytes: vec![1, 2, 3], folder: None });
+        (im.chosen, im.how) = (Some((5.0, 13.0)), "passage");
+        let span = |c: &Command| match c {
+            Command::SampleSong { start, end, .. } | Command::AddTake { start, end, .. } => start.zip(*end),
+            _ => None,
+        };
+        // a library's recording, by its id, with a ludwie
+        let mut out = Vec::new();
+        assert!(sample(&mut out, &mut im, Some("library:freesound:1"), None).is_none());
+        assert_eq!(span(&out[0]), Some((5.0, 13.0)), "{:?}", out[0]);
+        assert!(matches!(&out[0], Command::SampleSong { how: Some(h), .. } if h == "passage"));
+        // a file of this computer's, sent to be listened to
+        let sent = sample(&mut out, &mut im, None, None).expect("the file, to listen to");
+        assert_eq!(sent.span, Some((5.0, 13.0)));
+        // added whole: the take cut to it
+        add_whole(&mut out, &mut im, Some("library:freesound:1"), None);
+        assert_eq!(out.last().and_then(span), Some((5.0, 13.0)));
+        add_whole(&mut out, &mut im, None, None);
+        assert_eq!(im.upload.as_ref().and_then(|u| u.span), Some((5.0, 13.0)));
+        // another recording held: the span was the last one's
+        im.holds(Picked { name: "other.mp3".into(), bytes: vec![4], folder: None });
+        assert_eq!(im.chosen, None);
+    }
+
+    /// The keyboard reaches a span as a drag does: Tab to the waveform, the arrows move a span a bar (the first bar
+    /// when none is chosen), Shift with them changes its length, Space hears it, Esc lets it go.
+    #[test]
+    fn the_keys_choose_a_span_a_bar_at_a_time_once_tab_reaches_the_waveform() {
+        let (l, ctx) = (heard(), egui::Context::default());
+        let (mut chosen, mut drag) = (None, None);
+        let key = |key: egui::Key, modifiers: egui::Modifiers| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        let mut frame = |events: Vec<egui::Event>| {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 900.0));
+            let mut pressed = None;
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let mut full = ctx.run_ui(input, |ui| {
+                let pick = Pick { chosen: &mut chosen, drag: &mut drag, free: false };
+                pressed = timeline(ui, &l, &[], None, Some(pick));
+            });
+            // the fonts' textures, which nothing draws here
+            full.textures_delta.clear();
+            (chosen, pressed)
+        };
+        let none = egui::Modifiers::NONE;
+        frame(vec![key(egui::Key::Tab, none)]);
+        assert_eq!(frame(vec![key(egui::Key::ArrowRight, none)]).0, Some((1.0, 3.0)), "the first bar");
+        assert_eq!(frame(vec![key(egui::Key::ArrowRight, egui::Modifiers::SHIFT)]).0, Some((1.0, 5.0)), "two bars");
+        assert_eq!(frame(vec![key(egui::Key::ArrowRight, none)]).0, Some((3.0, 7.0)), "moved a bar, as long");
+        assert_eq!(frame(vec![key(egui::Key::ArrowLeft, egui::Modifiers::SHIFT)]).0, Some((3.0, 5.0)), "a bar again");
+        assert_eq!(
+            frame(vec![key(egui::Key::ArrowLeft, egui::Modifiers::SHIFT)]).0,
+            Some((3.0, 5.0)),
+            "a bar at least"
+        );
+        assert_eq!(frame(vec![key(egui::Key::Space, none)]).1, Some(Pressed::Chosen), "heard");
+        assert_eq!(frame(vec![key(egui::Key::Escape, none)]).0, None, "let go");
     }
 }

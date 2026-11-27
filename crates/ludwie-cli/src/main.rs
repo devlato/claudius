@@ -730,7 +730,7 @@ fn run(cli: Cli) -> Result<()> {
             let (_, r, w, v) = song::render_and_write(&bp, &dir, false, Some(&f))?;
             print_summary(&bp, &r, &w, &v, t.elapsed().as_secs_f64());
         }
-        Cmd::Sample { file, on, how, count, bars, find, sections, every, kinds, ears, out } => {
+        Cmd::Sample { file, on, how, count, bars, find, sections, every, kinds, start, end, ears, out } => {
             let how = ludwie::sampler::How::parse(&how).map_err(anyhow::Error::msg)?;
             let kinds = kinds
                 .iter()
@@ -745,7 +745,9 @@ fn run(cli: Cli) -> Result<()> {
             let dir = out.join(format!("{}-{}-{}", bp.genre, song::slug(&bp.title), bp.seed));
             let name =
                 file.file_name().map_or_else(|| file.display().to_string(), |n| n.to_string_lossy().into_owned());
-            let opt = ludwie::sampler::Options { count, bars, find, sections, how, every, kinds, ..Default::default() };
+            let span = start.zip(end);
+            let opt =
+                ludwie::sampler::Options { count, bars, find, sections, how, every, kinds, span, ..Default::default() };
             let takes = ludwie::take::dir(Some(&dir));
             let done = ludwie::sampler::sample(&mut bp, &x, &name, listening.ears.as_ref(), &opt, &takes)
                 .map_err(anyhow::Error::msg)?;

@@ -257,6 +257,33 @@ test.describe("adding a recording", () => {
     }
   });
 
+  test("in the demo, the pieces of a span chosen by hand are cut there: where the drums play alone, their break alone", async () => {
+    test.setTimeout(150_000);
+    const c = await ludwie();
+    const b = await chromium.launch();
+    try {
+      const page = await b.newPage();
+      const offered = heard(page, "pieces");
+      // the band's first eight seconds, before its bass and chords come in. Its drums alone (a kick on every beat, a
+      // hat between) are heard as freely at 60 BPM as at 120 by an analysis given no genre, so the span is its first
+      // four bars or its first two: the break is cut on exactly those, and every piece where the span starts
+      await page.goto(`${c.base}/?mock&plan=${encodeURIComponent("wait:3;import:span:0:8;import:pieces;wait:80")}`);
+      await page.waitForTimeout(8_000);
+      const file = join(mkdtempSync(join(tmpdir(), "ludwie-import-")), "band.wav");
+      band(file);
+      await drop(page, file);
+      await expect.poll(() => offered.join("\n"), { timeout: 70_000 }).toMatch(/^take 0: .*\d\. break: bars 1-(4|2), 0:00 /m);
+      const take = offered.join("\n").match(/^take 0: .*$/m)[0];
+      expect(take).not.toMatch(/\d\. (hook|passage): /);
+      for (const piece of take.replace(/^take 0: /, "").split(" | ").filter((p) => !p.startsWith("no phrase"))) {
+        expect(piece, "every piece is cut where the span starts").toMatch(/, 0:00 \(/);
+      }
+    } finally {
+      await b.close();
+      c.stop();
+    }
+  });
+
   test("with a ludwie, the Sample window offers pieces of a recording, and one kept treated plays in the song", async () => {
     test.setTimeout(150_000);
     const c = await ludwie();
