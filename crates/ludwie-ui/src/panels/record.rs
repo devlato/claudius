@@ -642,10 +642,14 @@ fn body(ui: &mut Ui, cx: &mut Cx) {
     } else {
         format!("A take for “{}”", song.title)
     };
-    let about = format!(
-        "the song plays from {}, and the take records from the first downbeat of it",
-        if r.settings.count_in == 0 { "the section".to_string() } else { count(r.settings.count_in) }
-    );
+    // the take records from the section's first downbeat, after the count-in when there is one (Bugbot, on #452)
+    let about = match r.settings.count_in {
+        0 => "the song plays from the section, and the take records from its first downbeat".to_string(),
+        n => format!(
+            "the song plays {} first, and the take records from the section's first downbeat after it",
+            count(n)
+        ),
+    };
     widgets::item_card(ui, Icon::Record, &title, &about, |ui| {
         if r.recording() {
             widgets::pill(ui, "recording", theme::BAD);
