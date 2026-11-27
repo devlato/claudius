@@ -153,8 +153,8 @@ or **Sample its vocals into the song** in the studio's New song dialog, after ch
   its sections, `2`, `4`, `8` or `16` (once every so many bars, silent between), or `through` (all through each).
   Said nothing, the song decides by its genre and by what its sections play: once in each section where a lead or a
   voice sings already, as two melodies at once say neither; else every other time round, answered, in a genre built
-  on samples (those that sample by default: boom bap, lo-fi, trip-hop, jazz rap, chipmunk soul, filter house and
-  others), whose producers loop what they sample; and once every 8 bars in the rest, a voice that comes back now and
+  on samples (those that sample by default: hip hop, boom bap, lo-fi, trip-hop, jazz rap, chipmunk soul, filter house
+  and others), whose producers loop what they sample; and once every 8 bars in the rest, a voice that comes back now and
   then. The reply says which, and why.
 - **Mixing them.** A phrase is mixed as a vocal (−15 LUFS while it plays, a little under): high-passed at 200 Hz,
   a little presence at 3 kHz, compressed 3:1, with some reverb and delay and a light duck under the kick. A lead

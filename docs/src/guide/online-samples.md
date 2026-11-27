@@ -92,7 +92,7 @@ recordings from the libraries.
 
 A song of any genre can be built on samples, as records built on samples are: a phrase from a recording that the song
 is built on, a drum break, and a texture under it, and in some genres a sung note chopped for a part or a bass note
-the song's bass plays on. Trip-hop, boom bap, lo-fi, jungle, big beat and filter house are
+the song's bass plays on. Hip hop, trip-hop, boom bap, lo-fi, jungle, big beat and filter house are
 by default, as their records are; a song of another genre is when asked:
 
 ```sh

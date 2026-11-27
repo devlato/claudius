@@ -528,8 +528,8 @@ phone and to the person as a toast. A sound goes back as a binary message: the p
 
 ### The demo's samples
 
-A song built on samples is built on them in the demo too: one of a genre that is by default (trip-hop, boom bap,
-lo-fi, jungle, big beat, filter house), or one asked to be (`sampled`, `sample_search`). Making it starts a job,
+A song built on samples is built on them in the demo too: one of a genre that is by default (hip hop, trip-hop,
+boom bap, lo-fi, jungle, big beat, filter house), or one asked to be (`sampled`, `sample_search`). Making it starts a job,
 `mock/sample.rs`, that gathers what the genre samples, as the engine's genre info says (`GenreInfo::sampling`): a
 phrase, and a drum break or a texture where the genre has them. For each it tries the genre's searches in an order the
 song picks ("disco", "gospel choir", "funk drum break"; the phrase's searched for the words asked instead), takes the
