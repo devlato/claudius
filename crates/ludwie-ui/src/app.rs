@@ -1504,25 +1504,28 @@ impl Studio {
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .default_height(f32::INFINITY)
             .show(ctx, |ui| {
-                ui.set_width(400.0);
-                ui.label(RichText::new(format!("{title} has changes that are not saved.")).strong());
-                ui.label(RichText::new("Save them in the song's folder before ludwie closes?").color(TEXT_DIM));
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if widgets::primary(ui, "Save", true).clicked() {
-                        self.out.push(Command::Save { path: None, stems: false });
-                        self.view.closing = Closing::Saving;
-                    }
-                    if ui.button("Don't save").on_hover_text("close, and let the changes go").clicked() {
-                        // and the copy kept against a crash goes too, so the next start does not offer it
-                        self.out.push(Command::DropCopy {});
-                        self.view.closing = Closing::Dropping;
-                    }
-                    if ui.button("Cancel").on_hover_text("keep the window open").clicked() {
-                        self.view.closing = Closing::No;
-                    }
-                });
+                crate::widgets::fit(ui, |ui| {
+                    ui.set_width(400.0);
+                    ui.label(RichText::new(format!("{title} has changes that are not saved.")).strong());
+                    ui.label(RichText::new("Save them in the song's folder before ludwie closes?").color(TEXT_DIM));
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if widgets::primary(ui, "Save", true).clicked() {
+                            self.out.push(Command::Save { path: None, stems: false });
+                            self.view.closing = Closing::Saving;
+                        }
+                        if ui.button("Don't save").on_hover_text("close, and let the changes go").clicked() {
+                            // and the copy kept against a crash goes too, so the next start does not offer it
+                            self.out.push(Command::DropCopy {});
+                            self.view.closing = Closing::Dropping;
+                        }
+                        if ui.button("Cancel").on_hover_text("keep the window open").clicked() {
+                            self.view.closing = Closing::No;
+                        }
+                    });
+                })
             });
     }
 
