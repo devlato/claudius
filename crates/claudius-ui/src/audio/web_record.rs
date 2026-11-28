@@ -24,8 +24,8 @@ use web_sys::{
 
 use super::Pcm;
 use super::take::{
-    Captured, Voices, cut, heard_at, heard_at_stamp, interleave, key_time, no_input, notes_of, pair, render_mix,
-    take_starts, wav,
+    Captured, Presses, Voices, cut, heard_at, heard_at_stamp, interleave, key_time, no_input, notes_of, pair,
+    render_mix, take_starts, wav,
 };
 pub use super::take::{Plan, Played, Take};
 
@@ -310,6 +310,8 @@ struct Session {
     /// what a MIDI input played: where in the song it was heard (seconds from its first frame), pitch, velocity (0:
     /// the note ended); and the guide tone that plays it
     played: Vec<(f64, u8, f32)>,
+    /// the song's clock as read at each key's press, which times its release
+    pressed: Presses,
     guide: Voices<(OscillatorNode, GainNode)>,
     /// the worklet was told to stop, and has handed over all it held since
     stopping: bool,
@@ -338,6 +340,7 @@ impl Session {
             player: None,
             on_message: None,
             played: Vec::new(),
+            pressed: Presses::default(),
             guide: Voices::default(),
             stopping: false,
             drained: false,
@@ -390,6 +393,8 @@ impl Session {
         };
         for (pitch, velocity) in notes_of(bytes) {
             self.level = self.level.max(velocity);
+            // a release by its press's reading of the clock: the note as long as the key was held
+            let at = self.pressed.timed(pitch, velocity, at, stamp);
             self.played.push((at, pitch, velocity));
             let now = self.ctx.current_time();
             if velocity > 0.0 {

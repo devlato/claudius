@@ -156,8 +156,9 @@ test.describe("recording in the browser", () => {
     try {
       const mic = heard(page, "mic");
       const analysis = heard(page, "analysis");
-      // the New song dialog's From the microphone: Record for six seconds, Stop, then listened to as Analyze does
-      const plan = "wait:3;mic:start;wait:6;mic:stop;wait:3;listen:analyze;wait:30";
+      // the New song dialog's From the microphone: Record for six seconds once it records (a busy runner can take
+      // longer than that to open the microphone), Stop, then listened to as Analyze does
+      const plan = "wait:3;mic:start;await:mic~recording;wait:6;mic:stop;wait:3;listen:analyze;wait:30";
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
       await expect.poll(() => mic.join("\n"), { timeout: 60_000 }).toMatch(/^recorded \d+ bytes$/m);
       expect(mic, "it recorded, then stopped").toEqual(expect.arrayContaining(["recording", "stopping"]));
