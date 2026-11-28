@@ -44,6 +44,21 @@ pub fn window_buttons_at(middle: f64, left: f64) {
     let _ = (middle, left);
 }
 
+/// Marks the file at `path` as one whose extension the Finder hides, as a save dialog does when its Hide extension box is
+/// ticked: a project the app saves then shows as its name, with Claudius's icon, wherever the person has not asked the
+/// Finder to show every extension. Whether it was marked. Elsewhere than on a Mac it does nothing: Windows hides the
+/// extension of a type it knows, and Linux shows them all.
+pub fn hide_extension(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "macos")]
+    let marked = mac::hide_extension(path);
+    #[cfg(not(target_os = "macos"))]
+    let marked = {
+        let _ = path;
+        false
+    };
+    marked
+}
+
 /// Where the window's buttons go, in a title bar's own terms: the height of the strip at the window's top they are
 /// centred in, and each one's left edge, from the close button's at `left` on, `step` apart (AppKit's spacing).
 pub fn buttons_layout(middle: f64, left: f64, step: f64) -> (f64, [f64; 3]) {
@@ -259,6 +274,18 @@ mod mac {
         };
         items.iter().filter_map(|item| item.fileURLValue()?.to_file_path()).collect()
     }
+
+    /// `NSURLHasHiddenExtensionKey` set on the file at `path`; false for a path that is not text or a file that cannot
+    /// take it (gone, or on a volume that keeps no such mark)
+    pub fn hide_extension(path: &std::path::Path) -> bool {
+        let Some(text) = path.to_str() else { return false };
+        let url = objc2_foundation::NSURL::fileURLWithPath(&objc2_foundation::NSString::from_str(text));
+        let yes = objc2_foundation::NSNumber::numberWithBool(true);
+        let value: &objc2::runtime::AnyObject = &yes;
+        // SAFETY: the key is Foundation's own constant, which lives as long as the process, and the value a file's
+        // hidden-extension resource takes is an NSNumber holding a BOOL, as `yes` is.
+        unsafe { url.setResourceValue_forKey_error(Some(value), objc2_foundation::NSURLHasHiddenExtensionKey) }.is_ok()
+    }
 }
 
 #[cfg(test)]
@@ -274,6 +301,17 @@ mod layout_tests {
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
+    #[test]
+    fn a_project_saved_is_marked_to_show_as_its_name_in_the_finder() {
+        let dir = std::env::temp_dir().join(format!("claudius-hide-extension-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Glass Garden.claudius");
+        std::fs::write(&file, b"PK").unwrap();
+        assert!(super::hide_extension(&file), "a file saved takes the mark");
+        assert!(!super::hide_extension(&dir.join("gone.claudius")), "a file that is not there does not");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use std::path::PathBuf;
 
     use objc2::rc::Retained;
