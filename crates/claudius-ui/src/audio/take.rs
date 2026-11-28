@@ -387,6 +387,35 @@ pub(crate) fn key_time(stamp: f64, now: f64) -> f64 {
     if stamp > 0.0 && stamp <= now && now - stamp < 1000.0 { stamp } else { now }
 }
 
+/// The song's clock as it was read when each key went down, by pitch. A key's release is timed by its press's reading,
+/// so that a note is as long as the key was held, whatever the readings in between say: a page busy drawing reads the
+/// output's clock late, and one reading can be a tenth of a second off the next.
+#[cfg(any(target_arch = "wasm32", test))]
+#[derive(Debug, Default)]
+pub(crate) struct Presses {
+    /// each key down: its pitch, and where in the song its press landed less its stamp (seconds)
+    down: Vec<(u8, f64)>,
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+impl Presses {
+    /// Where in the song a key's message lands: `at`, as the clock reads now, for a press; for a release, its press's
+    /// reading applied to its own stamp (`stamp`, ms on the page's clock); a release with no press, `at`.
+    pub(crate) fn timed(&mut self, pitch: u8, velocity: f32, at: f64, stamp: f64) -> f64 {
+        let i = self.down.iter().position(|(p, _)| *p == pitch);
+        if velocity > 0.0 {
+            let reading = (pitch, at - stamp / 1000.0);
+            match i {
+                Some(i) => self.down[i] = reading,
+                None => self.down.push(reading),
+            }
+            at
+        } else {
+            i.map_or(at, |i| stamp / 1000.0 + self.down.swap_remove(i).1)
+        }
+    }
+}
+
 /// The guide tone's voices, one for each key down (`T` is what sounds it): a key pressed again starts over, and of
 /// sixteen the oldest goes.
 #[cfg(any(target_arch = "wasm32", test))]
@@ -551,6 +580,25 @@ mod tests {
         assert_eq!(key_time(2_000.0, 1_030.0), 1_030.0, "a stamp from after now is not one");
         assert_eq!(key_time(10.0, 5_000.0), 5_000.0, "nor one from seconds ago");
         assert_eq!(key_time(f64::NAN, 1_030.0), 1_030.0);
+    }
+
+    #[test]
+    fn a_key_held_keeps_its_length_however_the_clock_reads_at_its_release() {
+        let mut keys = Presses::default();
+        // C4 down at 1000 ms, which the clock places 2.0 s into the song
+        assert_eq!(keys.timed(60, 0.8, 2.0, 1_000.0), 2.0);
+        // E4 down at 1100 ms, where a late reading of the clock says 2.19 s
+        assert_eq!(keys.timed(64, 0.8, 2.19, 1_100.0), 2.19);
+        // C4 up at 1200 ms: a reading 92 ms off says 2.292 s; the key was held 200 ms, so it ends at 2.2 s
+        assert!((keys.timed(60, 0.0, 2.292, 1_200.0) - 2.2).abs() < 1e-9);
+        // E4 up at 1300 ms ends 200 ms after its own press, by its own press's reading
+        assert!((keys.timed(64, 0.0, 2.25, 1_300.0) - 2.39).abs() < 1e-9);
+        // a release with no press (the key went down before the take) lands where the clock says
+        assert_eq!(keys.timed(67, 0.0, 3.0, 2_000.0), 3.0);
+        // a key pressed again takes the new reading
+        keys.timed(60, 0.8, 4.0, 3_000.0);
+        keys.timed(60, 0.7, 5.05, 4_000.0);
+        assert!((keys.timed(60, 0.0, 5.3, 4_100.0) - 5.15).abs() < 1e-9);
     }
 
     /// keys pressed in time with what is heard, through a browser: a player who hears the song `out` after it plays
