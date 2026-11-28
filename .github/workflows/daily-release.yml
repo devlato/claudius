@@ -123,18 +123,27 @@ jobs:
           gh workflow run release-pr.yml --ref main -f bump="$VERSION"
           branch="release/v$VERSION"
           pr=
-          # release-pr.yml takes a few minutes
+          # release-pr.yml takes a few minutes. Each look at GitHub that fails (it answers 502 now and then) is no
+          # answer: the next one, 20 s later, asks again
           for _ in $(seq 60); do
             sleep 20
-            pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+            pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty') || pr=
             [ -z "$pr" ] || break
           done
           if [ -z "$pr" ]; then
             echo "::error title=daily release::release-pr.yml opened no release PR for $VERSION in 20 minutes: see its run."
             exit 1
           fi
-          url=$(gh pr view "$pr" --json url --jq .url)
-          gh pr merge "$pr" --auto --squash
+          url=$(gh pr view "$pr" --json url --jq .url) || url="https://github.com/$GH_REPO/pull/$pr"
+          automerge=
+          for _ in $(seq 5); do
+            gh pr merge "$pr" --auto --squash && { automerge=1; break; }
+            sleep 30
+          done
+          if [ -z "$automerge" ]; then
+            echo "::error title=daily release::GitHub refused auto-merge for $url five times."
+            exit 1
+          fi
           # its checks take about half an hour, and GitHub merges it once `ci ok` passes
           state=OPEN
           tried=
@@ -143,14 +152,16 @@ jobs:
             # the runs the PR starts wait for approval, and a waiting run of CI hides the `ci ok` of the one dispatched;
             # GitHub has shown them as completed with the conclusion action_required, and may as waiting
             held=$(gh run list --branch "$branch" --event pull_request --limit 50 --json databaseId,status,conclusion \
-              --jq '.[] | select(.conclusion == "action_required" or .status == "action_required" or .status == "waiting") | .databaseId')
+              --jq '.[] | select(.conclusion == "action_required" or .status == "action_required" or .status == "waiting") | .databaseId') \
+              || held=
             for run in $held; do
               case " $tried " in *" $run "*) continue ;; esac
               tried="$tried $run"
               gh api -X POST "repos/$GH_REPO/actions/runs/$run/approve" > /dev/null \
                 || echo "::warning title=daily release::run $run of $url waits for a maintainer to approve it: Actions, the run, Approve and run."
             done
-            state=$(gh pr view "$pr" --json state --jq .state)
+            # a look that fails says nothing: the PR is taken as still open, and asked about again in 20 s
+            state=$(gh pr view "$pr" --json state --jq .state) || state=OPEN
             case $state in
               MERGED) break ;;
               CLOSED)
@@ -160,7 +171,8 @@ jobs:
             esac
             # none until CI, which release-pr.yml dispatches after it opens the PR, has started
             failed=$(gh pr view "$pr" --json statusCheckRollup --jq \
-              '[(.statusCheckRollup // [])[] | select(.name == "ci ok" and (.conclusion == "FAILURE" or .conclusion == "CANCELLED" or .conclusion == "TIMED_OUT"))] | length')
+              '[(.statusCheckRollup // [])[] | select(.name == "ci ok" and (.conclusion == "FAILURE" or .conclusion == "CANCELLED" or .conclusion == "TIMED_OUT"))] | length') \
+              || failed=0
             if [ "$failed" -gt 0 ]; then
               echo "::error title=daily release::ci ok did not pass on $url, so ludwie $VERSION is not released."
               exit 1
@@ -170,5 +182,13 @@ jobs:
             echo "::error title=daily release::$url did not merge within two hours: is main ahead of it, or a review thread open?"
             exit 1
           fi
-          gh workflow run release.yml --ref main
+          started=
+          for _ in $(seq 5); do
+            gh workflow run release.yml --ref main && { started=1; break; }
+            sleep 30
+          done
+          if [ -z "$started" ]; then
+            echo "::error title=daily release::$url is merged, but GitHub would not start release.yml: the next daily release starts it (its retry path)."
+            exit 1
+          fi
           echo "::notice title=daily release::$url is merged, and release.yml publishes ludwie $VERSION."
