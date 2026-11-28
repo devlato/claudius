@@ -657,7 +657,8 @@ pub fn show(ctx: &egui::Context, cx: &mut Cx) -> Option<Asked> {
             } else if acts.is_empty() {
                 ui.label(RichText::new("Nothing by that name. Try other words, or read the docs.").color(TEXT_FAINT));
             }
-            egui::ScrollArea::vertical().max_height(360.0).auto_shrink([false, true]).show(ui, |ui| {
+            // as tall whatever the words find, so that the palette keeps its height as they are typed
+            egui::ScrollArea::vertical().max_height(360.0).auto_shrink([false, false]).show(ui, |ui| {
                 for (i, a) in acts.iter().enumerate() {
                     // the answers to a question come first, then what the words asked, then the actions, then the
                     // changes made to the song, each of those with what it says, changes or changed under it

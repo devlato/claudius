@@ -1147,64 +1147,68 @@ fn genre_cards(
         vec![("", found), (super::NEAR_MEANING, near)]
     };
     let mut chosen = None;
-    egui::ScrollArea::vertical().id_salt((id, "genre_cards")).max_height(330.0).show(ui, |ui| {
-        if groups.iter().all(|(_, of)| of.is_empty()) {
-            ui.label(small(format!("No genre answers “{query}”.")));
-        }
-        for (family, of) in &groups {
-            if query.is_empty() || (*family == super::NEAR_MEANING && !of.is_empty()) {
-                ui.add_space(4.0);
-                ui.label(RichText::new(if family.is_empty() { "your own" } else { family }).strong());
+    // as tall whatever the search finds, so that the window keeps its height as the list grows and shrinks
+    egui::ScrollArea::vertical().id_salt((id, "genre_cards")).max_height(330.0).auto_shrink([true, false]).show(
+        ui,
+        |ui| {
+            if groups.iter().all(|(_, of)| of.is_empty()) {
+                ui.label(small(format!("No genre answers “{query}”.")));
             }
-            egui::Grid::new((id, "genres", *family)).num_columns(2).spacing(vec2(8.0, 8.0)).show(ui, |ui| {
-                for (i, g) in of.iter().enumerate() {
-                    let selected = genre == g.name;
-                    let at = genres.iter().position(|o| o.name == g.name).unwrap_or(i);
-                    let color = theme::section_color(
-                        ["drop", "groove", "break", "build", "intro", "hook", "verse", "outro"][at % 8],
-                    );
-                    let (rect, r) = ui.allocate_exact_size(vec2(300.0, 32.0 + text_height), Sense::click());
-                    let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
-                    let fill = if selected {
-                        theme::alpha(color, 0.22)
-                    } else if r.hovered() {
-                        theme::RAISED_HI.into()
-                    } else {
-                        theme::RAISED.into()
-                    };
-                    let stroke = if selected { Stroke::new(1.5, color) } else { Stroke::new(1.0, LINE) };
-                    ui.painter().rect(rect, 6.0, fill, stroke, StrokeKind::Inside);
-                    ui.painter().rect_filled(
-                        Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)),
-                        1.0,
-                        color,
-                    );
-                    ui.painter().text(
-                        rect.min + vec2(12.0, 14.0),
-                        Align2::LEFT_CENTER,
-                        super::genre_words(&g.name),
-                        theme::prop(14.0),
-                        TEXT.into(),
-                    );
-                    ui.painter().text(
-                        rect.right_top() + vec2(-10.0, 14.0),
-                        Align2::RIGHT_CENTER,
-                        format!("{:.0}-{:.0} BPM", g.bpm.0, g.bpm.1),
-                        theme::prop(11.0),
-                        TEXT_DIM.into(),
-                    );
-                    let text = two_lines(ui.painter(), desc(g), rect.width() - 22.0);
-                    ui.painter().galley(rect.min + vec2(12.0, 26.0), text, TEXT_DIM.into());
-                    if r.on_hover_text(&g.description).clicked() {
-                        chosen = Some(g.name.clone());
-                    }
-                    if i % 2 == 1 {
-                        ui.end_row();
-                    }
+            for (family, of) in &groups {
+                if query.is_empty() || (*family == super::NEAR_MEANING && !of.is_empty()) {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(if family.is_empty() { "your own" } else { family }).strong());
                 }
-            });
-        }
-    });
+                egui::Grid::new((id, "genres", *family)).num_columns(2).spacing(vec2(8.0, 8.0)).show(ui, |ui| {
+                    for (i, g) in of.iter().enumerate() {
+                        let selected = genre == g.name;
+                        let at = genres.iter().position(|o| o.name == g.name).unwrap_or(i);
+                        let color = theme::section_color(
+                            ["drop", "groove", "break", "build", "intro", "hook", "verse", "outro"][at % 8],
+                        );
+                        let (rect, r) = ui.allocate_exact_size(vec2(300.0, 32.0 + text_height), Sense::click());
+                        let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
+                        let fill = if selected {
+                            theme::alpha(color, 0.22)
+                        } else if r.hovered() {
+                            theme::RAISED_HI.into()
+                        } else {
+                            theme::RAISED.into()
+                        };
+                        let stroke = if selected { Stroke::new(1.5, color) } else { Stroke::new(1.0, LINE) };
+                        ui.painter().rect(rect, 6.0, fill, stroke, StrokeKind::Inside);
+                        ui.painter().rect_filled(
+                            Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)),
+                            1.0,
+                            color,
+                        );
+                        ui.painter().text(
+                            rect.min + vec2(12.0, 14.0),
+                            Align2::LEFT_CENTER,
+                            super::genre_words(&g.name),
+                            theme::prop(14.0),
+                            TEXT.into(),
+                        );
+                        ui.painter().text(
+                            rect.right_top() + vec2(-10.0, 14.0),
+                            Align2::RIGHT_CENTER,
+                            format!("{:.0}-{:.0} BPM", g.bpm.0, g.bpm.1),
+                            theme::prop(11.0),
+                            TEXT_DIM.into(),
+                        );
+                        let text = two_lines(ui.painter(), desc(g), rect.width() - 22.0);
+                        ui.painter().galley(rect.min + vec2(12.0, 26.0), text, TEXT_DIM.into());
+                        if r.on_hover_text(&g.description).clicked() {
+                            chosen = Some(g.name.clone());
+                        }
+                        if i % 2 == 1 {
+                            ui.end_row();
+                        }
+                    }
+                });
+            }
+        },
+    );
     chosen
 }
 
