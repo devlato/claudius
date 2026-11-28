@@ -53,7 +53,7 @@ test.describe("the radio", () => {
       await expect(page.locator("h1")).toHaveText("Infinite Radio");
       await page.locator("#tune").click();
       // the first song: written, rendered and playing
-      await expect(page.locator("#tune")).toHaveText("Pause", { timeout: 120_000 });
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 120_000 });
       const first = await page.locator("#now-title").textContent();
       expect(first).not.toBe("Not tuned in");
       await expect(page.locator("#now-meta")).toHaveText(/ BPM · [A-G]/);
@@ -102,7 +102,7 @@ test.describe("the radio", () => {
       await page.route("**/studio/samples/audio/**", (r) => r.fulfill({ contentType: "audio/wav", body: wav }));
       await page.goto("/radio/?genres=trip_hop");
       await page.locator("#tune").click();
-      await expect(page.locator("#tune")).toHaveText("Pause", { timeout: 180_000 });
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 180_000 });
       // the song on air credits what it samples
       await expect(page.locator("#now-samples")).toHaveText(/^Samples "Dusty Chords \d+" by someone, CC BY 4\.0/);
       expect(searches).toBeGreaterThan(0);
@@ -131,7 +131,7 @@ test.describe("the radio", () => {
       await expect(page.locator("#status")).toContainText("could not be had", { timeout: 60_000 });
       // Tune in starts an engine of its own rather than waiting on the one that failed
       await page.locator("#tune").click();
-      await expect(page.locator("#tune")).toHaveText("Pause", { timeout: 120_000 });
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 120_000 });
       expect(asked).toBeGreaterThan(1);
     } finally {
       await b.close();
@@ -148,7 +148,7 @@ test.describe("the radio", () => {
       await page.goto("/radio/?genres=deep_house,house");
       await expect(page.locator("#genres-said")).toHaveText("deep house, house");
       await page.locator("#tune").click();
-      await expect(page.locator("#tune")).toHaveText("Pause", { timeout: 120_000 });
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 120_000 });
       await expect(page.locator("#now-meta")).toHaveText(/^(deep house|house) · /);
       // the studio writes the same song again from what the station asked for
       const open = await page.locator("#open").getAttribute("href");

@@ -11,6 +11,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/inter-regular-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/inter-medium-subset.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/hack-regular-subset.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v={{version}}">
 <link rel="stylesheet" href="/assets/radio.css?v={{version}}">
@@ -38,56 +40,87 @@
 
 <main id="main" class="wrap radio">
   <h1>Infinite Radio</h1>
-  <p class="lede">Songs claudius writes as it plays them, one genre after another, each mixed into the next as a DJ
-    mixes records: in time, in key and on the phrase. Every song is written and rendered here, in this page, a few
-    minutes before you hear it; a song of a genre built on samples plays recordings from free libraries, credited under
-    it.</p>
+  <p class="lede">Songs claudius writes as it plays them, a genre at a time, each mixed into the next as a DJ mixes
+    records: in time, in key and on the phrase. Each one is written and rendered in this page while the one before
+    plays.</p>
 
-  <section class="radio-player" aria-labelledby="now-title">
+  <!-- the icons are Lucide's (https://lucide.dev, ISC: /assets/lucide-license.txt), drawn inline -->
+  <section id="player" class="radio-player" aria-labelledby="now-title" data-state="off" data-muted="false">
     <div class="radio-now">
-      <button id="tune" class="radio-play" type="button" data-playing="false">Tune in</button>
+      <button id="tune" class="radio-play" type="button" data-playing="false" aria-label="Tune in" title="Tune in">
+        <svg class="radio-play-icon radio-play-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>
+        <svg class="radio-play-icon radio-play-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
       <div class="radio-onair" aria-live="polite">
-        <p class="radio-label"><span class="radio-dot" aria-hidden="true"></span>On air</p>
         <h2 id="now-title">Not tuned in</h2>
-        <p id="now-meta" class="radio-meta">Press Tune in to start the station.</p>
+        <p id="now-meta" class="radio-meta">Press play to start the station. The first song takes about half a minute
+          to write.</p>
       </div>
+      <p class="radio-live" aria-hidden="true"><span class="radio-dot"></span><span class="radio-live-on">On air</span><span class="radio-live-paused">Paused</span></p>
     </div>
-    <div class="radio-progress" aria-hidden="true"><div id="now-bar"></div></div>
-    <div class="radio-under">
+    <div class="radio-progress-row">
+      <div class="radio-progress" aria-hidden="true"><div id="now-bar"></div></div>
       <p id="now-time" class="radio-time"></p>
-      <p id="now-samples" class="radio-small"></p>
+    </div>
+    <p id="now-samples" class="radio-samples"></p>
+    <div class="radio-controls">
+      <button id="skip" class="radio-btn" type="button" disabled title="The next song, mixed in on the beat">
+        <svg class="radio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
+        <span>Skip</span>
+      </button>
+      <div class="radio-volume">
+        <button id="mute" class="radio-btn radio-btn-icon" type="button" aria-pressed="false" aria-label="Mute" title="Mute">
+          <svg class="radio-icon radio-volume-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+          <svg class="radio-icon radio-volume-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>
+        </button>
+        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume">
+      </div>
+      <span class="radio-song-links">
+        <button id="download" class="radio-btn" type="button" title="The song on air, as a file" disabled>
+          <svg class="radio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+          <span>Download</span>
+        </button>
+        <a id="open" class="radio-btn" href="/studio/?mock" aria-disabled="true" target="_blank" rel="noopener"
+          title="The song on air in the studio demo, every part of it yours to change">
+          <svg class="radio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+          <span>Open in the studio</span>
+        </a>
+      </span>
     </div>
     <div class="radio-next">
-      <p class="radio-label" id="next-title">Up next</p>
-      <p id="next" class="radio-meta" aria-labelledby="next-title">–</p>
-    </div>
-    <div class="radio-controls">
-      <button id="skip" class="btn" type="button" disabled>Skip</button>
-      <label class="radio-volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-      <span class="radio-song-links">
-        <button id="download" class="btn" type="button" title="the song on air, as a file" disabled>Download</button>
-        <a id="open" class="btn" href="/studio/?mock" aria-disabled="true" target="_blank" rel="noopener"
-          title="the song on air in the studio demo, every part of it yours to change">Open in the studio</a>
-      </span>
+      <span class="radio-next-label" id="next-title">Next</span>
+      <p id="next" class="radio-meta" aria-labelledby="next-title">Written once you press play.</p>
     </div>
     <p id="status" class="radio-status" role="status"></p>
   </section>
+
   <details id="genres" class="radio-genres">
-    <summary>Genres: <span id="genres-said">every one</span></summary>
-    <p class="radio-small">Keep the station to one genre or a few: it plays the next song it writes from them, mixed
-      in as before. The address keeps the choice, so a station of your own can be shared.</p>
-    <div id="genre-list" class="radio-genre-list"></div>
+    <summary>
+      <svg class="radio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></svg>
+      <span class="radio-genres-title">Genres</span>
+      <span id="genres-said" class="radio-genres-said">every one</span>
+      <svg class="radio-icon radio-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <div class="radio-genres-body">
+      <div class="radio-genres-intro">
+        <p>Keep the station to one genre or a few. The next song it writes comes from them, mixed in as before, and the
+          address keeps your choice, so you can share your station.</p>
+        <button id="genres-clear" class="radio-btn radio-btn-quiet" type="button" hidden>Every genre</button>
+      </div>
+      <div id="genre-list" class="radio-genre-list"></div>
+    </div>
   </details>
 
-  <section aria-labelledby="played-title">
-    <h2 id="played-title" class="radio-label">Played</h2>
+  <section class="radio-history" aria-labelledby="played-title">
+    <h2 id="played-title">Played</h2>
     <ol id="played" class="radio-played"></ol>
+    <p class="radio-empty">The songs you hear appear here.</p>
   </section>
 
-  <p class="radio-small">The songs are claudius's own, written from each genre's production knowledge by the engine of
+  <p class="radio-foot">The songs are claudius's own, written from each genre's production knowledge by the engine of
     the <a href="/studio/">studio demo</a>, on instruments from free sample packs
-    (<a href="/docs/guide/packs.html">who made them</a>). Each song is written while the one before plays; the first
-    takes half a minute or so.</p>
+    (<a href="/docs/guide/packs.html">who made them</a>). A song of a genre built on samples plays recordings from free
+    libraries, credited under it.</p>
 </main>
 </body>
 </html>

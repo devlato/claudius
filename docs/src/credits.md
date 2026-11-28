@@ -50,8 +50,8 @@ symphonia cannot read, when it is installed: claudius runs them as programs and 
 
 | Font | Where | Licence |
 |---|---|---|
-| [Inter](https://rsms.me/inter/) | the studio's text | SIL Open Font License 1.1 |
-| [Lucide](https://lucide.dev) | the studio's icons | ISC |
+| [Inter](https://rsms.me/inter/) | the studio's text, and Infinite Radio's page | SIL Open Font License 1.1 |
+| [Lucide](https://lucide.dev) | the studio's icons, and Infinite Radio's page's | ISC |
 | the fonts egui ships ([epaint_default_fonts](https://crates.io/crates/epaint_default_fonts): Hack, Noto Emoji, Ubuntu, and emoji-icon-font) | the studio, for what Inter does not cover | each its own, as that crate lists them |
 
 ## Words
