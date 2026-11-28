@@ -34,6 +34,13 @@ struct Engine {
     missing: std::collections::BTreeSet<(String, String)>,
     /// a phone's asks for sounds of the song that came while its files were being fetched, answered once they are in
     asks: Vec<serde_json::Value>,
+    /// whether a song has rendered, after which the fuller packs (`more`) come
+    rendered: bool,
+    /// whether the page holds the fuller packs back (`{"more_sounds": "ask"}`: a visitor on mobile data who has not said
+    /// yes) until it lets them come (`{"more_sounds": "go"}`)
+    held: bool,
+    /// whether the fuller packs were asked for: once
+    widened: bool,
 }
 
 type Shared = Rc<RefCell<Engine>>;
@@ -55,6 +62,9 @@ pub fn start() {
         fetching: false,
         missing: Default::default(),
         asks: Vec::new(),
+        rendered: false,
+        held: false,
+        widened: false,
     }));
     let e = engine.clone();
     let onmessage = Closure::<dyn FnMut(MessageEvent)>::new(move |m: MessageEvent| receive(&e, &m));
@@ -64,7 +74,8 @@ pub fn start() {
     wasm_bindgen_futures::spawn_local(async move {
         packs(&scope).await;
         let state = engine.borrow().host.state();
-        post(&scope, &serde_json::json!({ "state": state, "sounds": Host::sounds() }), None);
+        let library = serde_json::json!({ "instruments": instruments() });
+        post(&scope, &serde_json::json!({ "state": state, "sounds": Host::sounds(), "library": library }), None);
     });
 }
 
@@ -171,6 +182,12 @@ fn receive(engine: &Shared, m: &MessageEvent) {
     let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     if let Some(secs) = v["playhead"].as_f64() {
         engine.borrow_mut().host.set_playhead(secs, v["playing"].as_bool().unwrap_or(false));
+        return;
+    }
+    // the page holds the fuller packs back (a visitor on mobile data who has not said yes) or lets them come
+    if let Some(say) = v["more_sounds"].as_str() {
+        engine.borrow_mut().held = say != "go";
+        widen(engine);
         return;
     }
     if let Some(w) = v.get("window") {
@@ -449,13 +466,57 @@ fn render(engine: &Shared) {
     }
     let Some(done) = e.host.render() else { return };
     let state = serde_json::json!({ "state": e.host.state() });
+    e.rendered |= done.is_ok();
     match done {
         Ok(audio) => post(&e.scope, &state, Some(js_sys::Float32Array::from(audio.samples.as_slice()))),
         Err(_) => post(&e.scope, &state, None),
     }
     drop(e);
+    // the first song has rendered: the rest of the packs' instruments come now, in the time the songs leave
+    widen(engine);
     // what came while it rendered
     schedule(engine);
+}
+
+/// The fuller packs asked for (`more`), once a song has rendered and unless the page holds them back
+fn widen(engine: &Shared) {
+    let mut e = engine.borrow_mut();
+    if e.rendered && !e.held && !e.widened {
+        e.widened = true;
+        let scope = e.scope.clone();
+        wasm_bindgen_futures::spawn_local(async move { more(&scope).await });
+    }
+}
+
+/// how many instruments the packs handed to the engine hold
+fn instruments() -> usize {
+    claudius_packs::installed().iter().map(|p| p.instruments.len()).sum()
+}
+
+/// The fuller packs beside the engine (`packs-more/index.json` names them): each pack's index, every instrument of it
+/// the site may pass on, fetched one after another once a song has rendered and handed over in place of the smaller
+/// pack of its name, so that each song after draws on more instruments than the first; their files come as a song
+/// plays them, as the others' do. After each, the page is told how many instruments the engine has
+/// (`{"library": {"instruments"}}`), and once all are in, its sounds again (`{"sounds"}`).
+async fn more(scope: &DedicatedWorkerGlobalScope) {
+    let Ok(list) = fetched(scope, "packs-more/index.json").await else { return };
+    let v: serde_json::Value = serde_json::from_slice(&list).unwrap_or_default();
+    let names: Vec<String> =
+        v["packs"].as_array().into_iter().flatten().filter_map(|p| p.as_str()).map(String::from).collect();
+    for name in names {
+        let url = format!("packs-more/{name}/index.json");
+        let index = fetched(scope, &url)
+            .await
+            .and_then(|b| serde_json::from_slice::<claudius_packs::PackIndex>(&b).map_err(|e| e.to_string()));
+        match index {
+            Ok(ix) => {
+                claudius_packs::provide(ix);
+                post(scope, &serde_json::json!({ "library": { "instruments": instruments() } }), None);
+            }
+            Err(why) => web_sys::console::warn_1(&format!("claudius engine: no more of {name}: {why}").into()),
+        }
+    }
+    post(scope, &serde_json::json!({ "sounds": Host::sounds() }), None);
 }
 
 /// What worker `i` of the crew posted (`data`; null when it failed): a track it made is kept for the render, and once

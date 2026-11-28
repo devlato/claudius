@@ -254,16 +254,38 @@ const WEB_INSTRUMENTS: &[&str] = &[
     "synthdrums:cl",
 ];
 
+/// Every instrument of the packs above the site may pass on that has more than the demo starts with (`pack:*`, and an
+/// instrument above with the names it also answers to): the engine fetches these packs once its first song has
+/// rendered and hands each over in place of the smaller one of its name, so that each later song draws on more
+/// instruments while the demo starts as quickly as before. CC0, public domain or CC BY, as the ones above; not the
+/// TR-909's or jRhodes' (their licences forbid passing them on), nor the packs whose terms are unknown (Dirt-Samples,
+/// tidal-drum-machines) or share-alike (the mridangam).
+const WEB_MORE: &[&str] = &[
+    "vsco2:*",
+    "vcsl:*",
+    "freepats:*",
+    "epianos:*",
+    "epianos:wurlitzer=rhodes",
+    "muldjord:*",
+    "splendid:*",
+    "piano-lite:*",
+];
+
 /// The demo's instruments, as `claudius-packs web` keeps them for a browser (a few seconds of a note every few
-/// semitones, as Ogg Vorbis), in `out`: their packs are installed into a folder of their own, lazily, so that only the
-/// notes kept are downloaded.
+/// semitones, as Ogg Vorbis), in `out` (what the demo starts with, `/studio/packs`) and beside it in `packs-more` (what
+/// it fetches once a song has rendered, `/studio/packs-more`): their packs are installed into a folder of their own,
+/// lazily, so that only the notes kept are downloaded.
 fn web_packs(sh: &Shell, out: &Path) -> Result<()> {
     let _packs = sh.push_env("CLAUDIUS_PACKS", root().join("target/demo-sounds/packs"));
-    let packs: std::collections::BTreeSet<&str> = WEB_INSTRUMENTS.iter().filter_map(|p| p.split(':').next()).collect();
+    let packs: std::collections::BTreeSet<&str> =
+        WEB_INSTRUMENTS.iter().chain(WEB_MORE).filter_map(|p| p.split(':').next()).collect();
     let features = "claudius-encode/vorbis";
     cmd!(sh, "cargo run --locked --release -p claudius-packs --features {features} -- install --lazy {packs...}")
         .run()?;
     cmd!(sh, "cargo run --locked --release -p claudius-packs --features {features} -- web {out} /studio/packs {WEB_INSTRUMENTS...}")
+        .run()?;
+    let more = out.with_file_name("packs-more");
+    cmd!(sh, "cargo run --locked --release -p claudius-packs --features {features} -- web {more} /studio/packs-more {WEB_MORE...}")
         .run()?;
     Ok(())
 }
@@ -326,7 +348,7 @@ mod tests {
     /// Every drum kit a genre plays is in the web demo where its licence lets the site pass it on, so that the demo's
     /// songs play the drums the studio's play (and the genre benchmark measured) rather than stand-ins synthesized where a
     /// kit is missing; and nothing in the demo comes from a pack whose licence does not let it (the TR-909's forbids it,
-    /// so the demo synthesizes that kit).
+    /// so the demo synthesizes that kit), at the start or among what it fetches after (WEB_MORE).
     #[test]
     fn the_demo_has_every_drum_kit_a_genre_plays_that_the_site_may_pass_on() {
         let registry: serde_json::Value = serde_json::from_str(
@@ -343,8 +365,9 @@ mod tests {
                 .unwrap_or("unknown")
                 .to_string()
         };
+        // what the demo starts with, and what it fetches once a song has rendered
         let web: std::collections::BTreeSet<&str> =
-            WEB_INSTRUMENTS.iter().filter_map(|p| p.split(':').next()).collect();
+            WEB_INSTRUMENTS.iter().chain(WEB_MORE).filter_map(|p| p.split(':').next()).collect();
         let kept: Vec<String> =
             web.iter().filter(|p| !passable(&licence(p))).map(|p| format!("{p} ({})", licence(p))).collect();
         assert!(kept.is_empty(), "the demo passes on packs whose licences do not let the site: {kept:?}");

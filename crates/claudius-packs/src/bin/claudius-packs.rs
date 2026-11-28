@@ -12,7 +12,7 @@
 //! claudius-packs audition [out_dir] [--pack P]
 //! claudius-packs render <name> <out.wav> [--bank B] [--notes 60,64,67] [--secs S]
 //! claudius-packs bench [name] [seconds] [--bank B]
-//! claudius-packs web <out dir> <base url> <pack>:<instrument>[=alias,alias]...
+//! claudius-packs web <out dir> <base url> <pack>:<instrument or *>[=alias,alias]...
 //! ```
 
 #![forbid(unsafe_code)]
@@ -528,7 +528,7 @@ fn main() -> Result<()> {
             let p = positional(rest);
             let (out, base) = match (p.first(), p.get(1)) {
                 (Some(o), Some(b)) => (PathBuf::from(o), b.trim_end_matches('/').to_string()),
-                _ => bail!("web <out dir> <base url> <pack>:<instrument>[=alias,alias]..."),
+                _ => bail!("web <out dir> <base url> <pack>:<instrument or *>[=alias,alias]..."),
             };
             web(&out, &base, &p[2..])?;
         }
@@ -555,6 +555,8 @@ fn web(out: &Path, base: &str, picks: &[&str]) -> Result<()> {
     let (mut packs, mut credits) = (Vec::new(), String::new());
     for (pack, picks) in &by_pack {
         let ix = claudius_packs::pack_index(pack)?;
+        let names: Vec<&str> = ix.instruments.iter().map(|i| i.name.as_str()).collect();
+        let picks = &every_instrument(picks, &names);
         credits.push_str(&format!(
             "{}: {}. {} ({}). From {}\n",
             ix.title,
@@ -583,6 +585,22 @@ fn web(out: &Path, base: &str, picks: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// The picks of a pack with `pack:*` in them as every one of its instruments (`names`, in its order), each keeping the
+/// names a pick of it also answers to; picks without `*` as they are.
+fn every_instrument(picks: &[claudius_packs::web::Pick], names: &[&str]) -> Vec<claudius_packs::web::Pick> {
+    if !picks.iter().any(|p| p.instrument == "*") {
+        return picks.to_vec();
+    }
+    names
+        .iter()
+        .map(|name| {
+            let aliases =
+                picks.iter().filter(|p| p.instrument == *name).flat_map(|p| p.aliases.iter().cloned()).collect();
+            claudius_packs::web::Pick { instrument: (*name).to_string(), aliases }
+        })
+        .collect()
+}
+
 /// the commands, from the comment at the top of this file
 fn usage() -> String {
     include_str!("claudius-packs.rs")
@@ -592,4 +610,26 @@ fn usage() -> String {
         .map(|l| l.trim_start_matches("//!").trim_start())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_star_picks_every_instrument_of_the_pack_and_keeps_the_aliases_named_beside_it() {
+        let pick = |i: &str, a: &[&str]| claudius_packs::web::Pick {
+            instrument: i.into(),
+            aliases: a.iter().map(|s| s.to_string()).collect(),
+        };
+        let names = ["wurlitzer", "cp80", "rhodes_mk1"];
+        let all = every_instrument(&[pick("*", &[]), pick("wurlitzer", &["rhodes"])], &names);
+        let got: Vec<(&str, Vec<&str>)> =
+            all.iter().map(|p| (p.instrument.as_str(), p.aliases.iter().map(String::as_str).collect())).collect();
+        assert_eq!(got, [("wurlitzer", vec!["rhodes"]), ("cp80", vec![]), ("rhodes_mk1", vec![])]);
+        // without a star, the picks as they are
+        let some = every_instrument(&[pick("cp80", &[])], &names);
+        assert_eq!(some.len(), 1);
+        assert_eq!(some[0].instrument, "cp80");
+    }
 }

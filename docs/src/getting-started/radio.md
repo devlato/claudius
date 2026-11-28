@@ -13,6 +13,10 @@ gabber, hardstyle, hard techno). Its first song is one of a handful that start a
 hip hop, lo-fi, afrobeats, drum and bass, synthwave, trap, funk), at the middle of its genre's tempo range; it plays
 its first bars while the rest renders, about half a minute in. A song is never one of the last four genres it played.
 
+The first song draws on the 99 instruments the studio demo starts with. Once it has rendered, the engine fetches the
+rest of those packs' instruments, the ones the site may pass on, so the songs after it draw on 163. The genres' row
+says how many the station has.
+
 ## How it mixes
 
 The next song is written as soon as one goes on air, and three times in four it is one that mixes into it beat for
