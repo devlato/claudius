@@ -6,6 +6,57 @@ language or the API, and the changelog says how.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-28
+
+### Added
+
+- ui: The radio is called Infinite Radio, in the app and on the site ([#429](https://github.com/devlato/claudius/pull/429))
+- radio: Infinite Radio samples as each genre does, in the app: recordings gathered before a song, credited on air and beside a saved song, opened in the studio as heard ([#430](https://github.com/devlato/claudius/pull/430))
+- radio: Infinite Radio samples on the site too: recordings found through the site's search, chosen and cut by the engine, credited on air, handed to the studio ([#433](https://github.com/devlato/claudius/pull/433))
+- compose: A new song's name fits its genre: each family's own words and ways of naming songs ([#435](https://github.com/devlato/claudius/pull/435))
+- sampler: Its vocals: a recording's whole voice sung through the song open, the song's sections following the recording's ([#437](https://github.com/devlato/claudius/pull/437))
+- radio: Not every song samples, a station of two genres or more fuses two of them now and then, and a skip mixes the next song in ([#439](https://github.com/devlato/claudius/pull/439))
+- studio: Send feedback, in the studio, the web demo, Cmd+K, the site and for assistants ([#441](https://github.com/devlato/claudius/pull/441))
+- radio: Songs blend as a DJ mixes them on a three-band mixer, club songs over their whole beat-only intro, and a record stops only after hip hop and R&B ([#442](https://github.com/devlato/claudius/pull/442))
+- studio: + Track's Sampled tab finds a break, a phrase, a texture, a voice or a stab for the song's genre in the free libraries, and holds the first find to sample ([#443](https://github.com/devlato/claudius/pull/443))
+- genres: Any number of genres fuse into one, in a new song, a remake of a recording and Change the genre ([#444](https://github.com/devlato/claudius/pull/444))
+- studio: + Track opens Add a track, a window with a card for each kind of track, as Add a recording is ([#445](https://github.com/devlato/claudius/pull/445))
+- site: Infinite Radio's page is a player: a round play button beside the song on air, its progress, what comes next and the controls in one card ([#447](https://github.com/devlato/claudius/pull/447))
+- studio: Record a take, Play from a phone, Publish, Connect an assistant and the command palette in the windows' new look ([#452](https://github.com/devlato/claudius/pull/452))
+- studio: The mixer's strips give their faders the room: each track's icon by its name, and mute, solo and its level in one row under the fader ([#453](https://github.com/devlato/claudius/pull/453))
+- studio: Infinite Radio's window is a player, as the site's page: a round play button beside the song on air, its progress and what comes next in one card ([#455](https://github.com/devlato/claudius/pull/455))
+- studio: Infinite Radio in plain sight: a radio button on the top bar, and Listen to Infinite Radio before a song is open ([#465](https://github.com/devlato/claudius/pull/465))
+- studio: Keys for the common actions: add a recording or a track, the phone, the chat, the radio, render, stop ([#467](https://github.com/devlato/claudius/pull/467))
+- radio: The browser's songs draw on more instruments, fetched in the background after the first song ([#470](https://github.com/devlato/claudius/pull/470))
+
+### Fixed
+
+- genres: A song never draws General MIDI's programs (FreePats' synth strings, brass, basses, leads and pads) ([#427](https://github.com/devlato/claudius/pull/427))
+- studio: On a Mac the window's own buttons sit on the top bar's line, not above it ([#431](https://github.com/devlato/claudius/pull/431))
+- setup: Claudius setup installs only the packs it asks about, and says a small update's size in MB ([#432](https://github.com/devlato/claudius/pull/432))
+- palette: Cmd+K offers and finds only what works now, so before a song is open nothing that needs one ([#434](https://github.com/devlato/claudius/pull/434))
+- ui: The desktop app's notifications say what is ready and what came of it in plain words, never the log's line ([#436](https://github.com/devlato/claudius/pull/436))
+- ui: Choosing a recording's phrases or pieces is a step of the Add a recording window, not a window over it ([#438](https://github.com/devlato/claudius/pull/438))
+- config: A Linux computer whose user folders were never set up saves songs in ~/Music/claudius ([#440](https://github.com/devlato/claudius/pull/440))
+- radio: A blend hands the beat over on a downbeat when the outgoing song's outro or the next one's intro has none ([#446](https://github.com/devlato/claudius/pull/446))
+- studio: The phone's turntable and the recorder keep up on a slow computer, which the studio's browser tests now check in CI ([#416](https://github.com/devlato/claudius/pull/416))
+- radio: A skip lands on the next song's beat: an intro without drums plays its last two bars under the mix ([#448](https://github.com/devlato/claudius/pull/448))
+- studio: The Add a recording window's phrase boxes, and what a click plays, are each phrase as the sampler cuts it ([#450](https://github.com/devlato/claudius/pull/450))
+- ui: In a browser the Add a recording window says that its sung phrases are rough, found in the whole mix ([#451](https://github.com/devlato/claudius/pull/451))
+- studio: On a Mac only the studio's windows have their buttons moved onto the top bar, not the Open and Save panels ([#457](https://github.com/devlato/claudius/pull/457))
+- site: Infinite Radio credits every recording a song plays, after a skip too, and the studio link carries them all ([#458](https://github.com/devlato/claudius/pull/458))
+- studio: Cmd+K offers Cancel only for a job the toolbar's Cancel stops ([#459](https://github.com/devlato/claudius/pull/459))
+- studio: A long job's notice waits for the job to end, and says a failure as one ([#460](https://github.com/devlato/claudius/pull/460))
+- sampler: Its vocals takes a file chosen in the studio, and the song's own takes play on from its first section ([#461](https://github.com/devlato/claudius/pull/461))
+- studio: Add a recording draws one window a frame as its phrases are chosen, and its picker's playback is drawn as it goes ([#462](https://github.com/devlato/claudius/pull/462))
+- radio: A fused song counts as each of its genres played, so neither follows it while another can ([#463](https://github.com/devlato/claudius/pull/463))
+- studio: Restart to update puts the new Claudius in place in the background, the window answering meanwhile ([#464](https://github.com/devlato/claudius/pull/464))
+- studio: The genre search forgives a typo, a word found as typed first ([#466](https://github.com/devlato/claudius/pull/466))
+- site: Infinite Radio's page redrawn as a player: drawn icons, a pointer on every control, genre chips that keep their shape ([#468](https://github.com/devlato/claudius/pull/468))
+- studio: A held MIDI note keeps its length on a busy page, and the microphone test waits for the microphone to open ([#469](https://github.com/devlato/claudius/pull/469))
+- site: The samples Worker searches Openverse as the site's registered application, so the radio samples again ([#471](https://github.com/devlato/claudius/pull/471))
+- studio: A window keeps its height while a search changes its list ([#472](https://github.com/devlato/claudius/pull/472))
+
 ## [0.15.0] - 2026-11-22
 
 ### Added
@@ -1407,7 +1458,8 @@ The first public release.
   theory checks), Linux on x86_64 and ARM64 with a headless build for machines without sound or a display, and
   Windows as a preview. One-line installers for each, which come with every release and are in its checksums.
 
-[unreleased]: https://github.com/devlato/claudius/compare/v0.15.0...HEAD
+[unreleased]: https://github.com/devlato/claudius/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/devlato/claudius/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/devlato/claudius/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/devlato/claudius/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/devlato/claudius/compare/v0.12.1...v0.13.0
