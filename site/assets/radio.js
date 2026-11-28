@@ -795,13 +795,27 @@ function tick() {
   if (!ctx) return;
   const t = ctx.currentTime;
   promote(t);
-  if (!onAir) return;
+  if (!onAir) {
+    // the first song is still being written: the next is written while it plays
+    show("next", "Written while the first song plays.");
+    return;
+  }
   const at = t - onAir.t0;
   const link = studio(onAir);
   if ($("open").getAttribute("href") !== link) $("open").setAttribute("href", link);
   show("now-title", onAir.title);
   show("now-meta", `${said(onAir.genre)} · ${Math.round(onAir.bpm * 10) / 10} BPM · ${onAir.keyText}`);
-  $("now-bar").style.width = `${Math.min(100, (100 * at) / onAir.seconds)}%`;
+  const bar = $("now-bar");
+  const width = Math.min(100, (100 * at) / onAir.seconds);
+  if (width < (parseFloat(bar.style.width) || 0)) {
+    // a new song, or a skip: the bar starts again at once rather than sliding back
+    bar.style.transition = "none";
+    bar.style.width = `${width}%`;
+    void bar.offsetWidth;
+    bar.style.transition = "";
+  } else {
+    bar.style.width = `${width}%`;
+  }
   show("now-time", `${clock(at)} / ${clock(onAir.seconds)}`);
   const sampled = credits(onAir);
   show("now-samples", sampled ? `Samples ${sampled}` : "");
