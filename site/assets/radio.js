@@ -58,7 +58,23 @@ const keepTo = new Set(
 const $ = (id) => document.getElementById(id);
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
 // a genre as people say it, a fusion as its genres: "trip hop + idm"
-const said = (g) => g.split("+").map((x) => (x === "dnb" ? "drum and bass" : x.replace(/_/g, " "))).join(" + ");
+// a genre's name as people write it where that is not its id with spaces: its acronyms in capitals
+const NAMES = {
+  dnb: "drum and bass",
+  rnb: "R&B",
+  alt_rnb: "alt R&B",
+  rnb_90s: "90s R&B",
+  uk_garage: "UK garage",
+  uk_drill: "UK drill",
+  ny_drill: "NY drill",
+  g_funk: "G-funk",
+};
+const said = (g) => g.split("+").map((x) => NAMES[x] || x.replace(/_/g, " ")).join(" + ");
+/** "a" or "an" before a genre's name as it is said: an afrobeats song, an R&B song, a UK garage song */
+const a = (name) => (/^([aeio]|R&B|NY|EDM)/.test(name) ? `an ${name}` : `a ${name}`);
+/** a family of genres as a heading says it: its first letter, its acronyms and Latin in capitals */
+const familyName = (f) =>
+  (f.charAt(0).toUpperCase() + f.slice(1)).replace(/\bedm\b/gi, "EDM").replace(/\br&b\b/gi, "R&B").replace(/\blatin\b/g, "Latin");
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
 
 // ---- keys ----
@@ -322,7 +338,7 @@ let engine = null;
 function wire() {
   ctx = new AudioContext({ latencyHint: "playback" });
   master = ctx.createGain();
-  master.gain.value = Number($("volume").value);
+  master.gain.value = muted ? 0 : Number($("volume").value);
   master.connect(ctx.destination);
   // the echo a song goes out on: a delay feeding back on itself, darker each time round
   const into = ctx.createGain();
@@ -690,6 +706,38 @@ function status(text) {
   $("status").textContent = text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** The play button and the player as the station is: `off`, `starting` (the engine and the first song being written),
+ *  `early` (its first bars on air while the rest renders), `playing` or `paused`. The button's name says what a press
+ *  does, "Pause" once the whole song is on air. */
+function showPlaying(state) {
+  const button = $("tune");
+  const names = {
+    off: "Tune in",
+    starting: "Starting the station",
+    early: "On air while the rest is written",
+    playing: "Pause",
+    paused: "Play",
+  };
+  button.dataset.playing = String(state === "playing");
+  button.setAttribute("aria-label", names[state]);
+  button.title = names[state];
+  $("player").dataset.state = state;
+}
+
+/** an icon of Lucide's (ISC) as the page draws them inline: `paths`, each a `d`, in a box of 24 */
+function icon(paths) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "radio-icon");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 /** `text` in the element `id`, set only when it changes, so that the song's title is announced when a new one is on
  *  and the clock never is */
 function show(id, text) {
@@ -720,7 +768,13 @@ async function queue() {
 
 function addPlayed(d) {
   const li = document.createElement("li");
-  li.textContent = `${d.title}: ${said(d.genre)}, ${Math.round(d.bpm)} BPM, ${d.keyText}`;
+  const title = document.createElement("span");
+  title.className = "radio-played-title";
+  title.textContent = d.title;
+  const meta = document.createElement("span");
+  meta.className = "radio-played-meta";
+  meta.textContent = `${said(d.genre)} · ${Math.round(d.bpm)} BPM · ${d.keyText}`;
+  li.append(title, meta);
   $("played").prepend(li);
   while ($("played").children.length > 12) $("played").lastElementChild.remove();
 }
@@ -757,7 +811,10 @@ function tick() {
     show("next", `${d.title}: ${said(d.genre)}, ${Math.round(d.bpm)} BPM, ${d.keyText}; ${how} ${clock(next.at - t)} from now`);
   } else if (planned) {
     const when = skipping ? ", to come in as soon as it is written" : "";
-    show("next", `writing a ${said(planned.genre)} song at ${planned.bpm} BPM in ${keyName(planned.key)}${when}…`);
+    show("next", `Writing ${a(said(planned.genre))} song at ${planned.bpm} BPM in ${keyName(planned.key)}${when}…`);
+  } else {
+    // the song on air is still rendering: the next one is written once it is whole
+    show("next", "Written while this one plays.");
   }
 }
 
@@ -845,16 +902,18 @@ function genreList() {
   for (const [family, genres] of [...families].sort(([a], [b]) => a.localeCompare(b))) {
     const set = document.createElement("fieldset");
     const legend = document.createElement("legend");
-    legend.textContent = family;
+    legend.textContent = familyName(family);
     set.append(legend);
     for (const g of genres) {
+      // a chip: its box hidden but kept for the keyboard and screen readers, a check drawn when it is chosen
       const label = document.createElement("label");
+      label.className = "radio-chip";
       const box = document.createElement("input");
       box.type = "checkbox";
       box.value = g.name;
       box.checked = keepTo.has(g.name);
       box.addEventListener("change", () => choose(g.name, box.checked));
-      label.append(box, ` ${said(g.name)}`);
+      label.append(box, icon(["M20 6 9 17l-5-5"]), said(g.name));
       set.append(label);
     }
     list.append(set);
@@ -865,6 +924,11 @@ function genreList() {
 function choose(genre, kept) {
   if (kept) keepTo.add(genre);
   else keepTo.delete(genre);
+  keepAddress();
+}
+
+/** the choice of genres in the address, to share the station, and said on the list's row */
+function keepAddress() {
   const q = new URLSearchParams(location.search);
   if (keepTo.size) q.set("genres", [...keepTo].join(","));
   else q.delete("genres");
@@ -873,10 +937,18 @@ function choose(genre, kept) {
   sayGenres();
 }
 
+/** every genre again: the station no longer keeps to the ones chosen */
+function everyGenre() {
+  keepTo.clear();
+  for (const box of $("genre-list").querySelectorAll("input")) box.checked = false;
+  keepAddress();
+}
+
 function sayGenres() {
   const n = engine ? station().length : keepTo.size;
   const words = !keepTo.size ? "every one" : keepTo.size <= 3 ? [...keepTo].map(said).join(", ") : `${n} chosen`;
   show("genres-said", words);
+  $("genres-clear").hidden = !keepTo.size;
 }
 
 /** the engine started for the list of genres before the station is tuned in */
@@ -908,14 +980,14 @@ async function tuneIn() {
     const playing = ctx.state === "running";
     try {
       await (playing ? ctx.suspend() : ctx.resume());
-      button.textContent = playing ? "Play" : "Pause";
-      button.dataset.playing = String(!playing);
+      showPlaying(playing ? "paused" : "playing");
     } catch (e) {
       status(`The radio could not ${playing ? "pause" : "play"}: ${e.message}`);
     }
     return;
   }
   button.disabled = true;
+  showPlaying("starting");
   wire();
   engine = engine || new Engine();
   status("Starting the engine…");
@@ -926,7 +998,7 @@ async function tuneIn() {
   const spec = { genre: g.name, bpm: Math.round((g.bpm[0] + g.bpm[1]) / 2), seed: 1 + Math.floor(Math.random() * 999_999) };
   remember(spec.genre);
   const samples = g.sampling && g.sampling.by_default;
-  status(`${samples ? "Finding recordings for" : "Writing"} a ${said(spec.genre)} song at ${spec.bpm} BPM…`);
+  status(`${samples ? "Finding recordings for" : "Writing"} ${a(said(spec.genre))} song at ${spec.bpm} BPM…`);
   let early = null;
   const song = await written(spec, GATHER_FIRST, (state, audio) => {
     // the first bars, to play while the rest renders
@@ -935,6 +1007,7 @@ async function tuneIn() {
     start(early, ctx.currentTime + 0.1);
     onAir = early;
     tick();
+    showPlaying("early");
     status("On air while the rest of it renders");
   });
   const whole = deck(song.state, song.audio, spec);
@@ -957,8 +1030,7 @@ async function tuneIn() {
   tick();
   status("On air");
   button.disabled = false;
-  button.textContent = "Pause";
-  button.dataset.playing = "true";
+  showPlaying("playing");
   for (const id of ["skip", "download"]) $(id).disabled = false;
   $("open").removeAttribute("aria-disabled");
   queue();
@@ -977,15 +1049,29 @@ $("tune").addEventListener("click", () => {
     reset();
     status(`The radio could not start: ${e.message}`);
     $("tune").disabled = false;
-    $("tune").textContent = "Tune in";
-    $("tune").dataset.playing = "false";
+    showPlaying("off");
   });
 });
 $("skip").addEventListener("click", skip);
 $("download").addEventListener("click", () => download());
 $("genres").addEventListener("toggle", () => genresWanted());
+$("genres-clear").addEventListener("click", everyGenre);
 sayGenres();
+
+// the speaker mutes the station, the slider staying where it is, dimmed, and a second press brings the station back at
+// that level; moving the slider brings it back too, as in other players (and as the app's radio window does)
+let muted = false;
+function mute(on) {
+  muted = on;
+  $("mute").setAttribute("aria-pressed", String(on));
+  $("mute").setAttribute("aria-label", on ? "Unmute" : "Mute");
+  $("mute").title = on ? "Unmute" : "Mute";
+  $("player").dataset.muted = String(on);
+  if (master) master.gain.setTargetAtTime(on ? 0 : Number($("volume").value), ctx.currentTime, 0.05);
+}
+$("mute").addEventListener("click", () => mute(!muted));
 $("volume").addEventListener("input", (e) => {
-  if (master) master.gain.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.05);
+  if (muted) mute(false);
+  else if (master) master.gain.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.05);
 });
 setInterval(tick, 250);
