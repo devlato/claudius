@@ -126,7 +126,11 @@ gives them WebSockets), `tests/relay.spec.mjs` tests them, and `tests/demo-phone
 page along with the demo through one.
 
 It caches both at the edge (searches for a day, audio for a year) and passes on nothing about the visitor.
-`wrangler deploy` publishes it with the assets. `tests/serve.mjs` runs it too, asking Openverse and the libraries
+It searches Openverse as the site's registered application when the Worker has its id and secret
+(`wrangler secret put OPENVERSE_CLIENT_ID`, then `OPENVERSE_CLIENT_SECRET`): a token it asks for and keeps until shortly
+before it expires, so the site's searches have a rate of their own rather than the small one anonymous searches share
+behind the edge, which answered "too many requests" and left the radio without samples. Without them it searches
+anonymously, as a copy of the site does. `wrangler deploy` publishes it with the assets. `tests/serve.mjs` runs it too, asking Openverse and the libraries
 live, and `tests/worker.spec.mjs` tests it with them stood in for. A test in `claudius-ui` checks that every search a
 genre digs with is words the Worker takes.
 

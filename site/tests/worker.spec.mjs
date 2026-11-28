@@ -193,6 +193,26 @@ test.describe("the samples Worker", () => {
     expect(asked_by).toEqual(["1.2.3.4", "1.2.3.4"]);
   });
 
+  test("searches as the site's registered application, with a token it asks for once, when it has the key", async () => {
+    const env = { OPENVERSE_CLIENT_ID: "the-id", OPENVERSE_CLIENT_SECRET: "the-secret" };
+    const asked = await upstream(
+      (url) =>
+        url.endsWith("/auth_tokens/token/") ? Response.json({ access_token: "tok-1", expires_in: 43200 }) : Response.json({ results: [FOUND] }),
+      async () => {
+        // two searches the edge has not kept: one token, both searches with it
+        for (const q of ["registered%20one", "registered%20two"]) {
+          const r = await get(`/studio/samples/search?q=${q}`, undefined, env);
+          expect(r.status).toBe(200);
+        }
+      },
+    );
+    const tokens = asked.filter((a) => a.url.endsWith("/auth_tokens/token/"));
+    const searches = asked.filter((a) => a.url.startsWith("https://api.openverse.org/v1/audio/"));
+    expect(tokens).toHaveLength(1);
+    expect(searches).toHaveLength(2);
+    for (const s of searches) expect(s.headers.get("authorization")).toBe("Bearer tok-1");
+  });
+
   test("says the library is busy when Openverse limits it", async () => {
     await upstream(
       () => new Response("slow down", { status: 429 }),
