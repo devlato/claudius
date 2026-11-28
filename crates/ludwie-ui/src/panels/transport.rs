@@ -96,9 +96,10 @@ fn lcd(ui: &mut Ui, cx: &mut Cx, width: f32, named: bool) {
 /// then the song's bars and length, then the logo's name, then shortens the title and the LCD and drops the genre; in a
 /// browser window narrower than the app's narrowest, it narrows the title, the LCD (which drops its words for what the
 /// player does) and the mode, then leaves the title to the LCD's tooltip and the tempo's unit to its label, then the
-/// score to the verdict and the look to the ? menu, so that nothing is drawn over the song's settings down to about
-/// 800 points
-const TOP_LEVELS: usize = 8;
+/// score to the verdict and the look to the ? menu, and last sets its controls closer together and shortens the mode
+/// as a chord symbol does ("min"), so that nothing is drawn over the song's settings down to 800 points with every
+/// button a browser shows (the phone's and Infinite Radio's)
+const TOP_LEVELS: usize = 9;
 
 /// row 1: logo, transport, LCD, song parameters, score
 pub fn top_row(ui: &mut Ui, cx: &mut Cx) {
@@ -129,11 +130,13 @@ fn room_for_buttons(mac: bool, full_screen: bool) -> f32 {
 /// the top bar at a level of detail (`TOP_LEVELS`), and the width it needed
 fn top_row_at(ui: &mut Ui, cx: &mut Cx, level: usize) -> f32 {
     ui.horizontal_centered(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+        // the narrowest bar sets its controls closer together
+        let tight = level >= 8;
+        ui.spacing_mut().item_spacing.x = if tight { 3.0 } else { 6.0 };
         let start = ui.cursor().min.x;
         ui.add_space(window_buttons(ui));
         logo(ui, level < 3);
-        ui.add_space(6.0);
+        ui.add_space(if tight { 2.0 } else { 6.0 });
         // while a take records, the recorder plays the song: the player waits
         let has_audio = cx.player.has_audio() && !cx.view.record.recording();
         if widgets::icon_button(ui, Icon::ToStart, 30.0, false, has_audio, "to the start (Home)").clicked() {
@@ -217,9 +220,9 @@ fn top_row_at(ui: &mut Ui, cx: &mut Cx, level: usize) -> f32 {
         if widgets::icon_button(ui, Icon::Radio, 30.0, cx.view.radio.open, true, tip).clicked() {
             cx.view.radio.open = !cx.view.radio.open;
         }
-        ui.add_space(4.0);
+        ui.add_space(if tight { 2.0 } else { 4.0 });
         lcd(ui, cx, [268.0, 268.0, 268.0, 268.0, 214.0, 170.0, 170.0][level.min(6)], level >= 6);
-        ui.add_space(8.0);
+        ui.add_space(if tight { 4.0 } else { 8.0 });
         song_params(ui, cx, level);
         let left = ui.cursor().min.x - start;
         let right = ui
@@ -424,14 +427,20 @@ fn song_params(ui: &mut Ui, cx: &mut Cx, level: usize) {
                 },
             );
             let mut mode = key.mode;
-            egui::ComboBox::from_id_salt("key_mode")
-                .width([92.0, 92.0, 92.0, 92.0, 92.0, 70.0, 64.0][level.min(6)])
-                .selected_text(key.mode_name().replace('_', " "))
+            // in the narrowest bar the mode as a chord symbol shortens it ("min"), its name in the list and the tooltip
+            let short = level >= 8;
+            let named = key.mode_name().replace('_', " ");
+            let chosen = egui::ComboBox::from_id_salt("key_mode")
+                .width([92.0, 92.0, 92.0, 92.0, 92.0, 70.0, 64.0, 64.0, 46.0][level.min(8)])
+                .selected_text(if short { key.mode_short().to_string() } else { named.clone() })
                 .show_ui(ui, |ui| {
                     for (i, (name, _)) in music::MODES.iter().enumerate() {
                         ui.selectable_value(&mut mode, i, name.replace('_', " "));
                     }
                 });
+            if short {
+                chosen.response.on_hover_text(format!("{} {named}", key.pc_name(key.tonic)));
+            }
             if tonic != key.tonic || mode != key.mode {
                 let k = Key { tonic, mode };
                 song.key = k.name();
@@ -2034,6 +2043,58 @@ mod tests {
         view.listened("remake", true, "remade it".into());
         assert!(!view.new_song.open, "the song made closes the window");
         assert!(frame(&mut view).is_empty(), "nothing to stop");
+    }
+
+    /// In a browser window down to 800 points wide, the floor `TOP_LEVELS` promises, the top bar's last level fits with
+    /// every button a browser shows: the phone's and Infinite Radio's. Measured with a song open, its title long,
+    /// between the bar's margins.
+    #[test]
+    fn the_narrowest_top_bar_fits_a_browser_window_800_points_wide() {
+        use eframe::egui;
+        use ludwie_api::{SongView, State};
+
+        use super::super::{Cx, View};
+        use crate::audio::Player;
+        let ctx = egui::Context::default();
+        let song = SongView {
+            title: "A Long Title for a Song That Runs On".into(),
+            genre: "trip_hop+idm".into(),
+            bpm: 92.5,
+            bars: 96,
+            seconds: 249.0,
+            ..Default::default()
+        };
+        let (mut state, mut view, mut player) =
+            (State { song: Some(song), ..Default::default() }, View::default(), Player::new(&ctx));
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let mut widths = Vec::new();
+        for level in 0..super::TOP_LEVELS {
+            let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            // a browser's window has a title bar of its own, so none of a Mac's window buttons sit in the bar: as in
+            // full screen, whatever system runs the test
+            input.viewports.entry(egui::ViewportId::ROOT).or_default().fullscreen = Some(true);
+            let mut full = ctx.run_ui(input, |ui| {
+                let mut out = Vec::new();
+                let mut cx = Cx {
+                    state: &mut state,
+                    view: &mut view,
+                    player: &mut player,
+                    out: &mut out,
+                    sounds: None,
+                    // a browser's bar shows the phone's button, as the app's does with its server
+                    server: Some("http://127.0.0.1:7878"),
+                    now: 0.0,
+                };
+                widths.push(super::top_row_at(ui, &mut cx, level));
+            });
+            full.textures_delta.clear();
+        }
+        let room = 800.0 - 2.0 * 12.0;
+        assert!(
+            widths[super::TOP_LEVELS - 1] <= room,
+            "the last level needs {:.0} points of the {room:.0} an 800-point window leaves; every level: {widths:.0?}",
+            widths[super::TOP_LEVELS - 1]
+        );
     }
 
     #[test]
