@@ -1056,6 +1056,8 @@ function reset() {
   if (ctx) ctx.close();
   engine = ctx = master = echo = null;
   onAir = next = planned = null;
+  // nothing is being written any more: Next says again what it says before Tune in
+  show("next", "Written once you press play.");
 }
 
 $("tune").addEventListener("click", () => {
