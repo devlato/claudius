@@ -33,9 +33,12 @@ test.describe("a phone with the demo", () => {
     await expect.poll(() => fetch(`${origin}/phone/`).then((r) => r.status, () => 0), { timeout: 30_000 }).toBe(200);
     const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
+      // each demo plays its song once the song is rendered and loaded: a play asked while the engine still renders it
+      // goes unheard, so a fixed wait before it raced a slow runner's render
+      const plan = encodeURIComponent("wait:2;phone;await:audio~loaded;play;wait:280");
       const demo = await browser.newPage();
-      const [page, phones, toasts] = ["phone", "phones", "toast"].map((t) => heard(demo, t));
-      await demo.goto(`${origin}/studio/?mock&plan=${encodeURIComponent("wait:2;phone;wait:40;play;wait:280")}`);
+      const [page, phones, toasts, playing] = ["phone", "phones", "toast", "playing"].map((t) => heard(demo, t));
+      await demo.goto(`${origin}/studio/?mock&plan=${plan}`);
       await expect.poll(() => page.at(-1) ?? "", { timeout: 60_000 }).toMatch(/\/phone\/\?room=[0-9a-f]{32}$/);
       const phone = await browser.newPage({ ...devices["iPhone 13"] });
       await phone.goto(page.at(-1));
@@ -58,13 +61,25 @@ test.describe("a phone with the demo", () => {
         }
         throw new Error("the demo stopped as or while each of three takes went on");
       };
+      // the phone hears what plays from the demo that holds its room when it next asks that demo for the clock, about
+      // once a second: until then it may still hold the song as the demo before it (reloaded, or the tab that let the
+      // room go) played it, and a take begun on that is begun on a song that is not playing. So the demo that holds the
+      // room says it plays (after the "no" a page says first), and the phone has heard so from it since
+      const follow = async (lines, from, was) => {
+        const message = "the demo that holds the room plays its song";
+        await expect.poll(() => lines.slice(from).join(" "), { timeout: 180_000, message }).toMatch(/\bno\b.*\byes$/);
+        const fresh = (was) => hits.size === song.lanes.length && transport.playing && transport.since !== was;
+        await phone.waitForFunction(fresh, was, { timeout: 180_000 });
+      };
       await take();
       // the take waits for the engine to finish what it was rendering
       await expect(said).toHaveText(/^drums played from \S+, 2 bars as their main patterns: /, { timeout: 150_000 });
       await expect.poll(() => toasts.join("\n"), { message: "the demo says so" }).toMatch(/from the phone: drums played/);
       // the demo reloaded keeps its room: the phone plays on with it once it is back
+      let was = await phone.evaluate(() => transport.since);
+      const before = playing.length;
       await demo.reload();
-      await phone.waitForFunction(() => hits.size === song.lanes.length && transport.playing, null, { timeout: 180_000 });
+      await follow(playing, before, was);
       await take();
       await expect(said).toHaveText(/^drums played from \S+, 2 bars as their main patterns: /, { timeout: 150_000 });
       // what was asked while the demo was away fails long after it is back, and says nothing of it
@@ -74,10 +89,11 @@ test.describe("a phone with the demo", () => {
       const room = new URL(page.at(-1)).searchParams.get("room");
       const again = await browser.newPage();
       await again.addInitScript((r) => sessionStorage.setItem("claudius-phone-room", r), room);
-      const told = heard(again, "toast");
-      await again.goto(`${origin}/studio/?mock&plan=${encodeURIComponent("wait:2;phone;wait:40;play;wait:280")}`);
+      const [told, replays] = ["toast", "playing"].map((t) => heard(again, t));
+      was = await phone.evaluate(() => transport.since);
+      await again.goto(`${origin}/studio/?mock&plan=${plan}`);
       await expect.poll(() => toasts.join("\n"), { timeout: 60_000 }).toMatch(/opened in another tab/);
-      await phone.waitForFunction(() => hits.size === song.lanes.length && transport.playing, null, { timeout: 180_000 });
+      await follow(replays, 0, was);
       await take();
       await expect(said).toHaveText(/^drums played from \S+, 2 bars as their main patterns: /, { timeout: 150_000 });
       await expect.poll(() => told.join("\n"), { message: "the tab that took the room got it" }).toMatch(/from the phone: drums played/);

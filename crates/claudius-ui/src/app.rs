@@ -842,6 +842,9 @@ impl Studio {
         if ready && !panels::render_stale(&self.state) {
             plan.tell("audio", "loaded");
         }
+        // whether the song plays here, each time that changes: a phone follows the demo that holds its room only once it
+        // has asked that demo for the clock, so whoever runs the plan waits for this to know which song the phone hears
+        plan.tell("playing", if self.player.is_playing() { "yes" } else { "no" });
         plan.tell("log", &self.state.log.last().cloned().unwrap_or_default());
         plan.tell("graph", &self.view.graph.selected.clone().unwrap_or_default());
         plan.tell("palette", &self.view.palette.told());

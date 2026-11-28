@@ -199,7 +199,11 @@ async function tick() {
     if (!r.ok) throw new Error(await r.text());
     const c = await r.json();
     const t1 = performance.now();
-    trips.push({ rtt: t1 - t0, offset: c.now - (t0 + t1) / 2 });
+    const trip = { rtt: t1 - t0, offset: c.now - (t0 + t1) / 2 };
+    // a studio reloaded, or the demo opened again in another tab, answers for the room with a clock of its own: the
+    // last one's round trips say nothing of it, and the quickest of them would set this page's clock seconds off
+    if (trips.length && Math.abs(trip.offset - offset) > 1000 + trip.rtt) trips.length = 0;
+    trips.push(trip);
     if (trips.length > 12) trips.shift();
     offset = trips.reduce((a, b) => (b.rtt < a.rtt ? b : a)).offset;
     transport = c;
