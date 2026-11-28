@@ -102,7 +102,41 @@ export function trim(x) {
   };
 }
 
-async function search(q) {
+// Openverse's token endpoint, which turns a registered application's id and secret into a token for its searches
+const OPENVERSE_TOKEN = "https://api.openverse.org/v1/auth_tokens/token/";
+
+// the token this isolate holds, and until when (a little before it expires)
+let token = null;
+
+/** A token for Openverse's API, from the application's id and secret (the Worker's secrets OPENVERSE_CLIENT_ID and
+ *  OPENVERSE_CLIENT_SECRET), kept until shortly before it expires: a registered application searches at its own rate,
+ *  where an anonymous one shares a small quota with everyone the edge asks for. None without the secrets, or when the
+ *  endpoint will not give one, and the search goes anonymous as before. */
+async function bearer(env) {
+  if (!env?.OPENVERSE_CLIENT_ID || !env?.OPENVERSE_CLIENT_SECRET) return null;
+  if (token && Date.now() < token.until) return token.value;
+  try {
+    const r = await fetch(OPENVERSE_TOKEN, {
+      method: "POST",
+      headers: { "user-agent": AGENT, "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: env.OPENVERSE_CLIENT_ID,
+        client_secret: env.OPENVERSE_CLIENT_SECRET,
+      }).toString(),
+    });
+    if (!r.ok) return null;
+    const t = await r.json();
+    if (typeof t.access_token !== "string") return null;
+    const life = Math.max(60, Number(t.expires_in) || 3600);
+    token = { value: t.access_token, until: Date.now() + (life - 300) * 1000 };
+    return token.value;
+  } catch {
+    return null;
+  }
+}
+
+async function search(q, env) {
   const up = new URL(OPENVERSE);
   up.search = new URLSearchParams({
     q,
@@ -111,7 +145,10 @@ async function search(q) {
     page_size: "20",
     mature: "false",
   }).toString();
-  const r = await fetch(up, { headers: { "user-agent": AGENT, accept: "application/json" } });
+  const headers = { "user-agent": AGENT, accept: "application/json" };
+  const key = await bearer(env);
+  if (key) headers.authorization = `Bearer ${key}`;
+  const r = await fetch(up, { headers });
   if (r.status === 429) return plain("the library is busy: try again in a minute", 503, { "retry-after": "60" });
   if (!r.ok) return plain(`the library answered ${r.status}`, 502);
   const results = ((await r.json()).results ?? []).map(trim).filter(Boolean);
@@ -221,7 +258,7 @@ export default {
       if (env?.SEARCHES && !(await env.SEARCHES.limit({ key: visitor })).success) {
         return plain("too many searches at once: try again in a minute", 429, { "retry-after": "60" });
       }
-      return keep(key, ctx, () => search(q));
+      return keep(key, ctx, () => search(q, env));
     }
     const at = source(url.pathname);
     if (!at) return plain("no such sample", 404);
