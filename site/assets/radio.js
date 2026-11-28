@@ -185,6 +185,9 @@ class Engine {
       else asked.resolve({ bytes: data.bytes, extension: v.encoded.extension, mime: v.encoded.mime });
       return;
     }
+    // how many instruments the engine has: those it starts with, then more as it fetches the rest of the packs once its
+    // first song has rendered
+    if (v.library && Number.isFinite(v.library.instruments)) showInstruments(v.library.instruments);
     if (v.state && v.state.genres && v.state.genres.length && !this.genres.length) {
       this.genres = v.state.genres.filter((g) => !LEAVE_OUT.has(g.name));
       this.onReady();
@@ -951,6 +954,29 @@ function keepAddress() {
   sayGenres();
 }
 
+/** the instruments the station's songs draw on, `n` of them, on the genres' row: more once the engine has fetched the
+ *  rest of the packs, which it does after the first song has rendered */
+function showInstruments(n) {
+  show("instruments", `${n} instruments`);
+}
+
+/** whether the visitor is on mobile data, as the browser says (Chrome and Edge on Android do; Safari says nothing,
+ *  and then the page loads more sounds without asking): a phone on Wi-Fi is not asked */
+const cellular = () => navigator.connection?.type === "cellular";
+
+/** At Tune in, on mobile data: the engine holds the fuller packs back, which it would fetch once the first song has
+ *  rendered, and the page asks whether to load them. A move to another network lets them come. */
+function askAboutData() {
+  if (!cellular()) return;
+  engine.post({ more_sounds: "ask" });
+  $("data-ask").hidden = false;
+}
+
+function letSoundsCome() {
+  $("data-ask").hidden = true;
+  if (engine) engine.post({ more_sounds: "go" });
+}
+
 /** every genre again: the station no longer keeps to the ones chosen */
 function everyGenre() {
   keepTo.clear();
@@ -1004,6 +1030,7 @@ async function tuneIn() {
   showPlaying("starting");
   wire();
   engine = engine || new Engine();
+  askAboutData();
   status("Starting the engine…");
   await engine.ready;
   genreList();
@@ -1072,6 +1099,13 @@ $("skip").addEventListener("click", skip);
 $("download").addEventListener("click", () => download());
 $("genres").addEventListener("toggle", () => genresWanted());
 $("genres-clear").addEventListener("click", everyGenre);
+$("data-yes").addEventListener("click", letSoundsCome);
+$("data-no").addEventListener("click", () => {
+  $("data-ask").hidden = true;
+});
+navigator.connection?.addEventListener?.("change", () => {
+  if (engine && !cellular()) letSoundsCome();
+});
 sayGenres();
 
 // the speaker mutes the station, the slider staying where it is, dimmed, and a second press brings the station back at

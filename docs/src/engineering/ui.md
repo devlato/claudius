@@ -557,6 +557,17 @@ it renders, it asks which files the song's instruments play that it has not got 
 a few instruments fetches 1 to 4 MB. A page served without them (`cargo xtask site` without `--sounds`, or
 `trunk serve`) plays the synthesized sounds, as the demo did before.
 
+Beside them the site serves the fuller editions of the same packs from `/studio/packs-more/` (`WEB_MORE` in
+`xtask/src/site.rs`): every instrument of VSCO 2, VCSL, FreePats, the E-Pianos and the acoustic kit, the Splendid
+grand and the light piano, 163 instruments in all against the 99 the demo starts with. The engine fetches them once its
+first song has rendered (`more` in `crates/claudius-web/src/worker.rs`), one pack's index after another, and hands
+each to `claudius_packs::provide` in place of the smaller pack of its name: the songs after the first draw on them, and
+the demo starts as quickly as before. Their files come as a song plays them. The engine tells the page how many
+instruments it has (`{"library": {"instruments"}}`), which Infinite Radio's page shows on its genres' row, and once
+all are in, its sounds again (`{"sounds"}`) for the studio's lists. The TR-909, jRhodes, Dirt-Samples,
+tidal-drum-machines and the mridangam stay out: their licences forbid passing them on, give no terms, or ask for
+share-alike.
+
 ## Scripted runs
 
 `CLAUDIUS_UI_PLAN` drives the native window from a list of steps separated by `;`, so a change to the UI can be

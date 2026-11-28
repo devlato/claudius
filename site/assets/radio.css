@@ -75,6 +75,40 @@
   stroke-linejoin: round;
 }
 
+/* on mobile data, a question before the engine fetches more sounds: a band above the page's title */
+
+.radio-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 24px;
+  padding: 10px 12px 10px 16px;
+  color: var(--text);
+  font-size: 14px;
+  background: var(--radio-accent-tint);
+  border: 1px solid var(--radio-accent-edge);
+  border-radius: 12px;
+}
+
+.radio-ask[hidden] {
+  display: none;
+}
+
+.radio-ask p {
+  margin: 0;
+}
+
+.radio-ask-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.radio-ask .radio-btn {
+  height: 32px;
+}
+
 /* the player */
 
 .radio-player {
@@ -489,8 +523,15 @@
   text-overflow: ellipsis;
 }
 
-.radio-chevron {
+.radio-genres-count {
   margin-left: auto;
+  color: var(--text-faint);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.radio-chevron {
+  margin-left: 4px;
   color: var(--text-dim);
   transition: rotate 220ms var(--radio-ease);
 }

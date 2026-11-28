@@ -39,6 +39,13 @@
 </header>
 
 <main id="main" class="wrap radio">
+  <div id="data-ask" class="radio-ask" role="region" aria-label="Mobile data" hidden>
+    <p>More sounds for the next songs may use your mobile data. Load them?</p>
+    <span class="radio-ask-buttons">
+      <button id="data-yes" class="radio-btn" type="button">Yes</button>
+      <button id="data-no" class="radio-btn radio-btn-quiet" type="button">No</button>
+    </span>
+  </div>
   <h1>Infinite Radio</h1>
   <p class="lede">Songs claudius writes as it plays them, a genre at a time, each mixed into the next as a DJ mixes
     records: in time, in key and on the phrase. Each one is written and rendered in this page while the one before
@@ -99,6 +106,7 @@
       <svg class="radio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></svg>
       <span class="radio-genres-title">Genres</span>
       <span id="genres-said" class="radio-genres-said">every one</span>
+      <span id="instruments" class="radio-genres-count" title="The instruments the station's songs draw on: more once the first song has rendered"></span>
       <svg class="radio-icon radio-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
     <div class="radio-genres-body">

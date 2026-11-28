@@ -118,6 +118,34 @@ test.describe("the radio", () => {
     }
   });
 
+  test("on mobile data asks before it loads more sounds, and on Wi-Fi does not", async ({ baseURL }) => {
+    test.setTimeout(120_000);
+    const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+    try {
+      for (const type of ["cellular", "wifi"]) {
+        const page = await b.newPage({ baseURL });
+        // the connection as Chrome on a phone reports it
+        await page.addInitScript((t) => {
+          Object.defineProperty(navigator, "connection", { value: { type: t, addEventListener() {} } });
+        }, type);
+        await page.goto("/radio/?soon");
+        await expect(page.locator("#data-ask")).toBeHidden();
+        await page.locator("#tune").click();
+        if (type === "cellular") {
+          await expect(page.locator("#data-ask")).toBeVisible();
+          await expect(page.locator("#data-ask")).toContainText("may use your mobile data");
+          await page.locator("#data-yes").click();
+          await expect(page.locator("#data-ask")).toBeHidden();
+        } else {
+          await expect(page.locator("#data-ask")).toBeHidden();
+        }
+        await page.close();
+      }
+    } finally {
+      await b.close();
+    }
+  });
+
   test("tunes in after the list of genres could not be had", async ({ baseURL }) => {
     test.setTimeout(300_000);
     const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
