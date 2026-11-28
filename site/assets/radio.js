@@ -1069,13 +1069,19 @@ const cellular = () => navigator.connection?.type === "cellular";
 
 /** At Tune in, on mobile data: the engine holds the fuller packs back, which it would fetch once the first song has
  *  rendered, and the page asks whether to load them. A move to another network lets them come. */
+/** what the person answered to the mobile-data question, kept while the page is open: a start that failed and a
+ *  second Tune in do not ask again */
+let dataAnswer = null;
+
 function askAboutData() {
-  if (!cellular()) return;
+  if (!cellular() || dataAnswer === "yes") return;
   engine.post({ more_sounds: "ask" });
-  $("data-ask").hidden = false;
+  // a "no" holds the fuller packs back without asking again
+  if (dataAnswer === null) $("data-ask").hidden = false;
 }
 
 function letSoundsCome() {
+  dataAnswer = "yes";
   $("data-ask").hidden = true;
   if (engine) engine.post({ more_sounds: "go" });
 }
@@ -1187,8 +1193,10 @@ function reset() {
   if (ctx) ctx.close();
   engine = ctx = master = duck = echo = null;
   onAir = next = planned = null;
-  // nothing is being written any more: Next says again what it says before Tune in
+  // nothing is being written any more: Next says again what it says before Tune in, and the mobile-data question,
+  // which has no engine to answer to now, goes until the next Tune in asks it again
   show("next", "Written once you press play.");
+  $("data-ask").hidden = true;
 }
 
 $("tune").addEventListener("click", () => {
@@ -1205,6 +1213,7 @@ $("genres").addEventListener("toggle", () => genresWanted());
 $("genres-clear").addEventListener("click", everyGenre);
 $("data-yes").addEventListener("click", letSoundsCome);
 $("data-no").addEventListener("click", () => {
+  dataAnswer = "no";
   $("data-ask").hidden = true;
 });
 navigator.connection?.addEventListener?.("change", () => {

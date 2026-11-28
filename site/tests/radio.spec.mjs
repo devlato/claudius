@@ -156,6 +156,32 @@ test.describe("the radio", () => {
     }
   });
 
+  test("on mobile data, a start that fails takes the question away, and the next Tune in asks again", async ({ baseURL }) => {
+    test.setTimeout(300_000);
+    const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+    try {
+      const page = await b.newPage({ baseURL });
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "connection", { value: { type: "cellular", addEventListener() {} } });
+      });
+      // the engine's first start fails, as on a dropped connection; the next is let through
+      let asked = 0;
+      await page.route("**/studio/ludwie-engine_loader.js", (r) => (asked++ === 0 ? r.abort() : r.continue()));
+      await page.goto("/radio/?soon");
+      await page.locator("#tune").click();
+      await expect(page.locator("#status")).toContainText("could not start", { timeout: 60_000 });
+      await expect(page.locator("#data-ask"), "no question with no engine to answer to").toBeHidden();
+      // asked again on the next Tune in, which plays; a No takes the question away and the station plays on
+      await page.locator("#tune").click();
+      await expect(page.locator("#data-ask")).toBeVisible({ timeout: 60_000 });
+      await page.locator("#data-no").click();
+      await expect(page.locator("#data-ask")).toBeHidden();
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 120_000 });
+    } finally {
+      await b.close();
+    }
+  });
+
   test("tunes in after the list of genres could not be had", async ({ baseURL }) => {
     test.setTimeout(300_000);
     const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
