@@ -1298,7 +1298,7 @@ impl Studio {
         let tabs = egui::Frame::new().fill(theme::mix(PANEL, BG, 0.4)).inner_margin(Margin {
             left: 8,
             right: 8,
-            top: 4,
+            top: DOCK_TABS_TOP,
             bottom: 0,
         });
         tabs.show(ui, |ui| {
@@ -1308,7 +1308,7 @@ impl Studio {
                 let active = *chosen == tab;
                 let font = if active { theme::medium(13.0) } else { theme::prop(13.0) };
                 let galley = ui.painter().layout_no_wrap(tab.label().to_string(), font, TEXT.into());
-                let (rect, r) = ui.allocate_exact_size(vec2(galley.size().x + 28.0, 30.0), Sense::click());
+                let (rect, r) = ui.allocate_exact_size(vec2(galley.size().x + 28.0, DOCK_TAB_H), Sense::click());
                 let fill = if active {
                     PANEL.into()
                 } else if r.hovered() {
@@ -1897,6 +1897,10 @@ impl DoubleClick {
 const ARRANGEMENT_MIN: f32 = 220.0;
 /// the shortest a dock is drawn: its tabs and a row of what they show
 const DOCK_MIN: f32 = 120.0;
+/// the dock's row of tabs: the tabs, and the margin of its frame above them
+const DOCK_TAB_H: f32 = 30.0;
+const DOCK_TABS_TOP: i8 = 4;
+pub(crate) const DOCK_TAB_ROW: f32 = DOCK_TABS_TOP as f32 + DOCK_TAB_H;
 
 /// How tall the dock under the arrangement may be in `room` points, and how tall it is first: as tall as it is dragged,
 /// up to what leaves the arrangement the room it takes (`ARRANGEMENT_MIN`), and no shorter than a tab of it can be drawn;

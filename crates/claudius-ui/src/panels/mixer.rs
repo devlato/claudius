@@ -20,8 +20,14 @@ const MASTER_W: f32 = 122.0;
 /// dock's own, so that a strip stands whole in it and its fader takes what is left
 const STRIP_MIN_H: f32 = 186.0;
 
-/// the dock a strip stands whole in: a strip's height under the dock's tabs (their 34 points and the space below them)
-pub const DOCK_HEIGHT: f32 = STRIP_MIN_H + 42.0;
+/// the dock a strip stands whole in: a strip's height, and what the dock draws above and below it: its tabs
+/// (`app::DOCK_TAB_ROW`), the space under them, the page's margins and the dock's border
+pub const DOCK_HEIGHT: f32 = STRIP_MIN_H + crate::app::DOCK_TAB_ROW + SPACING + PAGE_MARGINS + BORDER;
+/// what `DOCK_HEIGHT` counts on, each as the studio draws it: the space between one thing and the next (the theme's),
+/// `page_frame`'s margins above and below, and the dock's border, a point above and below
+const SPACING: f32 = 6.0;
+const PAGE_MARGINS: f32 = 16.0;
+const BORDER: f32 = 2.0;
 
 /// the render's peak envelope at `t` in dB, and its average
 pub(crate) fn envelope_db(render: &RenderView, t: f64) -> Option<(f32, f32)> {
@@ -329,4 +335,21 @@ fn master(ui: &mut Ui, render: Option<&RenderView>, height: f32, live: Option<f3
             });
         })
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `DOCK_HEIGHT` counts the space the dock draws around a strip as the studio draws it, so that a whole strip shows
+    #[test]
+    fn the_dock_counts_the_space_it_draws_around_a_strip() {
+        let ctx = egui::Context::default();
+        theme::wear(&ctx, None, theme::Look::Dark);
+        for look in [egui::Theme::Dark, egui::Theme::Light] {
+            assert_eq!(ctx.style_of(look).spacing.item_spacing.y, SPACING, "the space under the dock's tabs");
+        }
+        assert_eq!(page_frame().inner_margin.sum().y, PAGE_MARGINS, "the page's margins above and below");
+        assert_eq!(DOCK_HEIGHT, STRIP_MIN_H + 58.0);
+    }
 }
