@@ -105,16 +105,29 @@ export function trim(x) {
 // Openverse's token endpoint, which turns a registered application's id and secret into a token for its searches
 const OPENVERSE_TOKEN = "https://api.openverse.org/v1/auth_tokens/token/";
 
-// the token this isolate holds, and until when (a little before it expires)
+// the token this isolate holds: for which application, and until when (a little before it expires)
 let token = null;
+// a token the endpoint refused: for which application, and until when the searches go anonymous without asking again
+let refused = null;
+// how long a refused token keeps the searches anonymous before the endpoint is asked again
+const REFUSED_MS = 10 * 60 * 1000;
 
 /** A token for Openverse's API, from the application's id and secret (the Worker's secrets OPENVERSE_CLIENT_ID and
  *  OPENVERSE_CLIENT_SECRET), kept until shortly before it expires: a registered application searches at its own rate,
  *  where an anonymous one shares a small quota with everyone the edge asks for. None without the secrets, or when the
- *  endpoint will not give one, and the search goes anonymous as before. */
+ *  endpoint will not give one: the search goes anonymous as before, the log says why, and the endpoint is asked again
+ *  only after `REFUSED_MS`. */
 async function bearer(env) {
-  if (!env?.OPENVERSE_CLIENT_ID || !env?.OPENVERSE_CLIENT_SECRET) return null;
-  if (token && Date.now() < token.until) return token.value;
+  const id = env?.OPENVERSE_CLIENT_ID;
+  if (!id || !env?.OPENVERSE_CLIENT_SECRET) return null;
+  if (token?.id === id && Date.now() < token.until) return token.value;
+  if (refused?.id === id && Date.now() < refused.until) return null;
+  const refuse = (why) => {
+    // the Worker's log says why it searches anonymously (wrangler tail, or the Workers logs)
+    console.error(`openverse gave no token: ${why}`);
+    refused = { id, until: Date.now() + REFUSED_MS };
+    return null;
+  };
   try {
     const r = await fetch(OPENVERSE_TOKEN, {
       method: "POST",
@@ -125,15 +138,23 @@ async function bearer(env) {
         client_secret: env.OPENVERSE_CLIENT_SECRET,
       }).toString(),
     });
-    if (!r.ok) return null;
+    if (!r.ok) return refuse(`its token endpoint answered ${r.status}`);
     const t = await r.json();
-    if (typeof t.access_token !== "string") return null;
+    if (typeof t.access_token !== "string") return refuse("its answer held none");
     const life = Math.max(60, Number(t.expires_in) || 3600);
-    token = { value: t.access_token, until: Date.now() + (life - 300) * 1000 };
+    token = { id, value: t.access_token, until: Date.now() + (life - 300) * 1000 };
     return token.value;
-  } catch {
-    return null;
+  } catch (e) {
+    return refuse(`its token endpoint failed: ${e}`);
   }
+}
+
+/** what Openverse said of the quota a search used (its x-ratelimit-* headers), and whether the search went as the site's
+ *  registered application or anonymously, for whoever looks into a search the library turned down */
+function quota(r, key) {
+  const out = { "x-library-auth": key ? "registered" : "anonymous" };
+  for (const [name, value] of r.headers) if (name.startsWith("x-ratelimit-")) out[name] = value;
+  return out;
 }
 
 async function search(q, env) {
@@ -149,7 +170,9 @@ async function search(q, env) {
   const key = await bearer(env);
   if (key) headers.authorization = `Bearer ${key}`;
   const r = await fetch(up, { headers });
-  if (r.status === 429) return plain("the library is busy: try again in a minute", 503, { "retry-after": "60" });
+  if (r.status === 429) {
+    return plain("the library is busy: try again in a minute", 503, { "retry-after": "60", ...quota(r, key) });
+  }
   if (!r.ok) return plain(`the library answered ${r.status}`, 502);
   const results = ((await r.json()).results ?? []).map(trim).filter(Boolean);
   return new Response(JSON.stringify({ results }), {
@@ -157,6 +180,7 @@ async function search(q, env) {
       "content-type": "application/json",
       "cache-control": `public, max-age=${DAY}`,
       "x-content-type-options": "nosniff",
+      "x-library-auth": key ? "registered" : "anonymous",
     },
   });
 }

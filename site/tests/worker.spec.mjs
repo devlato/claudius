@@ -219,6 +219,7 @@ test.describe("the samples Worker", () => {
         for (const q of ["registered%20one", "registered%20two"]) {
           const r = await get(`/studio/samples/search?q=${q}`, undefined, env);
           expect(r.status).toBe(200);
+          expect(r.headers.get("x-library-auth")).toBe("registered");
         }
       },
     );
@@ -229,13 +230,46 @@ test.describe("the samples Worker", () => {
     for (const s of searches) expect(s.headers.get("authorization")).toBe("Bearer tok-1");
   });
 
-  test("says the library is busy when Openverse limits it", async () => {
+  test("searches anonymously when Openverse refuses the token, says so, logs why, and asks again only later", async () => {
+    // another application than the test above's, whose token this isolate holds
+    const env = { OPENVERSE_CLIENT_ID: "refused-id", OPENVERSE_CLIENT_SECRET: "the-secret" };
+    const logged = [];
+    const error = console.error;
+    console.error = (line) => logged.push(String(line));
+    try {
+      const asked = await upstream(
+        (url) =>
+          url.endsWith("/auth_tokens/token/") ? new Response("unverified", { status: 401 }) : Response.json({ results: [FOUND] }),
+        async () => {
+          for (const q of ["refused%20one", "refused%20two"]) {
+            const r = await get(`/studio/samples/search?q=${q}`, undefined, env);
+            expect(r.status).toBe(200);
+            expect(r.headers.get("x-library-auth")).toBe("anonymous");
+          }
+        },
+      );
+      const tokens = asked.filter((a) => a.url.endsWith("/auth_tokens/token/"));
+      expect(tokens, "asked once, not again for each search").toHaveLength(1);
+      for (const s of asked.filter((a) => a.url.startsWith("https://api.openverse.org/v1/audio/"))) {
+        expect(s.headers.get("authorization")).toBeNull();
+      }
+      expect(logged).toContain("openverse gave no token: its token endpoint answered 401");
+    } finally {
+      console.error = error;
+    }
+  });
+
+  test("says the library is busy when Openverse limits it, and which of its quotas the search used", async () => {
+    const limited = { "x-ratelimit-limit-anon_burst": "100/min", "x-ratelimit-available-anon_burst": "0" };
     await upstream(
-      () => new Response("slow down", { status: 429 }),
+      () => new Response("slow down", { status: 429, headers: limited }),
       async () => {
         const r = await get("/studio/samples/search?q=vinyl%20crackle");
         expect(r.status).toBe(503);
         expect(r.headers.get("retry-after")).toBe("60");
+        expect(r.headers.get("x-library-auth")).toBe("anonymous");
+        expect(r.headers.get("x-ratelimit-available-anon_burst")).toBe("0");
+        expect(r.headers.get("x-ratelimit-limit-anon_burst")).toBe("100/min");
       },
     );
   });
