@@ -132,7 +132,8 @@ pub struct Import {
     /// the search's recording to use now, by its place in the list, as its Choose button chooses it (a scripted run's
     /// `import:use:<n>`)
     pub use_nth: Option<usize>,
-    /// the first recording the search offers to be taken up once it is listed (+ Track's Sampled)
+    /// the first recording the search offers to be taken up once it is listed (+ Track's Sampled), until another search,
+    /// a recording dropped in or chosen, or the window closing (`forget_sampled`)
     take_first: bool,
     /// a piece to hear now, by its id, treated or as it was cut, as its button plays it (a scripted run's
     /// `import:hear:<n>[:treated]`)
@@ -227,6 +228,7 @@ struct Mark {
 impl Import {
     /// a recording dropped on the studio or chosen, read, to add: what claudius hears in it is asked for at once
     pub fn holds(&mut self, file: Picked) {
+        self.forget_sampled();
         let file = Arc::new(file);
         (self.file, self.hit, self.open, self.said, self.browse) = (Some(file.clone()), None, true, None, false);
         self.heard_anew(file);
@@ -294,6 +296,7 @@ impl Import {
     /// the window open, searching the libraries for `words`, as its Search button searches them (the "+ Track"
     /// menu's search, a scripted run's `import:search:<words>`)
     pub fn search_for(&mut self, words: &str) {
+        self.forget_sampled();
         (self.open, self.browse) = (true, true);
         self.query = words.to_string();
         (self.search, self.searching, self.hits) = (Some(self.query.clone()), true, None);
@@ -304,6 +307,12 @@ impl Import {
     pub fn sample_for(&mut self, words: &str, how: &'static str) {
         self.search_for(words);
         (self.how, self.take_first) = (how, true);
+    }
+
+    /// what + Track's Sampled asked for is no longer wanted: the person searched or brought a recording themselves, or
+    /// closed the window, so its search's first find is not taken up when it comes
+    fn forget_sampled(&mut self) {
+        (self.take_first, self.use_nth) = (false, None);
     }
 
     /// the first recording a search offered, taken up once it is listed, when + Track's Sampled asked for one
@@ -1004,6 +1013,7 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     if !open || cancel {
         let im = &mut cx.view.import;
         im.open = false;
+        im.forget_sampled();
         if let Some(player) = im.player.as_mut() {
             player.stop();
         }
@@ -1366,6 +1376,7 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
     if !open || cancel || im.kept {
         if im.kept || !open {
             im.open = false;
+            im.forget_sampled();
         }
         im.sample_afresh(false);
         if let Some(player) = im.player.as_mut() {
@@ -1740,5 +1751,25 @@ mod tests {
         im.hits = Some(Ok(vec![hit("freesound:3")]));
         im.took_first();
         assert_eq!(im.use_nth, None, "a later search by hand is the person's to choose from");
+        // asked for, then searched by hand before anything was listed: the hand search's finds are the person's
+        im.sample_for("funk drum break", "pieces");
+        im.search_for("rain on a window");
+        im.hits = Some(Ok(vec![hit("freesound:4")]));
+        im.took_first();
+        assert_eq!(im.use_nth, None, "a search by hand takes nothing up");
+        // asked for, then a recording dropped in: the window keeps the recording, and the search's first find stays
+        // unchosen
+        im.sample_for("funk drum break", "pieces");
+        im.holds(Picked { name: "take.wav".into(), bytes: vec![0; 4], folder: None });
+        im.hits = Some(Ok(vec![hit("freesound:5")]));
+        im.took_first();
+        assert!(im.use_nth.is_none() && im.file.is_some(), "the dropped recording stays held");
+        // asked for, then the window closed before the search answered
+        im.sample_for("funk drum break", "pieces");
+        im.forget_sampled();
+        im.open = true;
+        im.hits = Some(Ok(vec![hit("freesound:6")]));
+        im.took_first();
+        assert_eq!(im.use_nth, None, "nothing is taken up in a window opened again");
     }
 }
