@@ -576,7 +576,11 @@ a few instruments fetches 1 to 4 MB. A page served without them (`cargo xtask si
 
 Beside them the site serves the fuller editions of the same packs from `/studio/packs-more/` (`WEB_MORE` in
 `xtask/src/site.rs`): every instrument of VSCO 2, VCSL, FreePats, the E-Pianos and the acoustic kit, the Splendid
-grand and the light piano, 163 instruments in all against the 99 the demo starts with. The engine fetches them once its
+grand and the light piano, 163 instruments in all against the 99 the demo starts with, and the electric guitar and the
+two basses again. These editions keep up to three takes of each hit (`--takes 3`: round robins, else the takes a pack
+plays by chance), played in turn as the pack plays them, where the start keeps one: after the first song the acoustic
+kit, the guitar and the basses play a recording of their own at each hit, as the app plays them, rather than one
+recording at every hit, which is what a cheap sampled instrument sounds like. The engine fetches them once its
 first song has rendered (`more` in `crates/ludwie-web/src/worker.rs`), one pack's index after another, and hands
 each to `ludwie_packs::provide` in place of the smaller pack of its name: the songs after the first draw on them, and
 the demo starts as quickly as before. Their files come as a song plays them. The engine tells the page how many

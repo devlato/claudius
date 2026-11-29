@@ -257,7 +257,9 @@ const WEB_INSTRUMENTS: &[&str] = &[
 /// Every instrument of the packs above the site may pass on that has more than the demo starts with (`pack:*`, and an
 /// instrument above with the names it also answers to): the engine fetches these packs once its first song has
 /// rendered and hands each over in place of the smaller one of its name, so that each later song draws on more
-/// instruments while the demo starts as quickly as before. CC0, public domain or CC BY, as the ones above; not the
+/// instruments while the demo starts as quickly as before. These editions keep up to `WEB_MORE_TAKES` takes of each
+/// hit, where the start keeps one: the acoustic kit, the guitar and the basses then play a recording of their own at
+/// each hit, as the app plays them, rather than one recording at every hit. CC0, public domain or CC BY, as the ones above; not the
 /// TR-909's or jRhodes' (their licences forbid passing them on), nor the packs whose terms are unknown (Dirt-Samples,
 /// tidal-drum-machines) or share-alike (the mridangam).
 const WEB_MORE: &[&str] = &[
@@ -269,7 +271,13 @@ const WEB_MORE: &[&str] = &[
     "muldjord:*",
     "splendid:*",
     "piano-lite:*",
+    "emilyguitar:*",
+    "growlybass:*",
+    "doublebass:*",
 ];
+
+/// how many takes of each hit the editions the demo fetches after its first song keep (`WEB_MORE`)
+const WEB_MORE_TAKES: &str = "3";
 
 /// The demo's instruments, as `ludwie-packs web` keeps them for a browser (a few seconds of a note every few
 /// semitones, as Ogg Vorbis), in `out` (what the demo starts with, `/studio/packs`) and beside it in `packs-more` (what
@@ -285,8 +293,11 @@ fn web_packs(sh: &Shell, out: &Path) -> Result<()> {
     cmd!(sh, "cargo run --locked --release -p ludwie-packs --features {features} -- web {out} /studio/packs {WEB_INSTRUMENTS...}")
         .run()?;
     let more = out.with_file_name("packs-more");
-    cmd!(sh, "cargo run --locked --release -p ludwie-packs --features {features} -- web {more} /studio/packs-more {WEB_MORE...}")
-        .run()?;
+    cmd!(
+        sh,
+        "cargo run --locked --release -p ludwie-packs --features {features} -- web {more} /studio/packs-more {WEB_MORE...} --takes {WEB_MORE_TAKES}"
+    )
+    .run()?;
     Ok(())
 }
 
