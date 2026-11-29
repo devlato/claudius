@@ -128,8 +128,11 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
                 );
             });
             let what = match &genre {
-                Some(g) => format!("Send claudius' version and the song's genre ({}) with it", super::genre_words(g)),
-                None => "Send claudius' version with it".to_string(),
+                Some(g) => format!(
+                    "Send claudius' version, your system and the song's genre ({}) with it",
+                    super::genre_words(g)
+                ),
+                None => "Send claudius' version and your system with it".to_string(),
             };
             let mut with = !f.leave_out;
             if ui.checkbox(&mut with, what).changed() {

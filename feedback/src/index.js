@@ -14,13 +14,16 @@ const FIELDS = new Set(["v", "text", "contact", "version", "os", "where", "song"
 /** the pages that may send it from a browser */
 const ORIGINS = new Set(["https://claudius.devlato.com"]);
 
+/** how many characters `s` holds as claudius counts them (Unicode scalar values): an emoji is one, not two */
+const chars = (s) => [...s].length;
+
 /** whether `m` is a message claudius sends: its text, and nothing it does not know */
 function valid(m) {
   if (m === null || typeof m !== "object" || Array.isArray(m) || m.v !== 1) return false;
   if (!Object.keys(m).every((k) => FIELDS.has(k))) return false;
-  if (typeof m.text !== "string" || m.text.trim().length < 1 || m.text.length > 4000) return false;
+  if (typeof m.text !== "string" || m.text.trim().length < 1 || chars(m.text) > 4000) return false;
   if (!PLACES.has(m.where)) return false;
-  if (m.contact !== undefined && (typeof m.contact !== "string" || m.contact.length > 200)) return false;
+  if (m.contact !== undefined && (typeof m.contact !== "string" || chars(m.contact) > 200)) return false;
   if (m.version !== undefined && (typeof m.version !== "string" || !VERSION.test(m.version))) return false;
   if (m.os !== undefined && !OS.has(m.os)) return false;
   if (m.song !== undefined && (typeof m.song !== "string" || m.song.length > 200 || !GENRE.test(m.song))) return false;
@@ -46,8 +49,10 @@ export default {
       const { success } = await env.LIMIT.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
       if (!success) return new Response("too many at once: try again in a minute\n", { status: 429, headers: cors });
     }
+    // room for any message claudius sends (4000 characters and a 200 of where to answer, each up to two UTF-16 units,
+    // and JSON's escapes), and no more
     const text = await request.text();
-    if (text.length > 6000) {
+    if (text.length > 32768) {
       return new Response("too large\n", { status: 413, headers: cors });
     }
     let m;
