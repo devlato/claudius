@@ -1740,8 +1740,11 @@ impl Studio {
     async fn export(&self, Parameters(a): Parameters<ExportArgs>) -> Result<String, String> {
         let me = self.clone();
         self.bounded("`export`".into(), async move {
+            // a project file plays nothing, so the project alone needs no render; audio formats need the song heard as
+            // it is now
+            let audio = a.formats.iter().any(|f| !f.trim().eq_ignore_ascii_case(crate::app::PROJECT_FORMAT));
             let st = me.b.state().await?;
-            if st.render.as_ref().is_none_or(|r| r.version < st.song_version) {
+            if audio && st.render.as_ref().is_none_or(|r| r.version < st.song_version) {
                 me.heard(false).await?;
             }
             let r = me.b.command(Command::Export { formats: a.formats, path: a.path }).await?;

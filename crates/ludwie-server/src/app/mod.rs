@@ -32,7 +32,7 @@ mod voice;
 
 pub(crate) use phone::{Running, Take};
 
-pub use commands::{MAX_PROJECT, analysis_text};
+pub use commands::{MAX_PROJECT, PROJECT_FORMAT, analysis_text};
 pub(crate) use commands::{Remade, RemakeAsk, groove_name, sampling};
 pub use release::{MAX_ARTWORK, report_lines};
 pub use takes::{MAX_TAKE, TakeSent};

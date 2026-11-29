@@ -23,7 +23,8 @@ The files are named after the song's title; when two share an extension, the lat
 In the studio, the **Export** menu in the toolbar downloads the latest render in any of the formats below, as a file
 named after the song (the app asks where to save it, a browser downloads it); formats this machine cannot write are
 greyed out, and say why. An assistant has the `export`
-tool, which writes into the song's folder (or a `path`), rendering first when the song changed since its last render:
+tool, which writes into the song's folder (or a `path`), rendering first when the song changed since its last render
+(`"project"` alone, the song as a project file, needs no render):
 
 ```json
 {"formats": ["mp3", "wav:16", "opus"]}

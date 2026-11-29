@@ -809,6 +809,52 @@ async fn a_song_goes_out_as_a_project_file_by_command_and_as_a_download() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// An assistant's `export` of the project alone writes it at once and renders nothing: a project file plays nothing
+/// (Bugbot on #480: it waited for a whole render, and failed with it).
+#[tokio::test(flavor = "multi_thread")]
+async fn an_assistants_project_export_renders_nothing() {
+    let app = quiet();
+    let new = Command::NewSong {
+        genre: "techno".into(),
+        seed: Some(5),
+        bpm: None,
+        key: None,
+        loops: false,
+        sampled: None,
+        sample_search: None,
+        complexity: None,
+    };
+    assert!(app.command(new).ok);
+    assert!(app.state().render.is_none(), "a quiet session renders only when asked");
+    let router = http::router(app.clone(), &Options::default());
+    let mcp = |body: serde_json::Value, session: Option<&str>| {
+        let mut r = Request::post("/mcp")
+            .header(header::HOST, "127.0.0.1:7878")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::ACCEPT, "application/json, text/event-stream");
+        if let Some(s) = session {
+            r = r.header("mcp-session-id", s);
+        }
+        r.body(Body::from(body.to_string())).unwrap()
+    };
+    let init = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}});
+    let (_, h, _) = call(&router, mcp(init, None)).await;
+    let session = h.get("mcp-session-id").and_then(|v| v.to_str().ok()).map(String::from);
+    let sid = session.as_deref();
+    call(&router, mcp(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), sid)).await;
+
+    let dir = std::env::temp_dir().join(format!("ludwie-mcp-project-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let args = serde_json::json!({"formats": ["project"], "path": dir.display().to_string()});
+    let req = serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "export", "arguments": args}});
+    let (_, _, b) = call(&router, mcp(req, sid)).await;
+    let r = sse_json(&b);
+    let text = r["result"]["content"][0]["text"].as_str().unwrap_or_default();
+    assert!(r["result"]["isError"] != true && text.contains("wrote the project file"), "{b}");
+    assert!(app.state().render.is_none(), "nothing rendered for a project file");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// a square cover with hard edges, as a PNG
 fn cover(side: u32) -> Vec<u8> {
     let img = image::RgbImage::from_fn(side, side, |x, y| {
