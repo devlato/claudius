@@ -78,7 +78,10 @@ pub fn router(app: Arc<App>, o: &Options) -> Router {
         )
         .route("/api/release/preview.png", get(artwork_preview))
         .route("/api/takes", post(add_take).layer(DefaultBodyLimit::max(crate::app::MAX_TAKE)))
-        .route("/api/project", post(open_project).layer(DefaultBodyLimit::max(crate::app::MAX_PROJECT)))
+        .route(
+            "/api/project",
+            get(project_file).post(open_project).layer(DefaultBodyLimit::max(crate::app::MAX_PROJECT)),
+        )
         .route("/api/pitch-check", post(pitch_check).layer(DefaultBodyLimit::max(crate::app::MAX_TAKE)))
         .route("/api/hear", post(hear).layer(DefaultBodyLimit::max(MAX_HEARD)))
         .route("/api/groove", post(groove).layer(DefaultBodyLimit::max(crate::app::MAX_TAKE)))
@@ -683,6 +686,30 @@ async fn open_project(
         .await
         .unwrap_or_else(|e| claudius_api::Reply { ok: false, message: format!("internal error: {e}"), version: 0 });
     Json(reply).into_response()
+}
+
+/// The open song as a project file (`App::project_file`), to carry on with in claudius anywhere. What stayed out of
+/// it (Apple loops, a pack's sounds, files this computer no longer has) is said in `X-Claudius-Note`.
+async fn project_file(State(c): State<Ctx>) -> Response {
+    let app = c.app.clone();
+    match tokio::task::spawn_blocking(move || app.project_file()).await {
+        Ok(Ok((name, packed))) => {
+            let note = packed.note();
+            let mut r = Body::from(packed.bytes).into_response();
+            let h = r.headers_mut();
+            h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
+            if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"{name}\"")) {
+                h.insert(header::CONTENT_DISPOSITION, v);
+            }
+            if let Some(v) = note.and_then(|n| HeaderValue::from_str(&n).ok()) {
+                h.insert("x-claudius-note", v);
+            }
+            r
+        }
+        Ok(Err(e)) if e.starts_with("no song") => (StatusCode::NOT_FOUND, e).into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("internal error: {e}")).into_response(),
+    }
 }
 
 #[derive(Deserialize)]

@@ -505,6 +505,8 @@ pub struct View {
     pub toast: Option<Toast>,
     /// a download asked for, handed over once a render of the song as it was then is here
     pub download: Option<Download>,
+    /// the song as a project file asked for (Export's Project file), which needs no render (`Backend::project_file`)
+    pub project_file: bool,
     /// the script reference (markdown from `/api/reference`), its window, and whether it is on its way
     pub reference: Option<String>,
     pub reference_open: bool,
@@ -630,6 +632,7 @@ impl Default for View {
             chip_edit: String::new(),
             toast: None,
             download: None,
+            project_file: false,
             reference: None,
             reference_open: false,
             reference_loading: false,

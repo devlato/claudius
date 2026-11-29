@@ -118,6 +118,27 @@ impl App {
         s.release.as_mut()
     }
 
+    /// The open song as a project file to carry on with in claudius anywhere (`song::pack_song`): the files it plays,
+    /// and its release once something was given for it (or it was read from its release.json). The file's name, after
+    /// the song, and what was packed.
+    pub fn project_file(&self) -> Result<(String, song::Packed), String> {
+        let (bp, folder, release) = {
+            let mut s = self.lock();
+            let bp = s.bp.clone().ok_or_else(|| "no song yet: make one first".to_string())?;
+            let folder = s.folder.clone();
+            let release = self.prepared(&mut s).filter(|p| p.given).map(|p| (p.details.clone(), p.artwork.clone()));
+            (bp, folder, release)
+        };
+        let release = release.as_ref().map(|(d, a)| (d, a.as_ref().map(|a| a.as_slice())));
+        let packed =
+            song::pack_song(&bp, folder.as_deref(), release).map_err(|e| format!("cannot pack the song: {e:#}"))?;
+        let stem = match song::slug(&bp.title) {
+            s if s.is_empty() => "song".to_string(),
+            s => s,
+        };
+        Ok((format!("{stem}.{}", song::PROJECT_EXTENSION), packed))
+    }
+
     pub(super) fn release_view(&self, s: &mut Session) -> Option<ReleaseView> {
         let title = s.bp.as_ref()?.title.clone();
         let p = self.prepared(s)?;

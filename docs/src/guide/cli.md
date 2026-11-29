@@ -231,17 +231,21 @@ prints the analysis (as `analyze` does) and the new song.
 ### `claudius export`
 
 Writes a song's master in other formats: WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus and Ogg Vorbis.
-[Exporting](export.md) has every format and what each is for.
+[Exporting](export.md) has every format and what each is for. `-f project` writes a song folder as a project file
+instead, a `.claudius` to open in claudius anywhere: the song, the recordings it plays, and its release (the
+`release.json` and the cover) when it has one. It needs no render. Apple loops and a pack's sounds stay out of it, as
+their licences ask, and claudius says so: a computer that has them plays them.
 
 ```sh
 claudius export out/deep_house-liquid-avenue-21 -f mp3,flac,wav:16
 claudius export ~/Music/mix.wav -f opus:96 -o ~/Desktop/mix.opus
+claudius export ~/Music/claudius/house-glass-garden-12 -f project -o ~/Desktop
 ```
 
 | flag | default | what it does |
 |---|---|---|
 | `<song>` | | a song folder (its `song.wav`) or any audio file |
-| `-f`, `--format` | | `format[:quality][@rate]`, repeated or comma-separated: `mp3`, `mp3:v0`, `wav:16`, `flac`, `aac`, `opus:96` |
+| `-f`, `--format` | | `format[:quality][@rate]`, repeated or comma-separated: `mp3`, `mp3:v0`, `wav:16`, `flac`, `aac`, `opus:96`; or `project` |
 | `-o`, `--out` | the song's folder | the file to write for one format, or the folder for several |
 | `--title`, `--artist`, `--album` | the song's title | the tags the files carry; the files are named after the title |
 | `--list` | | lists the formats, and any this machine cannot write |

@@ -430,7 +430,8 @@ pub struct SaveArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ExportArgs {
-    /// the formats to write, each format[:quality][@rate]: "mp3", "mp3:v0", "wav:16", "flac", "aac", "opus:96"
+    /// the formats to write, each format[:quality][@rate]: "mp3", "mp3:v0", "wav:16", "flac", "aac", "opus:96"; or
+    /// "project", the song itself as a .claudius project file
     pub formats: Vec<String>,
     /// folder to write into (default: the song's folder, Music/claudius/<genre>-<title>-<seed>)
     #[serde(default)]
@@ -1710,7 +1711,7 @@ impl Studio {
     }
 
     #[tool(
-        description = "Export the song as audio files: wav (24-bit, 48 kHz), wav:16 (CD: 16-bit, 44.1 kHz), wav:32 (float), aiff, flac, flac:16, alac (Apple Lossless), mp3 (320 kbps), mp3:v0, mp3:192, mp3:128, aac (256 kbps .m4a), opus (160 kbps, the smallest for the web), opus:96, ogg (Vorbis). Each is format[:quality][@rate]. Writes them into the song's folder (or path), named after the song, rendering first when the song changed since its last render."
+        description = "Export the song as audio files: wav (24-bit, 48 kHz), wav:16 (CD: 16-bit, 44.1 kHz), wav:32 (float), aiff, flac, flac:16, alac (Apple Lossless), mp3 (320 kbps), mp3:v0, mp3:192, mp3:128, aac (256 kbps .m4a), opus (160 kbps, the smallest for the web), opus:96, ogg (Vorbis). Each is format[:quality][@rate]. Writes them into the song's folder (or path), named after the song, rendering first when the song changed since its last render. `project` writes the song itself as a .claudius project file to open in claudius anywhere: the song, the recordings it plays and its release (Publish's details and cover), with no render; Apple loops and a pack's sounds stay out of it, as their licences ask, and the answer says so."
     )]
     async fn export(&self, Parameters(a): Parameters<ExportArgs>) -> Result<String, String> {
         let me = self.clone();

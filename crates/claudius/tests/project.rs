@@ -160,3 +160,72 @@ fn a_project_brings_its_release_and_keeps_artwork_only_from_inside_itself() {
         assert_eq!(publish::from_project(&held).map(|(_, a)| a), Some(None), "{outside}");
     }
 }
+
+/// what a free library said of a recording, as a sample's `.json` beside it keeps it
+fn found(title: &str) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({"id": "1", "source": "openverse", "provider": "freesound", "title": title,
+        "creator": "someone", "licence": "by", "licence_name": "CC BY 4.0", "page": "https://freesound.org/s/1/",
+        "licence_url": "https://creativecommons.org/licenses/by/4.0/", "audio": "", "filetype": "flac", "seconds": 0.1}))
+    .unwrap()
+}
+
+#[test]
+fn a_song_packs_the_files_it_plays_and_leaves_a_packs_where_it_is() {
+    let mut bp = sampled();
+    let dir = scratch("pack");
+    let write = |rel: &str, bytes: &[u8]| {
+        let f = dir.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, bytes).unwrap();
+        f
+    };
+    // the kick as the song names it, beside its folder; a take with what it was cut from; another file of the kick's
+    // name; a pack's file; and one this computer no longer has
+    write("samples/drums/kick.flac", &tone());
+    write("samples/drums/kick.flac.json", &found("Amen break"));
+    let take = write("takes/vox.flac", &tone());
+    write("takes/vox.flac.sources.json", b"{}");
+    let other = write("elsewhere/kick.flac", &tone());
+    let pack = claudius_packs::packs_dir().join("somepack/hit.wav");
+    std::fs::create_dir_all(pack.parent().unwrap()).unwrap();
+    std::fs::write(&pack, tone()).unwrap();
+    let gone = dir.join("gone/away.wav");
+    let sample = |p: &std::path::Path| Sound::Sample {
+        path: p.display().to_string(),
+        root: 60,
+        start: 0.0,
+        end: None,
+        label: "x".into(),
+    };
+    (bp.drums[1].sound, bp.drums[2].sound, bp.drums[3].sound) = (sample(&take), sample(&pack), sample(&gone));
+    bp.parts[0].sound = sample(&other);
+    let r = publish::Release { artist: "Mira".into(), ..Default::default() };
+
+    let packed = song::pack_song(&bp, Some(&dir), Some((&r, Some(b"\x89PNG\r\n\x1a\n cover")))).unwrap();
+    assert_eq!((packed.theirs.clone(), packed.missing.clone()), (vec![pack.clone()], vec![gone.clone()]));
+    let note = packed.note().unwrap();
+    assert!(note.contains("1 pack sound stays out of the file, as its licence asks"), "{note}");
+    assert!(note.contains("1 file it plays is not on this computer"), "{note}");
+    let (opened, held) = song::read_project(&packed.bytes, "song.claudius").unwrap();
+    let path = |s: &Sound| match s {
+        Sound::Sample { path, .. } => path.clone(),
+        _ => panic!("a sample"),
+    };
+    assert_eq!(path(&opened.drums[0].sound), "samples/kick.flac", "the kick, by its name");
+    assert_eq!(path(&opened.parts[0].sound), "samples/kick-2.flac", "another file of its name, beside it");
+    assert_eq!(path(&opened.drums[1].sound), "takes/vox.flac", "a take among the takes");
+    assert_eq!(path(&opened.drums[2].sound), pack.display().to_string(), "a pack's file where it is");
+    assert_eq!(path(&opened.drums[3].sound), gone.display().to_string(), "one gone, named as it was");
+    for f in ["samples/kick.flac", "samples/kick.flac.json", "samples/kick-2.flac", "takes/vox.flac"] {
+        assert!(held.contains_key(f), "{f} in {:?}", held.keys());
+    }
+    assert!(held.contains_key("takes/vox.flac.sources.json"), "what the take was cut from, beside it");
+    let credits = String::from_utf8(held["credits.txt"].clone()).unwrap();
+    assert!(credits.contains("Amen break"), "{credits}");
+    assert_eq!(publish::from_project(&held).map(|(r, a)| (r.artist, a.is_some())), Some(("Mira".into(), true)));
+    // and it opens as a song folder that plays what it holds
+    let songs = scratch("pack-open");
+    let opened_dir = song::unpack_project(&packed.bytes, "Packed.claudius", &songs).unwrap();
+    assert!(opened_dir.join("takes/vox.flac").is_file() && opened_dir.join("samples/kick-2.flac").is_file());
+    std::fs::remove_file(&pack).ok();
+}

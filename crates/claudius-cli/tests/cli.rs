@@ -120,16 +120,36 @@ fn make_writes_a_song_folder() {
         assert!((secs(&d) - secs(&master)).abs() < 0.1, "{}: {} s for {} s", f.display(), secs(&d), secs(&master));
     }
     std::fs::remove_dir_all(&exported).ok();
+
+    // and the song itself as a project file, which needs no render
+    let packed = temp_dir("export-project");
+    claudius()
+        .arg("export")
+        .arg(&dir)
+        .args(["-f", "project", "--out"])
+        .arg(&packed)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("to open in claudius"));
+    let files: Vec<_> = std::fs::read_dir(&packed).unwrap().flatten().map(|e| e.path()).collect();
+    assert!(
+        matches!(files.as_slice(), [f] if f.extension().is_some_and(|e| e == "claudius")),
+        "one project file: {files:?}"
+    );
+    let (bp, held) = claudius::song::read_project(&std::fs::read(&files[0]).unwrap(), "song.claudius").unwrap();
+    assert!(held.contains_key("blueprint.json") && held.contains_key("song.rhai"), "{:?}", held.keys());
+    assert_eq!(bp.genre, "techno");
+    std::fs::remove_dir_all(&packed).ok();
     std::fs::remove_dir_all(&out).ok();
 }
 
 #[test]
 fn export_lists_its_formats_and_explains_bad_ones() {
-    claudius()
-        .args(["export", "--list"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("flac:16    FLAC, 16-bit, 44.1 kHz").and(predicate::str::contains("opus")));
+    claudius().args(["export", "--list"]).assert().success().stdout(
+        predicate::str::contains("flac:16    FLAC, 16-bit, 44.1 kHz")
+            .and(predicate::str::contains("opus"))
+            .and(predicate::str::contains("and project")),
+    );
     let dir = temp_dir("export-bad");
     claudius()
         .arg("export")

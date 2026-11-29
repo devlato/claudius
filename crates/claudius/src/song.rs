@@ -147,6 +147,141 @@ pub fn pack_project(bp: &Blueprint, files: &[(String, Vec<u8>)]) -> Result<Vec<u
     Ok(zip.finish()?.into_inner())
 }
 
+/// A song packed as a project file (`pack_song`), and what it plays that stayed where it is.
+#[derive(Debug)]
+pub struct Packed {
+    /// the project file
+    pub bytes: Vec<u8>,
+    /// the files it plays that are another's to give, which the project names where they are: a pack's (claudius
+    /// finds them in the packs installed where it is opened) and Apple's loops (Apple's licence lets a song use them,
+    /// not hand them on as files); a computer that has them plays them
+    pub theirs: Vec<PathBuf>,
+    /// the files it plays that this computer does not have (moved or deleted since), named as they were
+    pub missing: Vec<PathBuf>,
+}
+
+impl Packed {
+    /// What stayed out of the file, in a sentence for the person; None when everything went in.
+    pub fn note(&self) -> Option<String> {
+        let count = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let apple =
+            self.theirs.iter().filter(|p| crate::config::APPLE_LOOP_DIRS.iter().any(|d| p.starts_with(d))).count();
+        let packs = self.theirs.len() - apple;
+        let theirs: Vec<String> = [(apple, "Apple loop", "Apple loops"), (packs, "pack sound", "pack sounds")]
+            .into_iter()
+            .filter(|(n, ..)| *n > 0)
+            .map(|(n, one, many)| count(n, one, many))
+            .collect();
+        let mut said = Vec::new();
+        if !theirs.is_empty() {
+            let (verb, licence, them) = match self.theirs.len() {
+                1 => ("stays", "its licence asks", "it"),
+                _ => ("stay", "their licences ask", "them"),
+            };
+            said.push(format!(
+                "{} {verb} out of the file, as {licence}: a computer that has {them} plays {them}",
+                theirs.join(" and ")
+            ));
+        }
+        if !self.missing.is_empty() {
+            let n = self.missing.len();
+            said.push(format!(
+                "{} it plays {} not on this computer, so the song opens without {}",
+                count(n, "file", "files"),
+                if n == 1 { "is" } else { "are" },
+                if n == 1 { "it" } else { "them" }
+            ));
+        }
+        (!said.is_empty()).then(|| said.join("; "))
+    }
+}
+
+/// A song as a project file to carry on with in claudius anywhere (`pack_project`), from the files it plays on this
+/// computer. Each file it plays (a take, a recording gathered online, a sample of the person's own; a path relative to
+/// `folder` read there) goes in under `takes/` (a take's) or `samples/`, by its name, with what it was cut from beside it
+/// (its `.json` and `.sources.json`), and the song plays it from there. Files another's to give stay where they are
+/// (`Packed::theirs`). The credits for what it plays go in as `credits.txt`, and `release`, its details and the
+/// artwork as the file itself, as `publish::project_files` puts them.
+pub fn pack_song(
+    bp: &Blueprint,
+    folder: Option<&Path>,
+    release: Option<(&crate::publish::Release, Option<&[u8]>)>,
+) -> Result<Packed> {
+    // the song with each path it names from its folder read there: what it plays, and what credits it
+    let mut song = bp.clone();
+    if let Some(f) = folder {
+        for path in song.files_mut() {
+            if Path::new(path.as_str()).is_relative() {
+                *path = f.join(path.as_str()).display().to_string();
+            }
+        }
+    }
+    let credits = credits(&compose::arrange(&song));
+    let theirs_in: Vec<PathBuf> = std::iter::once(claudius_packs::packs_dir())
+        .chain(crate::config::APPLE_LOOP_DIRS.iter().map(PathBuf::from))
+        .collect();
+    let (mut files, mut moved) = (Vec::new(), BTreeMap::<String, String>::new());
+    let (mut theirs, mut missing) = (Vec::new(), Vec::new());
+    for path in song.files_mut() {
+        if let Some(to) = moved.get(path.as_str()) {
+            *path = to.clone();
+            continue;
+        }
+        let file = PathBuf::from(path.as_str());
+        if theirs_in.iter().any(|d| file.starts_with(d)) {
+            if !theirs.contains(&file) {
+                theirs.push(file);
+            }
+            continue;
+        }
+        if !file.is_file() {
+            if !missing.contains(&file) {
+                missing.push(file);
+            }
+            continue;
+        }
+        let name = file.file_name().map_or_else(|| "sound".into(), |n| n.to_string_lossy().into_owned());
+        let take = file.parent().and_then(Path::file_name).is_some_and(|d| d == "takes");
+        let to = free_name(if take { "takes" } else { "samples" }, &name, &files);
+        let bytes = std::fs::read(&file).with_context(|| format!("cannot read {}", file.display()))?;
+        files.push((to.clone(), bytes));
+        // what it was cut from, beside it as beside the file: an online recording's record, a take's sources
+        let besides = [
+            (PathBuf::from(format!("{}.json", file.display())), format!("{to}.json")),
+            (
+                crate::take::sources_path(&file),
+                crate::take::sources_path(Path::new(&to)).to_string_lossy().into_owned(),
+            ),
+        ];
+        for (beside, there) in besides {
+            if beside.is_file() {
+                let bytes = std::fs::read(&beside).with_context(|| format!("cannot read {}", beside.display()))?;
+                files.push((there, bytes));
+            }
+        }
+        moved.insert(std::mem::replace(path, to.clone()), to);
+    }
+    if !credits.is_empty() {
+        files.push(("credits.txt".into(), credits.into_bytes()));
+    }
+    if let Some((r, artwork)) = release {
+        files.extend(crate::publish::project_files(r, artwork)?);
+    }
+    Ok(Packed { bytes: pack_project(&song, &files)?, theirs, missing })
+}
+
+/// `name` under `dir` in a project, as `dir/name`, or with `-2`, `-3`... before its extension when `files` holds that
+fn free_name(dir: &str, name: &str, files: &[(String, Vec<u8>)]) -> String {
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem, format!(".{ext}")),
+        _ => (name, String::new()),
+    };
+    (1..)
+        .map(|n| if n == 1 { format!("{dir}/{name}") } else { format!("{dir}/{stem}-{n}{ext}") })
+        .find(|candidate| files.iter().all(|(f, _)| f != candidate))
+        .expect("a name no file has")
+}
+
 /// the most a project unpacks to, and the most files it holds: a zip that says more is not opened
 const MOST_UNPACKED: u64 = 2 << 30;
 const MOST_FILES: usize = 10_000;

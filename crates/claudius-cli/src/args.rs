@@ -293,11 +293,13 @@ pub(crate) enum Cmd {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
-    /// Export a song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis (`--list` shows them all)
+    /// Export a song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis (`--list` shows them all), or a
+    /// song folder as a .claudius project file (`--format project`)
     Export {
         /// a song folder (its song.wav is the master) or any audio file
         song: Option<PathBuf>,
-        /// format[:quality][@rate], repeated or comma-separated: mp3, mp3:192, mp3:v0, wav:16, flac, aac, opus:96
+        /// format[:quality][@rate], repeated or comma-separated: mp3, mp3:192, mp3:v0, wav:16, flac, aac, opus:96; or
+        /// project, the song itself as a project file to open in claudius anywhere
         #[arg(short, long = "format", value_delimiter = ',')]
         formats: Vec<String>,
         /// the file to write with one format, or the folder for several (default: the song's own folder)

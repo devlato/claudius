@@ -1,4 +1,4 @@
-//! `claudius export`: a song's master as files in other formats.
+//! `claudius export`: a song's master as files in other formats, or the song itself as a project file.
 
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,38 @@ fn list() {
     println!(
         "\nalso: wav:32 (float), aiff:16, alac:16, mp3:128 to 320, mp3:v0 to v9, aac:64 to 320, opus:32 to 256, ogg:0 to 10"
     );
+    println!("and project: a song folder as a .claudius project file, to open in claudius anywhere");
+}
+
+/// A song folder as a project file to open in claudius anywhere (`song::pack_song`): the song, the recordings it
+/// plays and its release (release.json and its artwork) when it has one. Written to `out` (a file, or a folder), else
+/// into the song's folder, named after the song.
+fn project(path: &Path, out: Option<&Path>) -> Result<()> {
+    if !path.is_dir() {
+        bail!("a project file is made of a song folder, and {} is none", path.display());
+    }
+    let bp = song::read_blueprint(&path.join("blueprint.json"))
+        .with_context(|| format!("{} holds no song (blueprint.json)", path.display()))?;
+    let release = path.join(claudius::publish::FILE).is_file().then(|| claudius::publish::load(path, &bp));
+    let artwork =
+        release.as_ref().and_then(|r| claudius::publish::artwork_file(path, r)).and_then(|f| std::fs::read(f).ok());
+    let packed = song::pack_song(&bp, Some(path), release.as_ref().map(|r| (r, artwork.as_deref())))?;
+    let name = match song::slug(&bp.title) {
+        s if s.is_empty() => format!("song.{}", song::PROJECT_EXTENSION),
+        s => format!("{s}.{}", song::PROJECT_EXTENSION),
+    };
+    let file = match out {
+        Some(o) if o.is_dir() => o.join(name),
+        Some(o) => o.to_path_buf(),
+        None => path.join(name),
+    };
+    std::fs::write(&file, &packed.bytes).with_context(|| format!("cannot write {}", file.display()))?;
+    let mb = packed.bytes.len() as f64 / (1 << 20) as f64;
+    println!("{} ({mb:.1} MB): the song, the recordings it plays and its release, to open in claudius", file.display());
+    if let Some(note) = packed.note() {
+        println!("  {note}");
+    }
+    Ok(())
 }
 
 /// the master and the title of `path`: a song folder's song.wav and blueprint title, or an audio file and its name
@@ -56,9 +88,21 @@ pub fn run(r: Request) -> Result<()> {
         bail!("export what? name a song folder or an audio file (claudius export --list shows the formats)")
     };
     if r.formats.is_empty() {
-        bail!("export as what? --format mp3 (or flac, wav:16, aac, opus ...; claudius export --list shows them)");
+        bail!(
+            "export as what? --format mp3 (or flac, wav:16, aac, opus ...; claudius export --list shows them), or \
+             --format project"
+        );
     }
-    let specs: Vec<Spec> = r.formats.iter().map(|f| f.parse()).collect::<Result<_>>()?;
+    // the song itself as a project file, which needs no render
+    let (projects, formats): (Vec<&String>, Vec<&String>) =
+        r.formats.iter().partition(|f| f.trim().eq_ignore_ascii_case("project"));
+    if !projects.is_empty() {
+        project(&path, r.out.as_deref().filter(|_| formats.is_empty()))?;
+        if formats.is_empty() {
+            return Ok(());
+        }
+    }
+    let specs: Vec<Spec> = formats.iter().map(|f| f.parse()).collect::<Result<_>>()?;
     if let Some(why) = specs.iter().find_map(Spec::unavailable) {
         bail!(why);
     }

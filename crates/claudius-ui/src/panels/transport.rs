@@ -941,18 +941,16 @@ fn export_menu(ui: &mut Ui, cx: &mut Cx) {
             }
         }
     }
-    if demo {
-        ui.add_space(4.0);
-        ui.separator();
-        ui.label(RichText::new("The project").strong());
-        let project = ui.button("Project file (.claudius)").on_hover_text(
-            "the song itself, the samples it plays and where each came from, in one file: open it in claudius to carry \
-             on with it",
-        );
-        if project.clicked() {
-            asked = Some(crate::mock::PROJECT.to_string());
-            ui.close();
-        }
+    ui.add_space(4.0);
+    ui.separator();
+    ui.label(RichText::new("The project").strong());
+    let project = ui.button("Project file (.claudius)").on_hover_text(
+        "the song itself in one file: the recordings it plays, where each came from and what you gave in Publish. Open \
+         it in claudius anywhere to carry on with it",
+    );
+    if project.clicked() {
+        cx.view.project_file = true;
+        ui.close();
     }
     ui.add_space(4.0);
     ui.separator();
