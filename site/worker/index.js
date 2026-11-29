@@ -1,7 +1,8 @@
 // The site's code on the server: the studio demo's samples, and the relay between the demo and a phone. A song built
 // on samples asks for them as the demo makes it, and the demo asks this site and no one else: this Worker searches
 // Openverse for recordings on Freesound, Jamendo and Wikimedia Commons under CC0 or CC BY and serves them, caching
-// both at Cloudflare's edge. It passes on nothing about the visitor: the libraries see this site ask, with the demo's
+// both at Cloudflare's edge, and what each search found in a store of its own for weeks (KEPT), which answers a search
+// asked before and stands in when Openverse is busy. It passes on nothing about the visitor: the libraries see this site ask, with the demo's
 // words. A phone playing along with the demo reaches it through a room of the relay (room.js), which only the site's
 // own pages may join. A request to an old address of the site (claudius.devlato.com, or www.ludwie.com) is sent on to
 // ludwie.com, its path and query kept (301); everything else the site serves is static, from its files.
@@ -157,6 +158,44 @@ function quota(r, key) {
   return out;
 }
 
+// What the store (KEPT in wrangler.toml, Workers KV) keeps of a search: the recordings Openverse found and when. Kept
+// for weeks and everywhere, where the edge's cache keeps a search a day in one place, so that a search asked before is
+// answered without Openverse, and a busy Openverse leaves no song without samples.
+/// a search kept this long is answered from the store without asking Openverse again
+const FRESH = 14 * DAY;
+/// one that found nothing, only a day: the libraries gain recordings
+const FRESH_EMPTY = DAY;
+/// how long the store keeps a search at all
+const STORED = 90 * DAY;
+
+/** what the store kept of the search `q`: `{ at, results }`, `at` in milliseconds; null when it kept none */
+async function stored(env, q) {
+  if (!env?.KEPT) return null;
+  try {
+    const v = await env.KEPT.get(`search:${q}`, "json");
+    return v && Number.isFinite(v.at) && Array.isArray(v.results) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** whether what the store kept of a search is recent enough to answer it without asking Openverse */
+const fresh = (s) => Date.now() - s.at < (s.results.length ? FRESH : FRESH_EMPTY) * 1000;
+
+/** the answer for a search: its recordings, which a browser and the edge keep for `age` seconds */
+function found(results, age, headers = {}) {
+  return new Response(JSON.stringify({ results }), {
+    headers: {
+      "content-type": "application/json",
+      "cache-control": `public, max-age=${age}`,
+      "x-content-type-options": "nosniff",
+      ...headers,
+    },
+  });
+}
+
+/** What Openverse finds for `q`: `{ results }`, or `{ refused }`, the answer to give when it found nothing to give
+ *  (busy, or failed) */
 async function search(q, env) {
   const up = new URL(OPENVERSE);
   up.search = new URLSearchParams({
@@ -169,20 +208,18 @@ async function search(q, env) {
   const headers = { "user-agent": AGENT, accept: "application/json" };
   const key = await bearer(env);
   if (key) headers.authorization = `Bearer ${key}`;
-  const r = await fetch(up, { headers });
-  if (r.status === 429) {
-    return plain("the library is busy: try again in a minute", 503, { "retry-after": "60", ...quota(r, key) });
+  let r;
+  try {
+    r = await fetch(up, { headers });
+  } catch (e) {
+    return { refused: plain(`the library did not answer: ${e}`, 502) };
   }
-  if (!r.ok) return plain(`the library answered ${r.status}`, 502);
+  if (r.status === 429) {
+    return { refused: plain("the library is busy: try again in a minute", 503, { "retry-after": "60", ...quota(r, key) }) };
+  }
+  if (!r.ok) return { refused: plain(`the library answered ${r.status}`, 502) };
   const results = ((await r.json()).results ?? []).map(trim).filter(Boolean);
-  return new Response(JSON.stringify({ results }), {
-    headers: {
-      "content-type": "application/json",
-      "cache-control": `public, max-age=${DAY}`,
-      "x-content-type-options": "nosniff",
-      "x-library-auth": key ? "registered" : "anonymous",
-    },
-  });
+  return { results, auth: key ? "registered" : "anonymous" };
 }
 
 /** a response's body, read until it passes `MOST` bytes (null then, the rest of it never read) */
@@ -282,12 +319,28 @@ export default {
       const key = new Request(`${url.origin}/studio/samples/search?q=${encodeURIComponent(q)}`);
       const hit = await kept(key);
       if (hit) return hit;
-      // a search the edge has not kept asks Openverse: a visitor may ask for so many a minute
+      // what the store kept: a recent answer is the answer
+      const before = await stored(env, q);
+      if (before && fresh(before)) return keep(key, ctx, async () => found(before.results, DAY, { "x-kept": "store" }));
+      // a search neither keeps asks Openverse: a visitor may ask for so many a minute
       const visitor = request.headers.get("cf-connecting-ip") ?? "someone";
       if (env?.SEARCHES && !(await env.SEARCHES.limit({ key: visitor })).success) {
+        if (before) return found(before.results, 60, { "x-kept": "store, not asked again yet" });
         return plain("too many searches at once: try again in a minute", 429, { "retry-after": "60" });
       }
-      return keep(key, ctx, () => search(q, env));
+      const asked = await search(q, env);
+      if (asked.results) {
+        if (env?.KEPT) {
+          const put = env.KEPT.put(`search:${q}`, JSON.stringify({ at: Date.now(), results: asked.results }), {
+            expirationTtl: STORED,
+          });
+          ctx?.waitUntil?.(put.catch(() => {}));
+        }
+        return keep(key, ctx, async () => found(asked.results, DAY, { "x-library-auth": asked.auth }));
+      }
+      // Openverse is busy or failed: what the store kept, however old, rather than no recordings
+      if (before) return found(before.results, 60, { "x-kept": "store, the library refused" });
+      return asked.refused;
     }
     const at = source(url.pathname);
     if (!at) return plain("no such sample", 404);
