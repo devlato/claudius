@@ -287,6 +287,36 @@ pub struct FindGenreArgs {
     pub query: String,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct FindSoundArgs {
+    /// what the person asks for: a sound's name or what it is ("warm pad", "punchy kick", "dusty piano", "808",
+    /// "strings")
+    pub query: String,
+}
+
+/// a sound as find_sound tells it: its name, what kind of sound it is (with the roles a synth preset is made for), and
+/// what it is in a few words when ludwie says
+fn sound_line(s: &SoundList, name: &str) -> String {
+    let is = |list: &[String]| list.iter().any(|x| x == name);
+    let kind = if is(&s.drums) {
+        "drum voice"
+    } else if is(&s.synths) {
+        "synth preset"
+    } else if is(&s.kit) {
+        "drum of a kit"
+    } else if is(&s.instruments) {
+        "instrument"
+    } else {
+        "sound"
+    };
+    let roles = s.synth_roles.iter().find(|(p, _)| p == name).filter(|(_, r)| !r.is_empty());
+    let roles = roles.map_or(String::new(), |(_, r)| format!(", for {}", r.join(", ")));
+    match s.sound_about(name) {
+        Some(about) => format!("{name} ({kind}{roles}): {about}"),
+        None => format!("{name} ({kind}{roles})"),
+    }
+}
+
 /// a genre as catalog and find_genre tell it: its name, family, other names, tempo range and sound
 fn genre_line(g: &ludwie_api::GenreInfo) -> String {
     let family = if g.family.is_empty() { String::new() } else { format!("{}; ", g.family) };
@@ -1728,6 +1758,24 @@ impl Studio {
     }
 
     #[tool(
+        description = "Find the sounds that answer what the person asks for: a sound's name or what it is (\"warm pad\", \"punchy kick\", \"dusty piano\", \"808\"). Returns them best first, each with what kind of sound it is (a drum voice, a synth preset with the roles it is made for, an installed instrument, a kit's drum) and what it is in a few words: those its words find first, then, when ludwie's embedding model is on this computer, those near what the words mean, as the studio's sound search finds them. swap_sound's to, add_track's sound and a script's sounds take the name.",
+        annotations(read_only_hint = true)
+    )]
+    async fn find_sound(&self, Parameters(a): Parameters<FindSoundArgs>) -> Result<String, String> {
+        let (st, sounds) = (self.b.state().await?, self.b.sounds().await?);
+        // by their words, then by what the words mean when the embedding model is there, as the studio's search finds;
+        // among the sounds of the ludwie the session runs in (its installed packs)
+        let held = ludwie_session::meaning::held();
+        let found =
+            ludwie_intent::search::search(&a.query, "sounds", 12, &st.genres, Some(&sounds), held.model.as_deref())?;
+        let lines: Vec<String> = found.names.iter().map(|n| sound_line(&sounds, n)).collect();
+        if lines.is_empty() {
+            return Ok(format!("no sound answers \"{}\": catalog lists them all", a.query.trim()));
+        }
+        Ok(lines.join("\n"))
+    }
+
+    #[tool(
         description = "Save the song into a folder: blueprint.json, song.rhai (the song as a script), song.wav, song.mp3 and the verdict; with stems, each track on its own in stems/ as well (a gigabyte or more). A save the disk has no room for is refused before it writes the audio, saying what it takes and what is free."
     )]
     async fn save(&self, Parameters(a): Parameters<SaveArgs>) -> Result<String, String> {
@@ -2294,7 +2342,7 @@ impl Studio {
     instructions = "ludwie is a music producer that works as one does in a DAW: synthesized and recorded sounds (never General MIDI), music theory, effects, mixing and mastering, and a critic with ears (earshot, a CLAP model). Typical session: get_song (see what is open) or new_song; read the verdict; edit with run_script (read script_reference once) or try mutate/evolve; listen again; undo a change that made it worse; save. The person you work with hears every change live in the ludwie studio, so describe what you changed in musical terms.
 
 What it does, and the tools for it:
-- A song in any of its genres, or several fused (trip_hop+idm, trip_hop+neo_soul+idm): find_genre finds one by a name, an era, a scene or a sound; catalog lists them all, with the drums, synths and instruments; new_song starts one; make_song makes one from the person's own words; examples and open_example open the example songs.
+- A song in any of its genres, or several fused (trip_hop+idm, trip_hop+neo_soul+idm): find_genre finds one by a name, an era, a scene or a sound; catalog lists them all, with the drums, synths and instruments, and find_sound finds a sound by what it is (a warm pad); new_song starts one; make_song makes one from the person's own words; examples and open_example open the example songs.
 - Changing it: run_script, add_notes, generate_track and vary_track for a part, harmonize, set_layers, swap_sound; arrange makes a change asked for in the person's words, as the studio's palette reads it; change_genre plays the whole song in another genre, keeping its form, chords, melody and recordings; mutate, evolve and quick_fix let the critic search; undo, redo, history and go_back.
 - Hearing it: listen renders and judges it (the scores, the issues worst first, what earshot hears); graph says its signal flow in words.
 - From a recording: analyze hears its tempo, key, chords, sections and groove; song_like makes a new song on them; remake makes it again in a genre, recognizably (or flips its hook into a new song); sample_song samples it into the song (its whole voice through the song, its phrases, a passage, chops or stabs), and sample_pieces, redraw_pieces and keep_pieces let the person choose the pieces first; extract_groove takes its drums' feel; search_recordings finds recordings anyone may use.
@@ -2352,6 +2400,7 @@ mod tests {
                 "catalog",
                 "examples",
                 "find_genre",
+                "find_sound",
                 "get_song",
                 "graph",
                 "guide",
@@ -2386,6 +2435,25 @@ mod tests {
         let said = version_said("http://127.0.0.1:7878", false, &old);
         assert!(said.contains("They drive the ludwie at http://127.0.0.1:7878, ludwie 0.8.0."), "{said}");
         assert!(said.contains("a ludwie this old does not say") && said.contains("older than these tools"), "{said}");
+    }
+
+    /// A sound find_sound finds is told by its name, its kind (a synth preset with the roles it is made for) and what
+    /// it is, when ludwie says.
+    #[test]
+    fn a_sound_found_says_what_kind_of_sound_it_is_and_what_it_is() {
+        let s = SoundList {
+            drums: vec!["kick".into()],
+            synths: vec!["pad".into()],
+            instruments: vec!["piano".into()],
+            kit: vec!["tr909:bd".into()],
+            synth_roles: vec![("pad".into(), vec!["pad".into(), "chords".into()])],
+            about: vec![("pad".into(), "a soft, slow pad".into()), ("kick".into(), "a deep kick".into())],
+            ..Default::default()
+        };
+        assert_eq!(sound_line(&s, "pad"), "pad (synth preset, for pad, chords): a soft, slow pad");
+        assert_eq!(sound_line(&s, "kick"), "kick (drum voice): a deep kick");
+        assert_eq!(sound_line(&s, "piano"), "piano (instrument)");
+        assert_eq!(sound_line(&s, "tr909:bd"), "tr909:bd (drum of a kit)");
     }
 
     #[test]

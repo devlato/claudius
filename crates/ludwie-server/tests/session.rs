@@ -529,6 +529,7 @@ async fn assistants_work_over_mcp() {
         "save",
         "export",
         "publish",
+        "find_sound",
     ] {
         assert!(tools.iter().any(|x| x == t), "{t} missing from {tools:?}");
     }
@@ -557,6 +558,11 @@ async fn assistants_work_over_mcp() {
         assert!(id < 1100, "new_song was never done: {said}");
     }
     assert!(text.contains("techno") && text.contains("verdict"), "{text}");
+
+    // a sound by what it is: the drum voices answer "kick", each with its kind
+    let (_, _, b) = call(&router, call_tool(98, "find_sound", serde_json::json!({"query": "kick"}))).await;
+    let found = sse_json(&b)["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string();
+    assert!(found.lines().next().is_some_and(|l| l.contains("kick") && l.contains("(drum")), "{found}");
 
     // checked for release, it has no artwork, and nobody has said how it was made
     let (_, _, b) = call(&router, call_tool(99, "publish", serde_json::json!({"artist": "Ana Lima"}))).await;

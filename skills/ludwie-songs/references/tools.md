@@ -25,6 +25,7 @@ to. On the command line, each command reads and writes song folders instead.
 | `go_back` | `to`: a change's id from `history`. The song as it was before that change, which undoes it and every change since; `redo` brings them back one at a time | |
 | `catalog` | | `ludwie genres`; `ludwie-packs instruments` (installed next to `ludwie`) |
 | `find_genre` | `query`: what the person said ("90s", "west coast", "r&b", "dusty") | `ludwie genres west coast` |
+| `find_sound` | `query`: what the person said ("warm pad", "punchy kick", "dusty piano", "808") | the studio's sound search (a track's sound, the script's sounds) |
 | `save` | `path` (default: the folder the song lives in under `~/Music/ludwie`, else `~/Music/ludwie/<genre>-<title>-<seed>`), `stems` (each track on its own in `stems/`; off) | every command writes a song folder |
 | `export` | `formats` (`["mp3", "flac:16", "opus"]`, or `["project"]` for a `.ludwie` project file of the song), `path` | `ludwie export SONG -f mp3,flac:16,opus` (or `-f project`) |
 | `publish` | what the person said: `artist`, `writers`, `artwork` (a file), `made`, and `title`, `album`, `genre`, `date` ...; `write` (default false: only check), `path` | `ludwie publish SONG --artwork FILE --artist NAME --writer "FULL NAME" --made written` (`--check` only checks) |
