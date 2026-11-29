@@ -14,8 +14,8 @@ hip hop, lo-fi, afrobeats, drum and bass, synthwave, trap, funk), at the middle 
 its first bars while the rest renders, about half a minute in. A song is never one of the last four genres it played.
 
 The first song draws on the 99 instruments the studio demo starts with. Once it has rendered, the engine fetches the
-rest of those packs' instruments, the ones the site may pass on, so the songs after it draw on 163. The genres' row
-says how many the station has.
+rest of those packs' instruments and the app's other default packs that the site may pass on, so the songs after it
+draw on 244. The genres' row says how many the station has.
 
 ## How it mixes
 

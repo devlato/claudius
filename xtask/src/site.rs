@@ -254,14 +254,15 @@ const WEB_INSTRUMENTS: &[&str] = &[
     "synthdrums:cl",
 ];
 
-/// Every instrument of the packs above the site may pass on that has more than the demo starts with (`pack:*`, and an
-/// instrument above with the names it also answers to): the engine fetches these packs once its first song has
-/// rendered and hands each over in place of the smaller one of its name, so that each later song draws on more
-/// instruments while the demo starts as quickly as before. These editions keep up to `WEB_MORE_TAKES` takes of each
-/// hit, where the start keeps one: the acoustic kit, the guitar and the basses then play a recording of their own at
-/// each hit, as the app plays them, rather than one recording at every hit. CC0, public domain or CC BY, as the ones above; not the
-/// TR-909's or jRhodes' (their licences forbid passing them on), nor the packs whose terms are unknown (Dirt-Samples,
-/// tidal-drum-machines) or share-alike (the mridangam).
+/// What the demo fetches once its first song has rendered (`pack:*` for every instrument of a pack, and an instrument
+/// above with the names it also answers to): every instrument of the packs above, and of the rest of the app's default
+/// packs that the site may pass on (Sonic Pi's samples, body percussion, the steel pan, the solo cello, the erhu, the
+/// glitch kits and the sound effects). The engine hands each over in place of the smaller pack of its name, so that
+/// each later song draws on more instruments while the demo starts as quickly as before. These editions keep up to
+/// `WEB_MORE_TAKES` takes of each hit, where the start keeps one: the acoustic kit, the guitar and the basses then play
+/// a recording of their own at each hit, as the app plays them, rather than one recording at every hit. CC0, public
+/// domain or CC BY, as the ones above; not the TR-909's or jRhodes' (their licences forbid passing them on), nor the
+/// packs whose terms are unknown (Dirt-Samples, tidal-drum-machines) or share-alike (the mridangam).
 const WEB_MORE: &[&str] = &[
     "vsco2:*",
     "vcsl:*",
@@ -274,6 +275,14 @@ const WEB_MORE: &[&str] = &[
     "emilyguitar:*",
     "growlybass:*",
     "doublebass:*",
+    "voice:*",
+    "sonicpi:*",
+    "body:*",
+    "steelpan:*",
+    "solocello:*",
+    "erhu:*",
+    "zamenhof:*",
+    "miscellania:*",
 ];
 
 /// how many takes of each hit the editions the demo fetches after its first song keep (`WEB_MORE`)

@@ -576,8 +576,10 @@ a few instruments fetches 1 to 4 MB. A page served without them (`cargo xtask si
 
 Beside them the site serves the fuller editions of the same packs from `/studio/packs-more/` (`WEB_MORE` in
 `xtask/src/site.rs`): every instrument of VSCO 2, VCSL, FreePats, the E-Pianos and the acoustic kit, the Splendid
-grand and the light piano, 163 instruments in all against the 99 the demo starts with, and the electric guitar and the
-two basses again. These editions keep up to three takes of each hit (`--takes 3`: round robins, else the takes a pack
+grand and the light piano, 163 instruments in all against the 99 the demo starts with, and the electric guitar, the
+two basses and the voice again. With them come the rest of the app's default packs that the site may pass on, which
+the demo does not start with: Sonic Pi's samples, body percussion, the steel pan, the solo cello, the erhu, the
+glitch kits and the sound effects, 59 instruments more (438 files, 12 MB). These editions keep up to three takes of each hit (`--takes 3`: round robins, else the takes a pack
 plays by chance), played in turn as the pack plays them, where the start keeps one: after the first song the acoustic
 kit, the guitar and the basses play a recording of their own at each hit, as the app plays them, rather than one
 recording at every hit, which is what a cheap sampled instrument sounds like. The engine fetches them once its
