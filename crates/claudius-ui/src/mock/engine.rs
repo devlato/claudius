@@ -52,18 +52,25 @@ pub enum Heard {
     /// next render plays
     WindowRefused(String),
     /// the release a project opened carried (`Host::take_opened_release`), which comes before the answer to opening
-    /// it: its details, and its artwork as the file itself
+    /// it: its details, its artwork as the file itself, and what the engine made of the artwork as it opened, as
+    /// `Artwork` says it (none: the page asks it, as for a picture given in Publish), so that the cover shows without
+    /// waiting for the opened song's render, which the engine starts next
     Release {
-        details: ReleaseDetails,
+        details: Box<ReleaseDetails>,
         artwork: Option<Vec<u8>>,
+        described: Option<Described>,
     },
     /// the artwork sent as `version` (`Link::artwork`): what it is ("3000 × 3000 JPEG") and a preview of it, at most
     /// `publish::PREVIEW` pixels on a side as PNG; or why it is no picture claudius takes as artwork
     Artwork {
         version: u64,
-        result: Result<(String, Vec<u8>), String>,
+        result: Described,
     },
 }
+
+/// what the engine made of a picture: what it is ("3000 × 3000 JPEG") and a PNG preview of it, or why it is no picture
+/// claudius takes as artwork
+pub type Described = Result<(String, Vec<u8>), String>;
 
 /// a render as a file: its bytes, the extension of its name and its media type
 pub struct Encoded {
@@ -181,7 +188,7 @@ fn heard(json: &str, audio: Option<Vec<f32>>, bytes: Option<Vec<u8>>) -> Vec<Hea
     if let Ok(details) = serde_json::from_value::<ReleaseDetails>(v["release"].clone())
         && !v["release"].is_null()
     {
-        out.push(Heard::Release { details, artwork: bytes });
+        out.push(Heard::Release { details: Box::new(details), artwork: bytes, described: None });
     }
     out.push(match (v["what"].as_str(), serde_json::from_value::<Reply>(v["reply"].clone()), audio) {
         (_, Ok(reply), _) if let Some(what) = v["bred"].as_str() => {
@@ -435,7 +442,10 @@ mod native {
                                 say(Heard::Listened(Box::new(heard)));
                             }
                             if let Some((details, artwork)) = host.take_opened_release() {
-                                say(Heard::Release { details, artwork });
+                                // the artwork is described here, before the opened song renders: asked afterwards, it
+                                // would wait for the whole render
+                                let described = artwork.as_ref().map(|a| claudius_session::release::artwork(a));
+                                say(Heard::Release { details: Box::new(details), artwork, described });
                             }
                             say(Heard::Answer { what: l.what().into(), reply, state: Box::new(host.state()) });
                         }
@@ -621,7 +631,7 @@ mod tests {
         let opened = json!({ "what": "open", "reply": reply, "state": state, "release": release }).to_string();
         let read = heard(&opened, None, Some(b"cover".to_vec()));
         assert!(
-            matches!(read.as_slice(), [Heard::Release { details, artwork: Some(a) }, Heard::Answer { .. }]
+            matches!(read.as_slice(), [Heard::Release { details, artwork: Some(a), described: None }, Heard::Answer { .. }]
                 if details.artist == "Mira" && a == b"cover"),
             "the release, then the answer"
         );

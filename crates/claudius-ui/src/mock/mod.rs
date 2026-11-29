@@ -251,6 +251,12 @@ impl Mock {
         mock
     }
 
+    /// the engine has rendered the song it holds (not only the preview that stands in while it renders)
+    #[cfg(test)]
+    pub(crate) fn song_rendered(&self) -> bool {
+        self.state.render.as_ref().is_some_and(|r| r.url != claudius_api::PREVIEW_URL)
+    }
+
     /// waiting for the engine or the sampler
     pub fn busy(&self) -> bool {
         self.waiting > 0 || self.sampling.is_some() || self.state.busy.is_some()
@@ -337,10 +343,15 @@ impl Mock {
 
     /// `bytes` sent to the engine to say what it is and make its preview (`Heard::Artwork`), as a version of its own
     fn ask_artwork(&mut self, bytes: Vec<u8>, told: bool) {
-        let asked = self.asked_artwork.iter().map(|(v, ..)| *v).max().unwrap_or(0);
-        let version = asked.max(self.release.artwork_version) + 1;
+        let version = self.next_artwork_version();
         self.engine.artwork(version, &bytes);
         self.asked_artwork.push((version, bytes, told));
+    }
+
+    /// the version a picture given next is asked as: after every one asked, and after the release's own
+    fn next_artwork_version(&self) -> u64 {
+        let asked = self.asked_artwork.iter().map(|(v, ..)| *v).max().unwrap_or(0);
+        asked.max(self.release.artwork_version) + 1
     }
 
     /// what the engine said of a picture asked as `version`: the release's artwork from now on, unless a later one
@@ -625,11 +636,18 @@ impl Mock {
                 Heard::WindowRefused(why) => self.events.push(Event::WindowRefused(why)),
                 // a project opened: the release it carries is the song's from now on, its artwork too once the
                 // engine has said what it is
-                Heard::Release { details, artwork } => {
-                    self.release.details = details;
+                Heard::Release { details, artwork, described } => {
+                    self.release.details = *details;
                     (self.artwork, self.preview, self.release.artwork) = (None, None, None);
-                    if let Some(a) = artwork {
-                        self.ask_artwork(a, false);
+                    match (artwork, described) {
+                        // what the engine made of it as it opened: the cover shows at once
+                        (Some(a), Some(result)) => {
+                            let version = self.next_artwork_version();
+                            self.asked_artwork.push((version, a, false));
+                            self.artwork_said(version, result);
+                        }
+                        (Some(a), None) => self.ask_artwork(a, false),
+                        (None, _) => {}
                     }
                     self.publish();
                 }
