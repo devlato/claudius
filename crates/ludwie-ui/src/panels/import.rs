@@ -349,6 +349,13 @@ impl Import {
         (self.take_first, self.use_nth) = (false, None);
     }
 
+    /// A frame with the window closed, however it closed (its close button, Cancel, or its flag set by anything else, as
+    /// the toolbar's + did before it became Add): what + Track's Sampled asked for is no longer wanted, so the next
+    /// search's first find is not taken up (Bugbot, on #478).
+    fn while_closed(&mut self) {
+        self.forget_sampled();
+    }
+
     /// the first recording a search offered, taken up once it is listed, when + Track's Sampled asked for one
     fn took_first(&mut self) {
         if !self.take_first {
@@ -1096,8 +1103,13 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     if cx.view.import.player.as_ref().is_some_and(|p| p.is_playing() || p.is_loading()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
     }
+    // closed, however it closed, what + Track's Sampled asked for goes with it
+    if !cx.view.import.open {
+        cx.view.import.while_closed();
+        return;
+    }
     // its phrases or pieces being chosen take the window's place (`pieces`): one window, its steps one after another
-    if !cx.view.import.open || cx.view.import.sampling {
+    if cx.view.import.sampling {
         return;
     }
     let demo = cx.server.is_none();
@@ -2098,6 +2110,23 @@ mod tests {
         im.heard_it(Box::new(Listened { name: file.name.clone(), ..heard() }));
         assert!(im.heard.is_some(), "what was heard in the one held");
         assert_eq!(im.offer_heard.as_ref().map(|h| &h.name), Some(&file.name), "and the Sample window's timeline");
+    }
+
+    /// Closed by any way but its own buttons (its flag alone, as the toolbar's + closed it before it became Add) while +
+    /// Track's Sampled waited for a find, the window forgets it: opened again, its search's first find is the person's
+    /// to choose (Bugbot, on #478).
+    #[test]
+    fn a_sampled_track_closed_by_any_way_takes_nothing_up_when_the_window_opens_again() {
+        let hit = |id: &str| LibraryHit { id: id.into(), title: id.into(), ..LibraryHit::default() };
+        let mut im = Import::default();
+        im.sample_for("funk drum break", "pieces");
+        // closed by its flag alone, as no button of the window's ran
+        im.open = false;
+        im.while_closed();
+        im.open = true;
+        im.hits = Some(Ok(vec![hit("freesound:1")]));
+        im.took_first();
+        assert_eq!(im.use_nth, None, "nothing taken up after the window closed");
     }
 
     #[test]
