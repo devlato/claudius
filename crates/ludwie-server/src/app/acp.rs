@@ -244,7 +244,7 @@ impl Chatting for ToChat {
 
 impl App {
     /// whether this ludwie starts agents for the chat: one others reach, or that serves their files, does not
-    pub(super) fn starts_agents(&self) -> bool {
+    pub(crate) fn starts_agents(&self) -> bool {
         !self.shared.load(Ordering::Relaxed) && self.roots.is_none()
     }
 

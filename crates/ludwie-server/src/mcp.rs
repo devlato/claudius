@@ -164,6 +164,49 @@ impl Backend {
         }
     }
 
+    /// The page a phone plays along on, opened for the person (`phone::start_for_an_assistant`: the studio shows its QR
+    /// code, and a ludwie others reach refuses), or closed with `stop` (none then).
+    pub async fn phone(&self, stop: bool) -> Result<Option<ludwie_api::PhoneView>, String> {
+        match self {
+            Backend::Local { app, .. } if stop => {
+                app.set_phone(None);
+                Ok(None)
+            }
+            Backend::Local { app, .. } => crate::phone::start_for_an_assistant(app).await.map(Some),
+            Backend::Remote { base, token } => {
+                let (base, token) = (base.clone(), token.clone());
+                tokio::task::spawn_blocking(move || -> Result<Option<ludwie_api::PhoneView>, String> {
+                    let url = format!("{base}/api/phone?by=assistant");
+                    let auth = token.as_ref().map(|t| format!("Bearer {t}"));
+                    let a = agent(Duration::from_secs(30));
+                    let sent = if stop {
+                        let mut req = a.delete(&url);
+                        if let Some(h) = &auth {
+                            req = req.header("Authorization", h);
+                        }
+                        req.call()
+                    } else {
+                        let mut req = a.post(&url);
+                        if let Some(h) = &auth {
+                            req = req.header("Authorization", h);
+                        }
+                        req.send_empty()
+                    };
+                    let mut res = sent.map_err(|e| format!("cannot reach ludwie at {base}: {e}"))?;
+                    let ok = res.status().is_success();
+                    let body = res.body_mut().read_to_string().map_err(|e| e.to_string())?;
+                    match (ok, stop) {
+                        (false, _) => Err(body),
+                        (true, true) => Ok(None),
+                        (true, false) => serde_json::from_str(&body).map(Some).map_err(|e| e.to_string()),
+                    }
+                })
+                .await
+                .map_err(|e| e.to_string())?
+            }
+        }
+    }
+
     pub async fn state(&self) -> Result<State, String> {
         match self {
             Backend::Local { app, .. } => Ok(app.state()),
@@ -920,6 +963,13 @@ pub struct WaitCheckArgs {
     /// how long to wait at most before saying the person is still at it, seconds (default 50)
     #[serde(default)]
     pub seconds: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct PhoneArgs {
+    /// close the phone page instead
+    #[serde(default)]
+    pub stop: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -2102,6 +2152,26 @@ impl Studio {
     }
 
     #[tool(
+        description = "Open the page a phone plays along on, for the person: pads with the song's drums, keys with its instruments and a turntable for scratches. The studio opens its Play from a phone window with the page's QR code; the person scans it with a phone on the same Wi-Fi, and what they play there goes into the song as hits, notes or a scratch, as add_hits, add_notes and add_scratch add them (get_song then shows it). Returns the page's address, for when no studio is open. stop: true closes the page. Refused when others can reach this ludwie (it is shared, or reached through a tunnel), since the page listens on every network this computer is on."
+    )]
+    async fn phone(&self, Parameters(a): Parameters<PhoneArgs>) -> Result<String, String> {
+        let Some(v) = self.b.phone(a.stop).await? else {
+            return Ok("The phone page is closed.".into());
+        };
+        let open = match v.phones {
+            0 => String::new(),
+            1 => " One phone has it open now.".into(),
+            n => format!(" {n} phones have it open now."),
+        };
+        Ok(format!(
+            "The phone page is open at {}. The studio shows its QR code in its Play from a phone window: ask the person to \
+             scan it with a phone on the same Wi-Fi (or to open that address on the phone).{open} What they play comes \
+             into the song as they send it.",
+            v.url
+        ))
+    }
+
+    #[tool(
         description = "Ask the person to record a take for the song (a vocal, a guitar, a part on a MIDI keyboard ...) that starts with section `from`. The studio's Record window opens for it, showing `note`; the person records it over the song, listens back, records it again as often as they like, and sends it, or says not now. Returns at once with the request's id and the link that opens the studio, for when none is open; then call wait_for_take with the id until the take arrives. The take is added as add_take adds one (or, from a keyboard, as add_notes adds notes)."
     )]
     async fn request_take(&self, Parameters(a): Parameters<RequestTakeArgs>) -> Result<String, String> {
@@ -2367,7 +2437,7 @@ What it does, and the tools for it:
 - Changing it: run_script, add_notes, generate_track and vary_track for a part, harmonize, set_layers, swap_sound; arrange makes a change asked for in the person's words, as the studio's palette reads it; change_genre plays the whole song in another genre, keeping its form, chords, melody and recordings; mutate, evolve and quick_fix let the critic search; undo, redo, history and go_back.
 - Hearing it: listen renders and judges it (the scores, the issues worst first, what earshot hears); play plays it for the person in the studio, from a section or a bar, or stops it; graph says its signal flow in words.
 - From a recording: analyze hears its tempo, key, chords, sections and groove; song_like makes a new song on them; remake makes it again in a genre, recognizably (or flips its hook into a new song); sample_song samples it into the song (its whole voice through the song, its phrases, a passage, chops or stabs), and sample_pieces, redraw_pieces and keep_pieces let the person choose the pieces first; extract_groove takes its drums' feel; search_recordings finds recordings anyone may use.
-- The person's voice and playing: request_take, then wait_for_take; assess_voice, tune, trim_take, transcribe_take, transcribe_drums; request_pitch_check, then wait_for_pitch_check.
+- The person's voice and playing: request_take, then wait_for_take; assess_voice, tune, trim_take, transcribe_take, transcribe_drums; request_pitch_check, then wait_for_pitch_check; phone opens the page a phone plays along on (pads, keys, a turntable).
 - Out: save, open, export (WAV, FLAC, ALAC, MP3, AAC, Opus, Vorbis), publish (checks it for release and writes a release kit).
 - The studio's chat: wait_for_message, called again whenever it returns, and send_message.
 - status and stop follow a running job; install_packs downloads the sample packs; version says which ludwie you drive and whether the person's studio follows it (call it when they say the studio does not show what you did).

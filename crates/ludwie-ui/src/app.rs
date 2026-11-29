@@ -30,6 +30,8 @@ pub struct Studio {
     has_state: bool,
     /// the last play request followed or noted (`State.play_request`'s id)
     played: u64,
+    /// how many asks to show the phone page the studio has followed or noted (`State.phone_asked`)
+    phone_shown: u64,
     inflight: usize,
     inflight_since: f64,
     /// the highest `Reply.version` so far: a state older than this misses an edit the server already made
@@ -136,6 +138,7 @@ impl Studio {
             server: State::default(),
             has_state: false,
             played: 0,
+            phone_shown: 0,
             inflight: 0,
             inflight_since: 0.0,
             confirmed: 0,
@@ -415,6 +418,10 @@ impl Studio {
                 self.player.seek(r.secs);
                 self.player.play();
             }
+        }
+        // an assistant opened the phone's page for the person (`POST /api/phone?by=assistant`): its QR code shows
+        if follow_phone(&mut self.phone_shown, first, self.state.phone_asked) {
+            self.view.phone.show(self.state.phone.is_some());
         }
     }
 
@@ -2124,8 +2131,29 @@ fn follow_play(
     (!first).then(|| r.clone())
 }
 
+/// Whether the studio opens its Play from a phone window now: an assistant asked to show the phone's page to the person
+/// (`State.phone_asked`, a count) since the studio last saw the count (`seen`). Asks made before the studio first saw the
+/// state (`first`) are only noted, and a count that went down (ludwie started again) is noted too.
+fn follow_phone(seen: &mut u64, first: bool, asked: u64) -> bool {
+    let new = asked > *seen;
+    *seen = asked;
+    new && !first
+}
+
 #[cfg(test)]
 mod tests {
+    /// An assistant's ask to show the phone's page opens the window once; asks made before the studio opened, and a
+    /// count that starts again from nought when ludwie does, open nothing.
+    #[test]
+    fn an_ask_to_show_the_phone_page_opens_the_window_once() {
+        let mut seen = 0;
+        assert!(!follow_phone(&mut seen, true, 2), "asked before the studio opened");
+        assert!(!follow_phone(&mut seen, false, 2), "noted already");
+        assert!(follow_phone(&mut seen, false, 3));
+        assert!(!follow_phone(&mut seen, false, 3), "once");
+        assert!(!follow_phone(&mut seen, false, 0), "ludwie started again");
+        assert!(follow_phone(&mut seen, false, 1), "its first ask");
+    }
 
     /// An assistant's request to play is followed once, when its id is new; one there when the studio first sees the
     /// state is noted and not played; a stop is followed as a request of its own.

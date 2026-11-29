@@ -170,6 +170,10 @@ pub struct State {
     /// (`Command::Play`): a studio follows each request once
     #[serde(default)]
     pub play_request: Option<PlayRequest>,
+    /// how many times someone (an assistant) asked the studio to show the phone page's QR code for the person
+    /// (`POST /api/phone?by=assistant`): a studio opens its Play from a phone window once for each new one
+    #[serde(default)]
+    pub phone_asked: u64,
     /// the chat between the person and the assistants connected to ludwie
     #[serde(default)]
     pub chat: ChatView,

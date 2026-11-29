@@ -133,6 +133,8 @@ struct Session {
     /// the last request to play the song in the studio for the person, or to stop (`Command::Play`), and how many
     played: Option<ludwie_api::PlayRequest>,
     plays: u64,
+    /// how many times an assistant asked the studio to show the phone page for the person (`ask_phone_shown`)
+    phone_asked: u64,
     /// the last pitch check asked of the person: its phrases, and the check as the studio sees it
     pitch_check: Option<(ludwie::voice::check::Check, ludwie_api::PitchCheck)>,
     /// the person's voice, as their last pitch check heard it
@@ -548,6 +550,7 @@ impl App {
             release,
             take_request: s.take_request.clone(),
             play_request: s.played.clone(),
+            phone_asked: s.phone_asked,
             chat: ludwie_api::ChatView {
                 agent: s.agent.as_ref().map(|(_, a)| a.name.clone()),
                 starts_agents: self.starts_agents(),
