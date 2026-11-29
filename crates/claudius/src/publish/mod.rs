@@ -216,6 +216,34 @@ pub fn from_project(files: &std::collections::BTreeMap<String, Vec<u8>>) -> Opti
     Some((r, artwork))
 }
 
+/// The cover a project file carries (`project_files`: its release.json's artwork), read from the project without the
+/// rest of it, for a system to show the file by: a project as claudius writes it, or zipped again in a folder of its
+/// name. None for a project without one, a release.json that names artwork outside it, or no project at all.
+pub fn project_cover<R: std::io::Read + std::io::Seek>(project: R) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(project).ok()?;
+    // release.json at the top, or in the one folder a project zipped again by hand is in
+    let names: Vec<String> = zip.file_names().filter_map(|n| n.ok().map(std::borrow::Cow::into_owned)).collect();
+    let release = names
+        .iter()
+        .filter(|n| n.rsplit('/').next() == Some(FILE) && n.matches('/').count() <= 1 && !n.starts_with("__MACOSX"))
+        .min_by_key(|n| n.matches('/').count())?
+        .clone();
+    let folder = release.strip_suffix(FILE).unwrap_or_default().to_string();
+    let read = |zip: &mut zip::ZipArchive<R>, name: &str, most: u64| -> Option<Vec<u8>> {
+        let entry = zip.by_name(name).ok()?;
+        if entry.size() > most {
+            return None;
+        }
+        let mut out = Vec::with_capacity(entry.size() as usize);
+        entry.take(most).read_to_end(&mut out).ok()?;
+        Some(out)
+    };
+    let r: Release = serde_json::from_slice(&read(&mut zip, &release, 1 << 20)?).ok()?;
+    let artwork = r.artwork.as_deref().and_then(within)?;
+    read(&mut zip, &format!("{folder}{artwork}"), 40 << 20)
+}
+
 /// A song folder's release.json as a project unpacked into it left it: its artwork is kept only when it names a file
 /// in the folder. A project could name any file on the computer, which a release kit would then copy as the artwork.
 pub fn confine(dir: &Path) -> Result<()> {

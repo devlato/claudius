@@ -227,12 +227,15 @@ jobs:
             # a project (.claudius) is a type the desktop knows, and the studio opens it
             grep -qx "MimeType=application/x-claudius-project;" /usr/share/applications/claudius-studio.desktop
             apt-get install -y -qq shared-mime-info > /dev/null
-            grep -qx "application/x-claudius-project:\*\.claudius" /usr/share/mime/globs'
+            grep -qx "application/x-claudius-project:\*\.claudius" /usr/share/mime/globs
+            # and the thumbnailer that shows a project by its cover
+            grep -qx "Exec=claudius thumbnail %i %o %s" /usr/share/thumbnailers/claudius.thumbnailer'
           # the .rpm on Fedora
           docker run --rm -v "$PWD:/packages:ro" fedora:42 sh -ec '
             dnf install -y -q /packages/claudius-*.rpm > /dev/null
             claudius --version
-            test -f /usr/share/claudius/web/index.html && test -f /usr/share/mime/packages/claudius.xml'
+            test -f /usr/share/claudius/web/index.html && test -f /usr/share/mime/packages/claudius.xml
+            test -f /usr/share/thumbnailers/claudius.thumbnailer'
           # the AppImage here, extracted instead of mounted
           for appimage in claudius-*.AppImage; do
             chmod +x "$appimage"

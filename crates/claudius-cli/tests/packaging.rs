@@ -47,4 +47,11 @@ fn windows_and_linux_open_projects_with_the_studio() {
     assert!(types.contains(&format!(r#"<mime-type type="{MIME}">"#)), "{types}");
     assert!(types.contains(&format!(r#"<glob pattern="*.{ext}"/>"#)), "{types}");
     assert!(!types.contains("sub-class-of"), "a project is no kind of zip here either");
+    // a file manager shows a project by its cover, as `claudius thumbnail` makes it
+    let thumbnailer = packaging("linux/claudius.thumbnailer");
+    assert!(thumbnailer.lines().any(|l| l == "Exec=claudius thumbnail %i %o %s"), "{thumbnailer}");
+    assert!(thumbnailer.lines().any(|l| l == format!("MimeType={MIME};")), "{thumbnailer}");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/package/linux.sh");
+    let script = std::fs::read_to_string(script).unwrap();
+    assert!(script.contains("/usr/share/thumbnailers/claudius.thumbnailer"), "the packages install it");
 }

@@ -54,12 +54,14 @@ desktop-file-validate "$desktop"
 stage=$tmp/stage
 mkdir -p "$stage/usr/bin" "$stage/usr/share/claudius" "$stage/usr/share/applications" \
     "$stage/usr/share/icons/hicolor/scalable/apps" "$stage/usr/share/icons/hicolor/512x512/apps" \
-    "$stage/usr/share/mime/packages" "$stage/usr/share/doc/claudius"
+    "$stage/usr/share/mime/packages" "$stage/usr/share/thumbnailers" "$stage/usr/share/doc/claudius"
 cp "$unpacked/bin/claudius" "$unpacked/bin/claudius-packs" "$stage/usr/bin/"
 cp -R "$unpacked/share/claudius/web" "$stage/usr/share/claudius/web"
 cp "$desktop" "$stage/usr/share/applications/"
 # the project files' type (.claudius), which the desktop entry opens; the systems' own triggers bring it in
 cp "$root/packaging/linux/claudius-mime.xml" "$stage/usr/share/mime/packages/claudius.xml"
+# and their covers, which a file manager shows them by (`claudius thumbnail`, run by the desktop's thumbnailer)
+cp "$root/packaging/linux/claudius.thumbnailer" "$stage/usr/share/thumbnailers/claudius.thumbnailer"
 cp "$root/packaging/icons/claudius.svg" "$stage/usr/share/icons/hicolor/scalable/apps/claudius.svg"
 cp "$root/packaging/icons/claudius-512.png" "$stage/usr/share/icons/hicolor/512x512/apps/claudius.png"
 for doc in README.md CHANGELOG.md LICENSE NOTICE; do
@@ -121,6 +123,7 @@ cp -a "$stage/." %{buildroot}/
 /usr/share/claudius
 /usr/share/applications/claudius-studio.desktop
 /usr/share/mime/packages/claudius.xml
+/usr/share/thumbnailers/claudius.thumbnailer
 /usr/share/icons/hicolor/scalable/apps/claudius.svg
 /usr/share/icons/hicolor/512x512/apps/claudius.png
 %doc /usr/share/doc/claudius

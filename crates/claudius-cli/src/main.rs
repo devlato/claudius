@@ -24,6 +24,7 @@ mod skills;
 #[cfg(feature = "studio")]
 mod takeover;
 mod telemetry;
+mod thumbnail;
 mod update;
 
 use args::*;
@@ -237,7 +238,7 @@ fn main() -> Result<()> {
     let matches = <Cli as clap::CommandFactory>::command().get_matches_from(args);
     let cli = <Cli as clap::FromArgMatches>::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let command = matches.subcommand_name().unwrap_or_default().to_string();
-    if command != "telemetry" {
+    if !telemetry::UNCOUNTED.contains(&command.as_str()) {
         telemetry::watch_panics(command.clone());
         telemetry::record("started", &command, "");
         let measured = command.clone();
@@ -596,6 +597,7 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Publish { song, artwork, details, check, out, json } => {
             publish::run(publish::Request { song, artwork, details: *details, check, out, json })?;
         }
+        Cmd::Thumbnail { project, out, size } => thumbnail::run(&project, &out, size)?,
         Cmd::Judge { file, genre, ears, json } => {
             let listening = listen(&ears);
             let project_genre = file

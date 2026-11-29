@@ -279,6 +279,25 @@ claudius publish out/lofi-hollow-harbor-5 --check --json
 
 It fails while a check finds a problem, so a script can tell.
 
+### `claudius thumbnail`
+
+Writes a project file's cover as a PNG, at most `SIZE` pixels on a side (256 when not given), for a file manager to
+show the file by. The cover is the one you gave in Publish, which a [project file](../getting-started/studio.md#carrying-on-in-claudius)
+carries. The `.deb` and the `.rpm` install a thumbnailer
+(`/usr/share/thumbnailers/claudius.thumbnailer`) that runs it, so GNOME's Files, KDE's Dolphin and the other file
+managers that read thumbnailers show a project by its cover. A project without a cover writes nothing and fails, and
+the file manager shows the usual icon.
+
+```sh
+claudius thumbnail "Glass Garden.claudius" cover.png 512
+```
+
+| argument | default | what it is |
+|---|---|---|
+| `<project>` | | the project file, as a path or a `file://` address |
+| `<out>` | | the PNG to write |
+| `[size]` | 256 | its largest side, in pixels |
+
 ### `claudius judge`
 
 Gives the critic's verdict on any audio file. When the file has a `project.json` next to it (as `make` writes), the

@@ -336,6 +336,17 @@ pub(crate) enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Write a project file's cover (.claudius) as a PNG at most SIZE pixels on a side, for a file manager to show the
+    /// file by; the thumbnailer claudius installs on Linux runs it. A project without a cover writes nothing and fails
+    Thumbnail {
+        /// the project file (a path, or a file:// address)
+        project: String,
+        /// the PNG to write
+        out: PathBuf,
+        /// its largest side, in pixels
+        #[arg(default_value_t = 256)]
+        size: u32,
+    },
     /// Judge an audio file (with the arrangement and theory checks when its project.json sits next to it)
     Judge {
         file: PathBuf,
