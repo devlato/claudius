@@ -36,4 +36,7 @@ extend-exclude = [
     "crates/claudius-intent/data/english.txt",
     "crates/earshot/data/",
     "crates/earshot/parity/fixtures/",
+    # the plain English skill's linter, vendored as it is: word endings in its patterns ("ment") and a flag its own test
+    # misspells on purpose ("--basline")
+    ".claude/skills/asd-ste100/scripts/ste-lint.py",
 ]
