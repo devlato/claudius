@@ -285,12 +285,13 @@ test.describe("recording in the browser", () => {
       await page.addInitScript(fakeMidi, { state: "granted", gate: true, slow: 1_500, late: 60 });
       const lines = said(page);
       const windows = heard(page, "windows");
-      const plan = "await:audio;wait:1;record;rec:midi:Fake Keyboard;rec:grid:0;wait:3;rec:start;wait:7;rec:stop;wait:4";
+      const plan = "await:audio;wait:1;record;rec:midi:Fake Keyboard;rec:grid:0;wait:3;rec:start;await:recording;wait:4.5;rec:stop;wait:4";
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
       await expect.poll(() => windows.join("\n"), { timeout: 180_000, intervals: [50] }).toMatch(/\brecord\b/);
       await page.evaluate(() => window.__listMidi());
       await expect.poll(() => lines.join("\n"), { timeout: 180_000 }).toMatch(/\d+ notes from the start of intro, C4 to C4, played by played/);
-      // about four and a half seconds after the count-in, two notes a second
+      // about four and a half seconds after the count-in (`await:recording` waits for it to end, so a page whose song
+      // starts late still records them), two notes a second
       const n = Number(lines.join("\n").match(/(\d+) notes from the start of intro/)[1]);
       expect(n).toBeGreaterThanOrEqual(6);
       expect(n).toBeLessThanOrEqual(12);
@@ -328,7 +329,7 @@ test.describe("recording in the browser", () => {
       // a pad struck every half second, the General MIDI kick: a kick on every beat at 120 BPM
       await page.addInitScript(fakeMidi, { state: "granted", pitch: 36 });
       const lines = said(page);
-      const plan = "await:audio;wait:1;record;rec:midi:Fake Keyboard;rec:part:drums;wait:3;rec:start;wait:7;rec:stop;wait:4";
+      const plan = "await:audio;wait:1;record;rec:midi:Fake Keyboard;rec:part:drums;wait:3;rec:start;await:recording;wait:4.5;rec:stop;wait:4";
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
       await expect.poll(() => lines.join("\n"), { timeout: 180_000 }).toMatch(/drums played from intro, \d bars? as their main patterns: \d+ steps into kick/);
       const state = await (await c.api("/api/state")).json();
@@ -351,7 +352,7 @@ test.describe("recording in the browser", () => {
       const lines = said(page);
       const offers = offered(page);
       const plan =
-        "await:audio;wait:1;record;wait:1;rec:allow-midi;wait:1;rec:midi:Fake Keyboard;wait:1;rec:start;wait:7;rec:stop;wait:4";
+        "await:audio;wait:1;record;wait:1;rec:allow-midi;wait:1;rec:midi:Fake Keyboard;wait:1;rec:start;await:recording;wait:4.5;rec:stop;wait:4";
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
       await expect.poll(() => lines.join("\n"), { timeout: 180_000 }).toMatch(/\d+ notes from the start of intro/);
       expect(offers.join("\n"), "the window offered to ask first").toMatch(/let the page use them/);
