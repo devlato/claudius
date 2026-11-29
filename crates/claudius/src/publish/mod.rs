@@ -183,11 +183,66 @@ pub fn artwork_file(dir: &Path, r: &Release) -> Option<PathBuf> {
 /// Keep artwork that came as bytes (from the studio) in the song's folder, as `artwork.jpg` or `artwork.png`;
 /// returns its name there, for `Release::artwork`.
 pub fn save_artwork(dir: &Path, bytes: &[u8]) -> Result<PathBuf> {
-    let name = if bytes.starts_with(b"\x89PNG") { "artwork.png" } else { "artwork.jpg" };
+    let name = artwork_name(bytes);
     let file = dir.join(name);
     std::fs::write(&file, bytes).with_context(|| format!("cannot write {}", file.display()))?;
     Ok(PathBuf::from(name))
 }
+
+/// what a song's folder calls artwork that came as bytes: `artwork.png` for a PNG, else `artwork.jpg`
+fn artwork_name(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(b"\x89PNG") { "artwork.png" } else { "artwork.jpg" }
+}
+
+/// The release as a project carries it (`song::pack_project`), each file by its path in the project: release.json,
+/// naming the artwork as a song's folder keeps it (`artwork.jpg` or `artwork.png`, beside it), and the artwork. A
+/// project unpacked puts them in its song's folder, where they are the song's release again.
+pub fn project_files(r: &Release, artwork: Option<&[u8]>) -> Result<Vec<(String, Vec<u8>)>> {
+    let name = artwork.map(artwork_name);
+    let release = Release { artwork: name.map(PathBuf::from), ..r.clone() };
+    let mut files = vec![(FILE.to_string(), serde_json::to_vec_pretty(&release)?)];
+    if let (Some(name), Some(bytes)) = (name, artwork) {
+        files.push((name.to_string(), bytes.to_vec()));
+    }
+    Ok(files)
+}
+
+/// The release a project carries (`project_files`), from its files by their paths in it: the details, without the
+/// artwork's name, and the artwork when release.json names a file the project holds. None without a release.json
+/// that reads.
+pub fn from_project(files: &std::collections::BTreeMap<String, Vec<u8>>) -> Option<(Release, Option<Vec<u8>>)> {
+    let mut r: Release = serde_json::from_slice(files.get(FILE)?).ok()?;
+    let artwork = r.artwork.take().and_then(|a| within(&a)).and_then(|name| files.get(&name).cloned());
+    Some((r, artwork))
+}
+
+/// A song folder's release.json as a project unpacked into it left it: its artwork is kept only when it names a file
+/// in the folder. A project could name any file on the computer, which a release kit would then copy as the artwork.
+pub fn confine(dir: &Path) -> Result<()> {
+    let Some(mut r) = read(&dir.join(FILE)) else { return Ok(()) };
+    let inside = r.artwork.as_deref().and_then(within).is_some_and(|name| dir.join(name).is_file());
+    if r.artwork.is_some() && !inside {
+        r.artwork = None;
+        save(dir, &r)?;
+    }
+    Ok(())
+}
+
+/// `p` as a path in a project, its parts joined by `/` as a zip names its files, when it stays inside: relative, and
+/// no `..`
+fn within(p: &Path) -> Option<String> {
+    let parts = p
+        .components()
+        .map(|c| match c {
+            std::path::Component::Normal(part) => part.to_str().map(str::to_string),
+            _ => None,
+        })
+        .collect::<Option<Vec<String>>>()?;
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+/// the side of the artwork's preview, as the studio shows it in Publish
+pub const PREVIEW: u32 = 512;
 
 /// The artwork at most `side` pixels on a side, as PNG, for showing it; None when it is not a picture that reads.
 pub fn preview(bytes: &[u8], side: u32) -> Option<Vec<u8>> {

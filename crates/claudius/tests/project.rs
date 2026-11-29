@@ -9,7 +9,7 @@ use std::sync::Once;
 use claudius::audio::Stereo;
 use claudius::compose::{self, Options};
 use claudius::model::{Blueprint, Sound};
-use claudius::{export, genres, render, song};
+use claudius::{export, genres, publish, render, song};
 
 fn without_installed_packs() {
     static ONCE: Once = Once::new();
@@ -126,4 +126,37 @@ fn a_zip_that_is_no_project_or_writes_outside_its_folder_is_not_opened() {
     let e = song::unpack_project(&zip_of(&many), "many.zip", &songs).unwrap_err().to_string();
     assert!(e.contains("10001 files, more than a project does"), "{e}");
     assert!(!songs.join("many").exists(), "nothing is written");
+}
+
+#[test]
+fn a_project_brings_its_release_and_keeps_artwork_only_from_inside_itself() {
+    let bp = sampled();
+    let r = publish::Release { artist: "Mira".into(), title: "Glass Garden".into(), ..Default::default() };
+    let cover = b"\xFF\xD8\xFF the cover".to_vec();
+    let mut files = vec![("samples/drums/kick.flac".to_string(), tone())];
+    files.extend(publish::project_files(&r, Some(&cover)).unwrap());
+    let zip = song::pack_project(&bp, &files).unwrap();
+    let songs = scratch("release");
+
+    let dir = song::unpack_project(&zip, "Glass Garden.claudius", &songs).unwrap();
+    let kept = publish::load(&dir, &bp);
+    assert_eq!((kept.artist.as_str(), kept.artwork.clone()), ("Mira", Some(PathBuf::from("artwork.jpg"))));
+    assert_eq!(std::fs::read(publish::artwork_file(&dir, &kept).unwrap()).unwrap(), cover, "the song's artwork");
+    // read in memory, as the demo opens one: the details, and the artwork as the file itself
+    let (_, held) = song::read_project(&zip, "Glass Garden.claudius").unwrap();
+    let (read, artwork) = publish::from_project(&held).unwrap();
+    assert_eq!((read.artist.as_str(), read.artwork, artwork), ("Mira", None, Some(cover.clone())));
+
+    // a release.json that names a file outside the project keeps its details, not that file
+    for outside in ["/etc/hosts", "../../outside.jpg", "missing.jpg"] {
+        let named = publish::Release { artwork: Some(PathBuf::from(outside)), ..r.clone() };
+        let json = serde_json::to_vec(&named).unwrap();
+        let zip = song::pack_project(&bp, &[("samples/drums/kick.flac".into(), tone()), ("release.json".into(), json)])
+            .unwrap();
+        let dir = song::unpack_project(&zip, "named.claudius", &songs).unwrap();
+        let kept = publish::load(&dir, &bp);
+        assert_eq!((kept.artist.as_str(), kept.artwork), ("Mira", None), "{outside}");
+        let (_, held) = song::read_project(&zip, "named.claudius").unwrap();
+        assert_eq!(publish::from_project(&held).map(|(_, a)| a), Some(None), "{outside}");
+    }
 }

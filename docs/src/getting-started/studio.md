@@ -341,13 +341,15 @@ downloads it as a **Project file (.claudius)**, named after the song: a zip of i
 and under `samples/` every sample
 it plays, cut from the free libraries' recordings, with the recording it came from beside each (its page, who made it
 and its licence) in a `.json`, and their credits in `credits.txt`. A sample is kept as 24-bit FLAC, and a drum hit as
-the 32-bit WAV the demo cut it as, so nothing of them is lost.
+the 32-bit WAV the demo cut it as, so nothing of them is lost. What you gave in **Publish…** goes with it too, once
+you have given anything: the details in `release.json` and the cover beside it, as `artwork.jpg` or `artwork.png`.
 
 [Install claudius](install.md), then double-click the file, **Open** it in the studio, or have an assistant `open` it:
 the installed app is the one to open a `.claudius` file, in the Finder, in Explorer, and on a Linux desktop the .deb or
 the .rpm installed it on. claudius unpacks
 it into a song folder of its own under `~/Music/claudius`, named after the file, and opens the song there, playing
-the samples the file brought. From then on it is a song like any other: it saves into that folder, and credits the
+the samples the file brought, and with the release it carries in Publish. From then on it is a song like any other: it
+saves into that folder, and credits the
 recordings it plays in the folder's `credits.txt`
 ([Where they go, and credits](../guide/online-samples.md#where-they-go-and-credits)). A zip with a file that would
 land outside its folder is not opened, nor one that would unpack to more than 2 GB or 10,000 files.

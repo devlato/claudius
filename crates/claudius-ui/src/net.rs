@@ -561,15 +561,7 @@ impl Remote {
         let url = self.url(&format!("/api/release/preview.png?v={version}"));
         ehttp::fetch(ehttp::Request::get(url), move |res| {
             let image = match res {
-                Ok(r) if r.ok => image::load_from_memory_with_format(&r.bytes, image::ImageFormat::Png)
-                    .map(|img| {
-                        let rgba = img.into_rgba8();
-                        egui::ColorImage::from_rgba_unmultiplied(
-                            [rgba.width() as usize, rgba.height() as usize],
-                            rgba.as_raw(),
-                        )
-                    })
-                    .map_err(|e| e.to_string()),
+                Ok(r) if r.ok => png_image(&r.bytes),
                 Ok(r) => Err(format!("{} {}", r.status, r.status_text)),
                 Err(e) => Err(e),
             };
@@ -713,7 +705,7 @@ impl Backend {
     pub fn upload_artwork(&mut self, bytes: Vec<u8>) {
         match self {
             Backend::Remote(r) => r.upload_artwork(bytes),
-            Backend::Mock(m) => m.refuse("artwork", "the demo keeps no artwork: start `claudius serve` to publish"),
+            Backend::Mock(m) => m.set_artwork(bytes),
         }
     }
 
@@ -831,7 +823,6 @@ impl Backend {
         }
     }
 
-    /// ask for the artwork as a picture to show (arrives as `Event::Preview`)
     /// starts an agent for the chat (`Some`, of `CHAT_AGENTS`) or stops it: claudius runs it, and the demo has none
     /// to offer (its state says it starts none); whether it was asked
     pub fn chat_agent(&mut self, agent: Option<String>) -> bool {
@@ -860,9 +851,11 @@ impl Backend {
         }
     }
 
+    /// ask for the artwork as a picture to show (arrives as `Event::Preview`): the server's, or the demo's engine's
     pub fn fetch_preview(&mut self, version: u64) {
-        if let Backend::Remote(r) = self {
-            r.fetch_preview(version);
+        match self {
+            Backend::Remote(r) => r.fetch_preview(version),
+            Backend::Mock(m) => m.preview(version),
         }
     }
 
@@ -955,6 +948,13 @@ impl Backend {
     }
 }
 
+/// a PNG (the artwork's preview) as a picture egui shows
+pub(crate) fn png_image(bytes: &[u8]) -> Result<egui::ColorImage, String> {
+    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+    let rgba = img.into_rgba8();
+    Ok(egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw()))
+}
+
 /// the format a download is in: MP3, which plays anywhere, else WAV, of those this machine can write
 fn download_format(exports: &[ExportFormat]) -> Option<&ExportFormat> {
     ["mp3", "wav"].iter().find_map(|ext| exports.iter().find(|f| f.extension == *ext && f.unavailable.is_none()))
@@ -1027,6 +1027,90 @@ mod tests {
         let _ = std::fs::remove_dir_all(&songs);
         let later = RenderView { version: render.version + 1, ..render };
         assert!(backend.download(&later, &exports, "glass-garden", None).is_err(), "a render the demo does not hold");
+    }
+
+    #[test]
+    fn the_demos_project_carries_the_release_given_in_publish_and_opening_it_brings_it_back() {
+        let png = {
+            let img = image::RgbImage::from_pixel(8, 8, image::Rgb([200, 40, 90]));
+            let mut out = Vec::new();
+            img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+            out
+        };
+        let details = claudius_api::ReleaseDetails {
+            artist: "Mira".into(),
+            title: "Glass Garden".into(),
+            made: Some("written".into()),
+            ..Default::default()
+        };
+        let render = RenderView::default();
+        let mut backend = Backend::Mock(Box::new(Mock::new(None)));
+        backend.send(&Command::SetRelease { details: Box::new(details.clone()), artwork: None });
+        backend.upload_artwork(b"GIF89a, not a cover".to_vec());
+        backend.upload_artwork(png.clone());
+        // the engine says what each picture is, in the order they were given
+        let (mut now, t0, mut replies) = (0.0, std::time::Instant::now(), Vec::<Reply>::new());
+        while replies.len() < 2 && t0.elapsed() < Duration::from_secs(60) {
+            now += 0.05;
+            replies.extend(backend.update(now).into_iter().filter_map(|e| match e {
+                Event::Reply { what, result: Ok(r) } if what == "artwork" => Some(r),
+                _ => None,
+            }));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(matches!(replies.as_slice(), [no, yes] if !no.ok && yes.ok), "{replies:?}");
+        assert!(replies[0].message.contains("choose a JPEG or a PNG"), "{}", replies[0].message);
+        let Delivery::Bytes { name, bytes, .. } = delivered(&mut backend, &render, &[], Some(crate::mock::PROJECT))
+        else {
+            panic!("the demo hands over bytes")
+        };
+        let (_, files) = claudius::song::read_project(&bytes, &name).unwrap();
+        assert_eq!(files.get("artwork.png"), Some(&png), "the artwork, as a song folder keeps it");
+        let kept: claudius::publish::Release = serde_json::from_slice(&files["release.json"]).unwrap();
+        assert_eq!((kept.artist.as_str(), kept.title.as_str()), ("Mira", "Glass Garden"));
+
+        // a demo given nothing for its release packs none, so that claudius begins one as it would for any song
+        let mut fresh = Backend::Mock(Box::new(Mock::new(None)));
+        let Delivery::Bytes { bytes: plain, .. } = delivered(&mut fresh, &render, &[], Some(crate::mock::PROJECT))
+        else {
+            panic!("the demo hands over bytes")
+        };
+        let (_, files) = claudius::song::read_project(&plain, "plain.claudius").unwrap();
+        assert!(!files.contains_key("release.json") && !files.contains_key("artwork.png"), "{:?}", files.keys());
+
+        // opened in the demo again, the release is the song's: its details, and the artwork Publish shows
+        fresh.open_project(&name, bytes);
+        let (t0, mut release) = (std::time::Instant::now(), None);
+        while release.is_none() && t0.elapsed() < Duration::from_secs(60) {
+            now += 0.05;
+            for ev in fresh.update(now) {
+                if let Event::State(s) = ev
+                    && let Some(r) = s.release.filter(|r| r.details.artist == "Mira" && r.artwork.is_some())
+                {
+                    release = Some(r);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let release = release.expect("the project's release");
+        assert_eq!(release.details, details);
+        assert!(release.artwork.as_deref().is_some_and(|a| a.contains("8 × 8")), "{:?}", release.artwork);
+        fresh.fetch_preview(release.artwork_version);
+        let (t0, mut shown) = (std::time::Instant::now(), None);
+        while shown.is_none() && t0.elapsed() < Duration::from_secs(60) {
+            now += 0.05;
+            for ev in fresh.update(now) {
+                if let Event::Preview { version, image } = ev {
+                    shown = Some((version, image));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let (version, image) = shown.expect("a preview");
+        assert_eq!(version, release.artwork_version);
+        // a square cover, shown at the preview's size (scaled up or down to it, as claudius shows any)
+        let side = claudius::publish::PREVIEW as usize;
+        assert_eq!(image.map(|i| i.size), Ok([side, side]), "the artwork as Publish shows it");
     }
 
     #[test]

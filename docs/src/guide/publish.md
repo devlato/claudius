@@ -42,6 +42,12 @@ song's folder once nothing stops the release. The details and the artwork stay w
 the kit, puts `release.json` and `artwork.jpg` (or `artwork.png`) in its folder, and opening that folder again brings
 them back. In the web studio, the browser reads the dropped cover and sends it to claudius.
 
+The [demo](https://claudius.devlato.com/studio/?mock) has the same dialog. It checks nothing and writes no kit, but it
+keeps the details and the cover with the song, and its **Project file (.claudius)** carries them: `release.json` and
+`artwork.jpg` (or `artwork.png`) beside it. Open that file in claudius, or in the demo again, and they are the song's
+release again ([Carrying on in claudius](../getting-started/studio.md#carrying-on-in-claudius)). A `release.json` that
+names artwork outside the project keeps its details but not that file.
+
 ## Over MCP and HTTP
 
 An assistant has the `publish` tool. It passes on what the person said (the artist, the songwriters, the artwork's

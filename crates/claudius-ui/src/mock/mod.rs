@@ -64,6 +64,13 @@ pub struct Mock {
     /// the engine's latest state, with what the page keeps itself: the release, sampling
     state: State,
     release: ReleaseView,
+    /// the release's artwork as it was given, the file itself, which the project file carries
+    artwork: Option<Vec<u8>>,
+    /// its preview, as PNG, and the artwork version it is of
+    preview: Option<(u64, Vec<u8>)>,
+    /// pictures sent to the engine to say what each is, until it answers: the version each is asked as, the file, and
+    /// whether the answer is the person's to hear (a picture given in Publish) or not (one a project opened brought)
+    asked_artwork: Vec<(u64, Vec<u8>, bool)>,
     /// the page's own lines, after the engine's in the log
     said: Vec<String>,
     events: Vec<Event>,
@@ -102,6 +109,9 @@ pub const DOWNLOAD: &str = "flac:16";
 /// each came from
 pub const PROJECT: &str = "project";
 
+/// the largest artwork the demo keeps, as a claudius takes: well past what any store takes
+const MOST_ARTWORK: usize = 40 << 20;
+
 /// the demo's release: what `claudius publish` asks, and a note that nothing is checked here
 fn demo_release() -> ReleaseView {
     let made = [
@@ -114,7 +124,9 @@ fn demo_release() -> ReleaseView {
         checks: vec![ReleaseCheck {
             level: "note".into(),
             about: "details".into(),
-            message: "the demo checks nothing and writes no files: start `claudius serve` to publish".into(),
+            message: "the demo checks nothing and writes no release kit (install claudius to publish); the project \
+                      file keeps these details and the artwork"
+                .into(),
         }],
         made_options: made.iter().map(|(m, d)| (m.to_string(), d.to_string())).collect(),
         ..Default::default()
@@ -203,6 +215,9 @@ impl Mock {
             engine: Link::new(ctx.clone()),
             state: State::default(),
             release: demo_release(),
+            artwork: None,
+            preview: None,
+            asked_artwork: Vec::new(),
             said: vec!["claudius demo: the engine runs in this page, and nothing is kept".into()],
             events: Vec::new(),
             audio: None,
@@ -251,7 +266,10 @@ impl Mock {
         let spec = format.unwrap_or(DOWNLOAD);
         if spec == PROJECT {
             self.encode_id += 1;
-            self.engine.project(self.encode_id);
+            // the release goes with the song once something is given for it: details of its own, or artwork
+            let given = self.release.details != demo_release().details || self.artwork.is_some();
+            let release = given.then_some((&self.release.details, self.artwork.as_deref()));
+            self.engine.project(self.encode_id, release);
             self.encodes.push((self.encode_id, name.to_string()));
             return Ok(());
         }
@@ -306,10 +324,53 @@ impl Mock {
         }
     }
 
-    /// a reply that turns down what the demo cannot do
-    pub fn refuse(&mut self, what: &str, why: &str) {
-        let reply = Reply { ok: false, message: why.into(), version: self.state.version };
-        self.events.push(Event::Reply { what: what.into(), result: Ok(reply) });
+    /// The release's artwork, the file itself, kept with the song for its project file once the engine has said what
+    /// it is: a JPEG or a PNG, as stores take, of at most 40 MB. The answer comes as the reply to "artwork".
+    pub fn set_artwork(&mut self, bytes: Vec<u8>) {
+        if bytes.len() > MOST_ARTWORK {
+            let reply = Reply { ok: false, message: "the artwork is over 40 MB".into(), version: self.state.version };
+            self.events.push(Event::Reply { what: "artwork".into(), result: Ok(reply) });
+            return;
+        }
+        self.ask_artwork(bytes, true);
+    }
+
+    /// `bytes` sent to the engine to say what it is and make its preview (`Heard::Artwork`), as a version of its own
+    fn ask_artwork(&mut self, bytes: Vec<u8>, told: bool) {
+        let asked = self.asked_artwork.iter().map(|(v, ..)| *v).max().unwrap_or(0);
+        let version = asked.max(self.release.artwork_version) + 1;
+        self.engine.artwork(version, &bytes);
+        self.asked_artwork.push((version, bytes, told));
+    }
+
+    /// what the engine said of a picture asked as `version`: the release's artwork from now on, unless a later one
+    /// already is; said to the person when they gave it
+    fn artwork_said(&mut self, version: u64, result: Result<(String, Vec<u8>), String>) {
+        let Some(at) = self.asked_artwork.iter().position(|(v, ..)| *v == version) else { return };
+        let (_, bytes, told) = self.asked_artwork.remove(at);
+        let reply = match result {
+            Ok((label, png)) => {
+                if version > self.release.artwork_version {
+                    (self.artwork, self.preview) = (Some(bytes), Some((version, png)));
+                    (self.release.artwork, self.release.artwork_version) = (Some(label.clone()), version);
+                    self.publish();
+                }
+                Reply { ok: true, message: format!("artwork: {label}"), version: self.state.version }
+            }
+            Err(why) => Reply { ok: false, message: why, version: self.state.version },
+        };
+        if told {
+            self.events.push(Event::Reply { what: "artwork".into(), result: Ok(reply) });
+        }
+    }
+
+    /// the artwork kept as `version` as a picture Publish shows (it comes as `Event::Preview`)
+    pub fn preview(&mut self, version: u64) {
+        let image = match &self.preview {
+            Some((v, png)) if *v == version => crate::net::png_image(png),
+            _ => Err("the demo holds no such artwork".into()),
+        };
+        self.events.push(Event::Preview { version, image });
     }
 
     /// where the playhead is, and whether the song plays: the engine previews an edit there, in a song heard whole, or
@@ -562,6 +623,17 @@ impl Mock {
                     (version, start, Arc::new(Pcm { rate: 48_000, channels: 2, samples }))
                 }))),
                 Heard::WindowRefused(why) => self.events.push(Event::WindowRefused(why)),
+                // a project opened: the release it carries is the song's from now on, its artwork too once the
+                // engine has said what it is
+                Heard::Release { details, artwork } => {
+                    self.release.details = details;
+                    (self.artwork, self.preview, self.release.artwork) = (None, None, None);
+                    if let Some(a) = artwork {
+                        self.ask_artwork(a, false);
+                    }
+                    self.publish();
+                }
+                Heard::Artwork { version, result } => self.artwork_said(version, result),
                 Heard::Sampled { id, result } => {
                     if let Some(s) = self.sampling.as_mut() {
                         let lines = s.gathering.answer(id, result);

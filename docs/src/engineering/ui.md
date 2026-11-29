@@ -463,7 +463,12 @@ a `.zip` it downloads): its blueprint and script, and the files it plays, which 
 the paths the blueprint names them by (`samples/<role>/<whose>/<recording>/break.flac`, `takes/...`), each cut with
 the recording it came from (`Found`) in the `.json` beside it, a scratch's take with what its record was cut from
 (`take::Sources`) in the `.sources.json` beside it, and `credits.txt`. A cut is kept as 24-bit FLAC, and a
-drum hit, cut as floats, as a 32-bit WAV. claudius opens the project (`song::unpack_project`, from `load` or
+drum hit, cut as floats, as a 32-bit WAV. The release the page keeps (Publish's details, and the cover the page holds
+as the file itself, `Mock::set_artwork`) goes in once something is given for it, as a song folder keeps one
+(`publish::project_files`: `release.json`, naming `artwork.jpg` or `artwork.png` beside it). Opened in the demo again,
+the engine hands the release back with its answer (`Host::take_opened_release`, `Heard::Release`). What a cover is and
+Publish's preview of it are made in the engine too (`Heard::Artwork`, `claudius_session::release::artwork`), since the
+page leaves the engine's crates, and their JPEG decoder, to the worker. claudius opens the project (`song::unpack_project`, from `load` or
 `POST /api/project`, which the studio sends a chosen `.claudius` or `.zip` to, `claudius_api::is_project`) into a song
 folder of its own; a song's paths that
 name no file of its own (`find_moved`) are read in its folder, so the samples play from there. A `blueprint.json` the

@@ -14,4 +14,5 @@ pub mod host;
 pub mod listen;
 pub mod meaning;
 pub mod radio;
+pub mod release;
 pub mod views;

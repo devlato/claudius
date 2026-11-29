@@ -9,14 +9,12 @@ use claudius::model::{Blueprint, Project};
 use claudius::publish::{self, Level, Made, Release};
 use claudius::{audio, compose, config, song};
 use claudius_api::{ReleaseCheck, ReleaseDetails, ReleaseView, Reply};
+use claudius_session::release::{from_api, to_api};
 
 use super::{App, Session, no, ok};
 
 /// the largest artwork the studio may send: well past what any store takes
 pub const MAX_ARTWORK: usize = 40 << 20;
-
-/// the side of the artwork's preview
-const PREVIEW: u32 = 512;
 
 /// a song's release in the making
 pub(super) struct Prepared {
@@ -59,53 +57,6 @@ pub(super) fn moved(s: &mut Session, dir: PathBuf) {
 /// where Save puts a song that has no folder yet
 pub(super) fn default_folder(songs: &Path, bp: &Blueprint) -> PathBuf {
     songs.join(format!("{}-{}-{}", bp.genre, song::slug(&bp.title), bp.seed))
-}
-
-fn to_api(r: &Release) -> ReleaseDetails {
-    ReleaseDetails {
-        title: r.title.clone(),
-        version: r.version.clone(),
-        artist: r.artist.clone(),
-        featuring: r.featuring.clone(),
-        album: r.album.clone(),
-        genre: r.genre.clone(),
-        subgenre: r.subgenre.clone(),
-        date: r.date.clone(),
-        label: r.label.clone(),
-        writers: r.writers.clone(),
-        producers: r.producers.clone(),
-        owner: r.owner.clone(),
-        isrc: r.isrc.clone(),
-        upc: r.upc.clone(),
-        explicit: r.explicit,
-        made: r.made.map(|m| m.name().to_string()),
-    }
-}
-
-fn from_api(d: ReleaseDetails, artwork: Option<PathBuf>) -> Result<Release, String> {
-    let made = d.made.as_deref().filter(|m| !m.trim().is_empty()).map(str::parse::<Made>).transpose();
-    let names = |v: Vec<String>| -> Vec<String> {
-        v.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
-    };
-    Ok(Release {
-        title: d.title.trim().into(),
-        version: d.version.trim().into(),
-        artist: d.artist.trim().into(),
-        featuring: names(d.featuring),
-        album: d.album.trim().into(),
-        genre: d.genre.trim().into(),
-        subgenre: d.subgenre.trim().into(),
-        date: d.date.trim().into(),
-        label: d.label.trim().into(),
-        writers: names(d.writers),
-        producers: names(d.producers),
-        owner: d.owner.trim().into(),
-        isrc: d.isrc.trim().into(),
-        upc: d.upc.trim().into(),
-        explicit: d.explicit,
-        made: made.map_err(|e| format!("{e:#}"))?,
-        artwork,
-    })
 }
 
 fn level(l: Level) -> &'static str {
@@ -267,7 +218,7 @@ impl App {
             }
             (p.artwork.clone()?, p.artwork_version)
         };
-        let png = Arc::new(publish::preview(&bytes, PREVIEW)?);
+        let png = Arc::new(publish::preview(&bytes, publish::PREVIEW)?);
         let mut s = self.lock();
         if let Some(p) = s.release.as_mut().filter(|p| p.artwork_version == version) {
             p.preview = Some((version, png.clone()));
