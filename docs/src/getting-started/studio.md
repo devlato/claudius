@@ -445,8 +445,10 @@ the window, which offers **Claude Code**, **Gemini CLI** and **Codex** while no 
 signed in, as it is once you have used it on its own. What you write is its prompt, and its answer comes in
 as it writes it, with a line for each tool it uses. It works in your songs folder with ludwie's tools and may use
 nothing else: a permission it asks for anything else is refused, and the chat says so. **Stop** at the top of the
-window stops it. A ludwie others reach, with `--public` or a token, starts none
-([security](../engineering/security.md#the-chats-agents)).
+window stops it. Started again, after ludwie restarts too, it picks up the conversation where it left off when the
+agent can (ACP's `session/load`; ludwie keeps each agent's session beside the chat, in `chat-sessions.json`), and
+**Clear the chat** starts the conversation afresh with the agents too. A ludwie others reach, with `--public` or a
+token, starts none ([security](../engineering/security.md#the-chats-agents)).
 
 ## Finding an action
 

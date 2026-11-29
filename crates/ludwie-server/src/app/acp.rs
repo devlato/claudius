@@ -6,15 +6,16 @@
 
 use std::path::PathBuf;
 use std::str::FromStr;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{
-    ContentBlock, InitializeRequest, McpServer, McpServerStdio, NewSessionRequest, PermissionOptionKind, PromptRequest,
-    RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome,
-    SessionNotification, SessionUpdate, TextContent, ToolCallUpdateFields, ToolKind,
+    ContentBlock, InitializeRequest, LoadSessionRequest, McpServer, McpServerStdio, NewSessionRequest,
+    PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
+    SelectedPermissionOutcome, SessionId, SessionNotification, SessionUpdate, TextContent, ToolCallUpdateFields,
+    ToolKind,
 };
 use agent_client_protocol::{AcpAgent, Agent, ConnectTo};
 use ludwie_api::{CHAT_AGENTS, Reply};
@@ -38,6 +39,10 @@ pub trait Chatting: Send + Sync + 'static {
     fn done(&self, from: &str);
     fn note(&self, from: &str, text: &str);
     fn gone(&self, from: &str, why: Option<String>);
+    /// the session the agent `from` had in this chat, to pick up again (`session/load`)
+    fn session_of(&self, from: &str) -> Option<String>;
+    /// the session the agent `from` has now, kept for when it starts again
+    fn keep_session(&self, from: &str, id: &str);
 }
 
 /// an agent running: the person's messages go to it through this, and it stops when this goes, an answer it is in the
@@ -137,12 +142,18 @@ async fn session(
     chat: Arc<dyn Chatting>,
     mut prompts: UnboundedReceiver<String>,
 ) -> Result<(), agent_client_protocol::Error> {
-    let (heard, asked, answered) = (chat.clone(), chat.clone(), chat);
+    let (heard, asked, answered, kept) = (chat.clone(), chat.clone(), chat.clone(), chat);
     let (n1, n2, n3) = (name.to_string(), name.to_string(), name.to_string());
+    // while a session it had is loaded, the agent says again what was said in it, which the chat holds already
+    let replaying = Arc::new(AtomicBool::new(false));
+    let quiet = replaying.clone();
     agent_client_protocol::Client
         .v1()
         .on_receive_notification(
             async move |n: SessionNotification, _cx| {
+                if quiet.load(Ordering::Acquire) {
+                    return Ok(());
+                }
                 match n.update {
                     SessionUpdate::AgentMessageChunk(c) => {
                         if let ContentBlock::Text(t) = c.content {
@@ -177,14 +188,36 @@ async fn session(
             agent_client_protocol::on_receive_request!(),
         )
         .connect_with(transport, async move |conn: ConnectionTo<Agent>| {
-            conn.send_request(InitializeRequest::new(ProtocolVersion::V1)).block_task().await?;
-            let mut new = NewSessionRequest::new(cwd);
-            if let Some((command, args)) = mcp {
-                new = new.mcp_servers(vec![McpServer::Stdio(McpServerStdio::new("ludwie", command).args(args))]);
+            let init = conn.send_request(InitializeRequest::new(ProtocolVersion::V1)).block_task().await?;
+            let servers: Vec<McpServer> = mcp
+                .map(|(command, args)| vec![McpServer::Stdio(McpServerStdio::new("ludwie", command).args(args))])
+                .unwrap_or_default();
+            // the conversation it had in this chat, picked up where the agent can (`session/load`); else a new one,
+            // kept for the next time it starts
+            let mut session = None;
+            if init.agent_capabilities.load_session
+                && let Some(id) = kept.session_of(&n3)
+            {
+                replaying.store(true, Ordering::Release);
+                let load =
+                    LoadSessionRequest::new(SessionId::new(id.clone()), cwd.clone()).mcp_servers(servers.clone());
+                let loaded = conn.send_request(load).block_task().await;
+                replaying.store(false, Ordering::Release);
+                if loaded.is_ok() {
+                    kept.note(&n3, "picks up the conversation where it left off");
+                    session = Some(SessionId::new(id));
+                }
             }
-            let s = conn.send_request(new).block_task().await?;
+            let session_id = match session {
+                Some(id) => id,
+                None => {
+                    let s = conn.send_request(NewSessionRequest::new(cwd).mcp_servers(servers)).block_task().await?;
+                    kept.keep_session(&n3, &s.session_id.0);
+                    s.session_id
+                }
+            };
             while let Some(text) = prompts.recv().await {
-                let prompt = PromptRequest::new(s.session_id.clone(), vec![ContentBlock::Text(TextContent::new(text))]);
+                let prompt = PromptRequest::new(session_id.clone(), vec![ContentBlock::Text(TextContent::new(text))]);
                 let done = conn.send_request(prompt).block_task().await;
                 answered.done(&n3);
                 done?;
@@ -225,6 +258,16 @@ impl Chatting for ToChat {
     fn note(&self, from: &str, text: &str) {
         if let Some(app) = self.app.upgrade() {
             app.update(|s| self.current(s).then(|| s.chat.note(from, text)));
+        }
+    }
+
+    fn session_of(&self, from: &str) -> Option<String> {
+        self.app.upgrade().and_then(|app| app.lock().chat.session_of(from))
+    }
+
+    fn keep_session(&self, from: &str, id: &str) {
+        if let Some(app) = self.app.upgrade() {
+            app.lock().chat.keep_session(from, id);
         }
     }
 
@@ -321,15 +364,16 @@ mod tests {
     use super::*;
     use agent_client_protocol::Channel;
     use agent_client_protocol::v1::schema::{
-        ContentChunk, InitializeResponse, NewSessionResponse, PromptResponse, SessionId, StopReason,
+        AgentCapabilities, ContentChunk, InitializeResponse, LoadSessionResponse, NewSessionResponse, PromptResponse,
+        StopReason,
     };
     use ludwie_api::Command;
     use std::sync::Mutex;
     use std::time::Duration;
 
-    /// what an agent's session told ludwie, in order
+    /// what an agent's session told ludwie, in order, and the sessions it kept, by the agent's name
     #[derive(Default)]
-    struct Told(Mutex<Vec<String>>);
+    struct Told(Mutex<Vec<String>>, Mutex<std::collections::BTreeMap<String, String>>);
 
     impl Chatting for Told {
         fn stream(&self, from: &str, text: &str) {
@@ -344,6 +388,88 @@ mod tests {
         fn gone(&self, from: &str, _: Option<String>) {
             self.0.lock().unwrap().push(format!("{from} is gone"));
         }
+        fn session_of(&self, from: &str) -> Option<String> {
+            self.1.lock().unwrap().get(from).cloned()
+        }
+        fn keep_session(&self, from: &str, id: &str) {
+            self.1.lock().unwrap().insert(from.to_string(), id.to_string());
+        }
+    }
+
+    /// an agent that can pick up a session it had: as it loads one, it says again what was said in it; a session it
+    /// never had it refuses to load. The sessions asked to load go into `loads`.
+    async fn remembering(peer: Channel, loads: Arc<Mutex<Vec<String>>>) -> Result<(), agent_client_protocol::Error> {
+        Agent
+            .v1()
+            .on_receive_request(
+                async move |r: InitializeRequest, responder, _cx| {
+                    let can = AgentCapabilities::new().load_session(true);
+                    responder.respond(InitializeResponse::new(r.protocol_version).agent_capabilities(can))
+                },
+                agent_client_protocol::on_receive_request!(),
+            )
+            .on_receive_request(
+                async move |_: NewSessionRequest, responder, _cx| {
+                    responder.respond(NewSessionResponse::new(SessionId::new("first")))
+                },
+                agent_client_protocol::on_receive_request!(),
+            )
+            .on_receive_request(
+                async move |r: LoadSessionRequest, responder, cx| {
+                    loads.lock().unwrap().push(r.session_id.0.to_string());
+                    if &*r.session_id.0 != "first" {
+                        return responder.respond_with_error(agent_client_protocol::Error::invalid_params());
+                    }
+                    let chunk = ContentChunk::new(ContentBlock::Text(TextContent::new("what I said before")));
+                    let update = SessionUpdate::AgentMessageChunk(chunk);
+                    cx.send_notification(SessionNotification::new(r.session_id.clone(), update))?;
+                    responder.respond(LoadSessionResponse::new())
+                },
+                agent_client_protocol::on_receive_request!(),
+            )
+            .connect_to(peer)
+            .await
+    }
+
+    /// starts `remembering` for the chat `told`, and waits, two seconds at most, until `ready` holds of it
+    fn remember(told: &Arc<Told>, loads: &Arc<Mutex<Vec<String>>>, ready: impl Fn(&Told) -> bool) -> Running {
+        let (ours, theirs) = Channel::duplex();
+        let loads = loads.clone();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            let _ = rt.block_on(remembering(theirs, loads));
+        });
+        let running = start("Remembering".into(), ours, None, std::env::temp_dir(), told.clone());
+        for _ in 0..200 {
+            if ready(told) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        running
+    }
+
+    /// An agent started again picks up the conversation it had in the chat, and what it says again as it loads it is
+    /// not written into the chat a second time; a session it cannot pick up gives way to a new one, kept in its place.
+    #[test]
+    fn an_agent_started_again_picks_up_its_conversation_and_says_nothing_twice() {
+        let told = Arc::new(Told::default());
+        let loads = Arc::new(Mutex::new(Vec::new()));
+        let has = |id: &'static str| move |t: &Told| t.session_of("Remembering").as_deref() == Some(id);
+        drop(remember(&told, &loads, has("first")));
+        assert_eq!(told.session_of("Remembering").as_deref(), Some("first"), "its new session is kept");
+        assert!(loads.lock().unwrap().is_empty(), "nothing to pick up the first time");
+        once(&told, "Remembering is gone");
+        let picked = "Remembering picks up the conversation where it left off";
+        drop(remember(&told, &loads, |t: &Told| t.0.lock().unwrap().iter().any(|l| l == picked)));
+        let said = told.0.lock().unwrap().clone();
+        assert!(said.iter().any(|l| l == picked), "{said:?}");
+        assert_eq!(*loads.lock().unwrap(), vec!["first".to_string()]);
+        assert!(!said.iter().any(|t| t.contains("what I said before")), "said twice: {said:?}");
+        told.1.lock().unwrap().insert("Remembering".into(), "lost".into());
+        drop(remember(&told, &loads, has("first")));
+        assert_eq!(loads.lock().unwrap().last().map(String::as_str), Some("lost"), "it tried the session it had");
+        assert_eq!(told.session_of("Remembering").as_deref(), Some("first"), "a new session in its place");
     }
 
     /// an agent that starts to answer, and takes its time over the rest
