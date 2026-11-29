@@ -473,12 +473,25 @@ function beatStarts(d) {
  *  8 bars before its beat stops for good where that is sooner (the most the next song's intro runs under it), never
  *  before its middle; and how many bars of it are left from there */
 function leaving(d) {
-  const last = d.sections[d.sections.length - 1];
-  let from = last && last.kind === "outro" && last.bars >= 8 ? last.start_bar : d.bars - 16;
+  let from = stopBar(d);
   const end = beatEnds(d);
-  if (end < d.bars) from = Math.min(from, end - HAND_OVER_MOST);
-  from = Math.max(from, Math.ceil(d.bars / 2));
+  if (end < d.bars) from = Math.max(Math.min(from, end - HAND_OVER_MOST), Math.ceil(d.bars / 2));
   return { at: from * bar(d), bars: d.bars - from };
+}
+
+/** where a song stops for an echo or a record stop, which hand no beat over (the app's `stopping`), and how many bars of
+ *  it are left from there */
+function stopping(d) {
+  const from = stopBar(d);
+  return { at: from * bar(d), bars: d.bars - from };
+}
+
+/** the bar a song stops on for an echo or a record stop: its outro when it has one of 8 bars or more, else its last 16
+ *  bars, never before its middle, so that the hook plays to its end */
+function stopBar(d) {
+  const last = d.sections[d.sections.length - 1];
+  const from = last && last.kind === "outro" && last.bars >= 8 ? last.start_bar : d.bars - 16;
+  return Math.max(from, Math.ceil(d.bars / 2));
 }
 
 /** When the playing song's beat stops before its end (an outro without drums) or the next one's starts after its
@@ -537,7 +550,8 @@ function mix(a, b, how) {
     const handed = handOver(a, b);
     if (handed) return handed;
   }
-  const out = leaving(a);
+  // a blend may begin where the next intro runs under the last of the beat; an echo or a stop cuts where the hook ends
+  const out = how === "blend" ? leaving(a) : stopping(a);
   const soonest = Math.max(a.t0 + out.at, ctx.currentTime + 1);
   // on the outgoing song's bar lines, so that its last beat and the next song's first fall together
   const at = a.t0 + Math.ceil((soonest - a.t0) / bar(a) - 1e-6) * bar(a);
