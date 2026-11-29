@@ -795,6 +795,11 @@ impl Studio {
                 Step::ImportPieces => self.view.import.every_piece_now(),
                 Step::ImportHear(id, treated) => self.view.import.hear_now = Some((id, treated)),
                 Step::Pick(want) => crate::pick::choose(ctx, want),
+                // the file chosen comes a moment after its dialog opens (seconds later on a slow computer): Analyze and
+                // Remake wait for it, as a person would
+                Step::Listen(remake) if self.view.audio_file.is_none() => {
+                    plan.again(if remake { "listen:remake" } else { "listen:analyze" }, now)
+                }
                 Step::Listen(remake) => {
                     let f = &self.view.new_song;
                     let remake = remake.then(|| (f.genre_name(), f.seed.trim().parse().ok()));
