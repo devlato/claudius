@@ -883,11 +883,13 @@ let original = null;
 
 /** The recordings the song on deck `d` samples, a row each, under the song on air: a button that plays the original,
  *  its title linked to its page, its creator, its licence linked to its terms, and what the song took it for, as its
- *  licence asks it credited. Drawn again only when the song on air changes, which stops an original playing. */
+ *  licence asks it credited. Drawn again only when the song on air changes (its genre and seed, or its recordings),
+ *  which stops an original playing. */
 function sampledList(d) {
   const samples = d.samples || [];
   const list = $("sampled-list");
-  const key = samples.map(({ found }) => found.id).join(" ");
+  // the song and its recordings: the next song stops an original even where it samples the same recordings
+  const key = `${d.spec?.genre ?? ""} ${d.spec?.seed ?? ""}: ${samples.map(({ found }) => found.id).join(" ")}`;
   if (list.dataset.key === key) return;
   list.dataset.key = key;
   stopOriginal();
@@ -934,12 +936,16 @@ function playOriginal(f, button) {
   stopOriginal();
   if (same) return;
   const audio = new Audio(`/studio/samples/${f.audio}`);
-  original = { id: f.id, audio, button };
+  const mine = { id: f.id, audio, button };
+  original = mine;
   button.setAttribute("aria-pressed", "true");
   button.textContent = "Stop";
   if (duck && ctx) duck.gain.setTargetAtTime(0.15, ctx.currentTime, 0.1);
-  audio.addEventListener("ended", stopOriginal);
+  // its own end and its own failure stop it, and no other: a clip stopped or replaced before it started rejects its
+  // play() too, and that is no failure
+  audio.addEventListener("ended", () => original === mine && stopOriginal());
   audio.play().catch(() => {
+    if (original !== mine) return;
     stopOriginal();
     status(`The original of “${f.title}” could not play`);
   });

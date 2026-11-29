@@ -99,7 +99,9 @@ test.describe("the radio", () => {
         return r.fulfill({ contentType: "application/json", body: JSON.stringify({ results: [record(100 + searches)] }) });
       });
       const wav = chords();
-      await page.route("**/studio/samples/audio/**", (r) => r.fulfill({ contentType: "audio/wav", body: wav }));
+      // kept by no cache, so that each play fetches its clip again (the stopped-before-it-starts case below needs that)
+      const nostore = { "cache-control": "no-store" };
+      await page.route("**/studio/samples/audio/**", (r) => r.fulfill({ contentType: "audio/wav", body: wav, headers: nostore }));
       await page.goto("/radio/?genres=trip_hop");
       await page.locator("#tune").click();
       await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 180_000 });
@@ -114,6 +116,19 @@ test.describe("the radio", () => {
       await expect(play).toHaveAttribute("aria-pressed", "true");
       await expect(play).toHaveText("Stop");
       await play.click();
+      await expect(play).toHaveAttribute("aria-pressed", "false");
+      // a clip stopped before it starts is no failure: its play() rejects when it is paused, and nothing says it
+      // could not play (its handlers act only while it is the original that plays)
+      let held = 0;
+      await page.unroute("**/studio/samples/audio/**");
+      await page.route("**/studio/samples/audio/**", async (r) => {
+        if (held++ === 0) await new Promise((done) => setTimeout(done, 1500));
+        return r.fulfill({ contentType: "audio/wav", body: wav, headers: nostore });
+      });
+      await play.click();
+      await play.click();
+      await page.waitForTimeout(2500);
+      await expect(page.locator("#status")).not.toContainText("could not play");
       await expect(play).toHaveAttribute("aria-pressed", "false");
       expect(searches).toBeGreaterThan(0);
       // the studio is handed the song with the recordings it sampled, to cut them again
