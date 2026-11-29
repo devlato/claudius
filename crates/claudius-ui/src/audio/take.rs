@@ -387,6 +387,14 @@ pub(crate) fn key_time(stamp: f64, now: f64) -> f64 {
     if stamp > 0.0 && stamp <= now && now - stamp < 1000.0 { stamp } else { now }
 }
 
+/// Whether a key's message from `stamp` (ms on the page's clock, `key_time`'s) is part of a take that was stopped at
+/// `stopped` (the same clock; None: not stopped): a key pressed or let go before Stop is, even when a busy page hears of
+/// it only after Stop; one after Stop is not.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn before_stop(stamp: f64, stopped: Option<f64>) -> bool {
+    stopped.is_none_or(|stop| stamp <= stop)
+}
+
 /// The song's clock as it was read when each key went down, by pitch. A key's release is timed by its press's reading,
 /// so that a note is as long as the key was held, whatever the readings in between say: a page busy drawing reads the
 /// output's clock late, and one reading can be a tenth of a second off the next.
@@ -599,6 +607,32 @@ mod tests {
         keys.timed(60, 0.8, 4.0, 3_000.0);
         keys.timed(60, 0.7, 5.05, 4_000.0);
         assert!((keys.timed(60, 0.0, 5.3, 4_100.0) - 5.15).abs() < 1e-9);
+    }
+
+    /// Stop pressed at 1250 ms on the page's clock: the keys are timed as the browser recorder times them, each message
+    /// kept only if it came before Stop, and the take ends at Stop on the clock that times the keys
+    #[test]
+    fn a_key_let_go_before_stop_keeps_its_length_when_the_page_hears_of_it_after_stop() {
+        // the output's reading: the song 1.0 s ahead of the page's clock
+        let at = |stamp: f64| 1.0 + stamp / 1000.0;
+        let stopped = Some(1_250.0);
+        let mut keys = Presses::default();
+        let mut played = Vec::new();
+        // in the order the page hears them: C4 down at 1000 ms and up at 1200 ms, which a busy page hears of only after
+        // Stop; E4 down at 1100 ms and still held at Stop; G4 down at 1300 ms, after Stop
+        let heard = [(60, 0.8, 1_000.0), (64, 0.8, 1_100.0), (60, 0.0, 1_200.0), (67, 0.8, 1_300.0)];
+        for (pitch, velocity, stamp) in heard {
+            if before_stop(stamp, stopped) {
+                played.push((keys.timed(pitch, velocity, at(stamp), stamp), pitch, velocity));
+            }
+        }
+        let notes = pair(&played, 0.0, at(1_250.0));
+        let length = |pitch: u8| notes.iter().find(|n| n.pitch == pitch).map(|n| n.end - n.start);
+        assert!((length(60).unwrap() - 0.2).abs() < 1e-9, "C4 as long as it was held: {:?}", length(60));
+        assert!((length(64).unwrap() - 0.15).abs() < 1e-9, "E4 ends at Stop: {:?}", length(64));
+        assert_eq!(length(67), None, "G4 came after Stop");
+        assert!(before_stop(5_000.0, None), "a take not stopped keeps every key");
+        assert!(before_stop(1_250.0, stopped), "a key at Stop itself is the take's");
     }
 
     /// keys pressed in time with what is heard, through a browser: a player who hears the song `out` after it plays
