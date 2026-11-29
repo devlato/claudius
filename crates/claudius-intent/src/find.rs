@@ -69,7 +69,14 @@ pub fn answer(
     asker: &Asker,
     model: Option<&Model>,
 ) -> Answer {
-    let read_as = crate::typos::meant(query, state.song.as_ref());
+    // the genres' names and other names known too, so that a genre typed with a slip finds it
+    let genres: Vec<String> = state
+        .genres
+        .iter()
+        .flat_map(|g| std::iter::once(g.name.as_str()).chain(g.aliases.iter().map(String::as_str)))
+        .flat_map(claudius_api::search_words)
+        .collect();
+    let read_as = crate::typos::meant_with(query, state.song.as_ref(), &genres);
     let words = read_as.as_deref().unwrap_or(query);
     let reachable: Vec<Item> = state
         .history

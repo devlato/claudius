@@ -21,6 +21,7 @@ seeked = "seeked"     # the media element event
 som = "som"           # Portuguese "sound", in song names (titles.rs: "Sobe o Som")
 stlye = "stlye"       # a misspelled option in a test of the error it gives
 tak = "tak"           # TAK, a lossless audio format, as ffmpeg names its demuxer
+teh = "teh"           # a slip the palette reads as "the", in its tests and docs
 thr = "thr"           # threshold
 tpe = "tpe"           # TPE1, ID3's frame for the artist
 trak = "trak"         # a misspelled function in an example of an error
