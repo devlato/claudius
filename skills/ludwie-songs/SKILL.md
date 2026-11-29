@@ -51,7 +51,8 @@ judges it. You do the work; the person you make music with decides what sounds g
    and `ludwie render` write the folder and print the verdict.
 4. **Change one thing**, from what the person says or from the verdict's "Fix first" list, then listen again. A
    render takes 10 to 60 seconds and a fix usually moves the score a point or less, so changing several things at
-   once hides which one helped and which one hurt.
+   once hides which one helped and which one hurt. With the studio open, `play` with the section you changed lets the
+   person hear it there.
 5. **Undo** a change that made it worse (`undo`; on the command line, go back to the previous folder), and tell the
    person you did. A change the person asked for, or one that serves the brief, can cost a little: under a point with
    no new issue is a matter of taste, so keep it and say what it cost. Undo it when it costs more or raises an issue.

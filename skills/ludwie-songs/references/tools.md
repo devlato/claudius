@@ -15,6 +15,7 @@ to. On the command line, each command reads and writes song folders instead.
 | `script_reference` | | `ludwie reference` |
 | `guide` | `topic`: `songs`, `remix`, `setup`, `script`, `verdict`, `genres` or `tools` (none: the list). These skills, for an assistant that has none installed | `ludwie skills --out DIR` (writes them) |
 | `listen` | `stems` | `ludwie render SONG/blueprint.json --stems` |
+| `play` | `section` ("drop 1") or `bar` (from 1), `stop` | the studio's play button, from the section or bar |
 | `quick_fix` | `target` (an issue's, as the verdict's `quick fix (<target>)` lines name it; none: all of them): the fixes that need no search, a recording's tempo, a track's level, a band of the master, as one edit | |
 | `mutate` | `count` (1-32, default 4), `keep_best` | `ludwie mutate SONG/blueprint.json --n 4` |
 | `evolve` | `generations` (1-20, default 3), `children` (2-32, default 6) | `ludwie evolve --genre house --generations 4` |

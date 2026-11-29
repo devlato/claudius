@@ -28,6 +28,8 @@ pub struct Studio {
     /// the last server state shown, without local edits (to fall back to when the server rejects an edit)
     server: State,
     has_state: bool,
+    /// the last play request followed or noted (`State.play_request`'s id)
+    played: u64,
     inflight: usize,
     inflight_since: f64,
     /// the highest `Reply.version` so far: a state older than this misses an edit the server already made
@@ -133,6 +135,7 @@ impl Studio {
             pending: None,
             server: State::default(),
             has_state: false,
+            played: 0,
             inflight: 0,
             inflight_since: 0.0,
             confirmed: 0,
@@ -403,6 +406,15 @@ impl Studio {
             && let Some(src) = self.backend.audio(r)
         {
             self.player.load(src, !first);
+        }
+        // an assistant asked to play the song for the person, or to stop (`Command::Play`)
+        if let Some(r) = follow_play(&mut self.played, first, self.state.play_request.as_ref()) {
+            if r.stop {
+                self.player.pause();
+            } else {
+                self.player.seek(r.secs);
+                self.player.play();
+            }
         }
     }
 
@@ -2096,8 +2108,40 @@ fn listen_pauses(l: &panels::Listen) -> bool {
     l.remake.is_some() || l.sample || l.groove
 }
 
+/// The play request (`State.play_request`) the studio follows now: one whose id it has not seen (`seen`), unless it was
+/// already there when the studio first saw the state (`first`), which it only notes, so that opening the studio does not
+/// play a request made before it opened.
+fn follow_play(
+    seen: &mut u64,
+    first: bool,
+    request: Option<&ludwie_api::PlayRequest>,
+) -> Option<ludwie_api::PlayRequest> {
+    let r = request?;
+    if r.id == *seen {
+        return None;
+    }
+    *seen = r.id;
+    (!first).then(|| r.clone())
+}
+
 #[cfg(test)]
 mod tests {
+
+    /// An assistant's request to play is followed once, when its id is new; one there when the studio first sees the
+    /// state is noted and not played; a stop is followed as a request of its own.
+    #[test]
+    fn a_request_to_play_is_followed_once_and_not_one_made_before_the_studio_opened() {
+        let req = |id, secs, stop| ludwie_api::PlayRequest { id, secs, stop };
+        let mut seen = 0;
+        assert_eq!(follow_play(&mut seen, true, Some(&req(3, 12.0, false))), None, "made before the studio opened");
+        assert_eq!(seen, 3);
+        assert_eq!(follow_play(&mut seen, false, Some(&req(3, 12.0, false))), None, "followed or noted once");
+        assert_eq!(follow_play(&mut seen, false, Some(&req(4, 30.5, false))), Some(req(4, 30.5, false)));
+        assert_eq!(follow_play(&mut seen, false, Some(&req(4, 30.5, false))), None);
+        assert_eq!(follow_play(&mut seen, false, Some(&req(5, 0.0, true))), Some(req(5, 0.0, true)), "a stop");
+        assert_eq!(follow_play(&mut seen, false, None), None, "no request");
+    }
+
     use super::*;
 
     /// A new song, a remake, a song like a recording and a change of genre pause the song playing, as do a recording

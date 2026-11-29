@@ -861,6 +861,50 @@ async fn an_assistants_project_export_renders_nothing() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// An assistant asks the studio to play the song for the person: from a section, from a bar, or to stop, each a request
+/// of its own in the state, which a studio follows once. A section or a bar the song does not have is refused, as is
+/// playing before there is a song, and a refusal asks nothing of the studio.
+#[test]
+fn a_song_is_played_for_the_person_from_a_section_or_a_bar_or_stopped() {
+    let app = quiet();
+    let play = |section: Option<&str>, bar: Option<f64>, stop: bool| Command::Play {
+        section: section.map(String::from),
+        bar,
+        stop,
+    };
+    assert!(!app.command(play(None, None, false)).ok, "no song yet");
+    let new = Command::NewSong {
+        genre: "techno".into(),
+        seed: Some(5),
+        bpm: None,
+        key: None,
+        loops: false,
+        sampled: None,
+        sample_search: None,
+        complexity: None,
+    };
+    assert!(app.command(new).ok);
+    let song = app.state().song.unwrap();
+    let bar = 4.0 * 60.0 / song.bpm;
+    let second = &song.sections[1];
+    let r = app.command(play(Some(&second.name), None, false));
+    assert!(r.ok && r.message.contains(&format!("from {}", second.name)), "{}", r.message);
+    assert!(r.message.contains("no studio follows"), "no studio has asked for the song: {}", r.message);
+    let p = app.state().play_request.unwrap();
+    assert_eq!((p.id, p.stop), (1, false));
+    assert!((p.secs - f64::from(second.start_bar) * bar).abs() < 1e-9, "{} s", p.secs);
+    assert!(app.command(play(None, Some(17.0), false)).ok);
+    assert!((app.state().play_request.unwrap().secs - 16.0 * bar).abs() < 1e-9);
+    assert!(app.command(play(None, None, true)).ok);
+    let p = app.state().play_request.unwrap();
+    assert_eq!((p.id, p.stop), (3, true));
+    let r = app.command(play(Some("nowhere"), None, false));
+    assert!(!r.ok && r.message.contains("no section 'nowhere'"), "{}", r.message);
+    let r = app.command(play(None, Some(10_000.0), false));
+    assert!(!r.ok && r.message.contains("no bar 10000"), "{}", r.message);
+    assert_eq!(app.state().play_request.unwrap().id, 3, "a refusal asks nothing of the studio");
+}
+
 /// a square cover with hard edges, as a PNG
 fn cover(side: u32) -> Vec<u8> {
     let img = image::RgbImage::from_fn(side, side, |x, y| {

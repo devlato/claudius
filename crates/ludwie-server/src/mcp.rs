@@ -923,6 +923,19 @@ pub struct WaitCheckArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct PlayArgs {
+    /// the section to play from, by its name ("drop 1"); none: from bar `bar`, else from the start
+    #[serde(default)]
+    pub section: Option<String>,
+    /// the bar to play from, counted from 1
+    #[serde(default)]
+    pub bar: Option<f64>,
+    /// stop playing instead
+    #[serde(default)]
+    pub stop: bool,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct RequestTakeArgs {
     /// the section the take starts with, by name (get_song lists them)
     pub from: String,
@@ -2081,6 +2094,14 @@ impl Studio {
     }
 
     #[tool(
+        description = "Play the song for the person in the studio, from a section (by its name) or a bar (counted from 1), from the start when neither is given, or stop it (stop: true): to let them hear what you changed. The studio plays its latest render, so listen first after a change for it to play the song as it is now. Says so when no studio follows this ludwie, since then nothing plays."
+    )]
+    async fn play(&self, Parameters(a): Parameters<PlayArgs>) -> Result<String, String> {
+        let r = self.b.command(Command::Play { section: a.section, bar: a.bar, stop: a.stop }).await?;
+        if r.ok { Ok(r.message) } else { Err(r.message) }
+    }
+
+    #[tool(
         description = "Ask the person to record a take for the song (a vocal, a guitar, a part on a MIDI keyboard ...) that starts with section `from`. The studio's Record window opens for it, showing `note`; the person records it over the song, listens back, records it again as often as they like, and sends it, or says not now. Returns at once with the request's id and the link that opens the studio, for when none is open; then call wait_for_take with the id until the take arrives. The take is added as add_take adds one (or, from a keyboard, as add_notes adds notes)."
     )]
     async fn request_take(&self, Parameters(a): Parameters<RequestTakeArgs>) -> Result<String, String> {
@@ -2344,7 +2365,7 @@ impl Studio {
 What it does, and the tools for it:
 - A song in any of its genres, or several fused (trip_hop+idm, trip_hop+neo_soul+idm): find_genre finds one by a name, an era, a scene or a sound; catalog lists them all, with the drums, synths and instruments, and find_sound finds a sound by what it is (a warm pad); new_song starts one; make_song makes one from the person's own words; examples and open_example open the example songs.
 - Changing it: run_script, add_notes, generate_track and vary_track for a part, harmonize, set_layers, swap_sound; arrange makes a change asked for in the person's words, as the studio's palette reads it; change_genre plays the whole song in another genre, keeping its form, chords, melody and recordings; mutate, evolve and quick_fix let the critic search; undo, redo, history and go_back.
-- Hearing it: listen renders and judges it (the scores, the issues worst first, what earshot hears); graph says its signal flow in words.
+- Hearing it: listen renders and judges it (the scores, the issues worst first, what earshot hears); play plays it for the person in the studio, from a section or a bar, or stops it; graph says its signal flow in words.
 - From a recording: analyze hears its tempo, key, chords, sections and groove; song_like makes a new song on them; remake makes it again in a genre, recognizably (or flips its hook into a new song); sample_song samples it into the song (its whole voice through the song, its phrases, a passage, chops or stabs), and sample_pieces, redraw_pieces and keep_pieces let the person choose the pieces first; extract_groove takes its drums' feel; search_recordings finds recordings anyone may use.
 - The person's voice and playing: request_take, then wait_for_take; assess_voice, tune, trim_take, transcribe_take, transcribe_drums; request_pitch_check, then wait_for_pitch_check.
 - Out: save, open, export (WAV, FLAC, ALAC, MP3, AAC, Opus, Vorbis), publish (checks it for release and writes a release kit).

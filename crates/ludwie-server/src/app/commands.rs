@@ -264,6 +264,7 @@ impl App {
                 self.commit_song(Some(bp), msg)
             }
             Command::RequestTake { from, role, name, note } => self.request_take(from, role, name, note),
+            Command::Play { section, bar, stop } => self.play(section, bar, stop),
             Command::RequestPitchCheck { low, high, note } => self.request_pitch_check(low, high, note),
             Command::CancelPitchCheck { id } => match self.try_update(|s| match &mut s.pitch_check {
                 Some((_, c)) if c.id == id && c.status == TakeStatus::Waiting => {
@@ -604,6 +605,43 @@ impl App {
             }
             Err(e) => no(e, self.version()),
         }
+    }
+
+    /// The studio plays the song for the person from section `section` or bar `bar` (from 1), else from the start, or
+    /// stops it: a request the studio follows once (`State.play_request`), and says so when no studio follows.
+    fn play(self: &Arc<Self>, section: Option<String>, bar: Option<f64>, stop: bool) -> Reply {
+        let v = self.version();
+        let Some(song) = self.lock().view.clone() else { return no("no song yet: make one first", v) };
+        let bar_secs = 4.0 * 60.0 / song.bpm.max(1.0);
+        let bars = song.sections.iter().map(|s| s.start_bar + s.bars).max().unwrap_or(0);
+        let (secs, from) = match (section, bar) {
+            _ if stop => (0.0, String::new()),
+            (Some(name), _) => match song.sections.iter().find(|s| s.name == name) {
+                Some(s) => (f64::from(s.start_bar) * bar_secs, format!("from {name}")),
+                None => {
+                    let names: Vec<&str> = song.sections.iter().map(|s| s.name.as_str()).collect();
+                    return no(format!("no section '{name}' (the song has {})", names.join(", ")), v);
+                }
+            },
+            (None, Some(b)) if (1.0..f64::from(bars) + 1.0).contains(&b) => {
+                ((b - 1.0) * bar_secs, format!("from bar {b}"))
+            }
+            (None, Some(b)) => return no(format!("no bar {b}: the song has bars 1 to {bars}"), v),
+            (None, None) => (0.0, "from the start".to_string()),
+        };
+        self.update(|s| {
+            s.plays += 1;
+            s.played = Some(ludwie_api::PlayRequest { id: s.plays, secs, stop });
+        });
+        let said = match stop {
+            true => "the studio stops playing".to_string(),
+            false => format!("the studio plays the song {from} ({}:{:02})", secs as u64 / 60, secs as u64 % 60),
+        };
+        let unheard = match self.studio() {
+            Some(_) => "",
+            None => "; no studio follows this ludwie now, so nothing plays until one opens",
+        };
+        ok(format!("{said}{unheard}"), self.version())
     }
 
     /// asks the person for a take of section `from`: the studio opens its Record window for it
