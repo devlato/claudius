@@ -737,6 +737,12 @@ impl View {
         }
     }
 
+    /// A window over the studio that takes its keys while it is open (New song, Change the genre, Add a track): the song
+    /// behind it does not move, and the catalogue's keys do nothing.
+    pub fn takes_the_keys(&self) -> bool {
+        self.new_song.open || self.change_genre.open || self.add_track.open
+    }
+
     /// Closes the window on top, as Escape does: the one opened last; one that records a take stays. Whether one was
     /// open.
     pub fn close_top(&mut self) -> bool {
@@ -1333,6 +1339,28 @@ mod tests {
         // the fonts' textures, which nothing draws here
         full.textures_delta.clear();
         full
+    }
+
+    /// The catalogue's keys reach nothing behind a window that takes them (Bugbot, on #445): ? pressed while Add a
+    /// track is open does nothing, and opens the keys once it is closed.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_key_of_the_catalogue_does_nothing_behind_a_window_that_takes_the_keys() {
+        let press = || {
+            let (key, modifiers) = (egui::Key::Questionmark, egui::Modifiers::NONE);
+            vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]
+        };
+        for add_track in [true, false] {
+            let ctx = egui::Context::default();
+            let (mut state, mut view, mut player) = (State::default(), View::default(), Player::new(&ctx));
+            view.add_track.open = add_track;
+            assert_eq!(view.takes_the_keys(), add_track);
+            let answer: fn(&egui::Context, &mut Cx) = |ctx, cx| {
+                keys::answer(ctx, cx);
+            };
+            dialog_frame(&ctx, press(), answer, (&mut state, &mut view, &mut player));
+            assert_eq!(view.keys.open, !add_track, "? with Add a track open: {add_track}");
+        }
     }
 
     /// Each dialog with a title band (`widgets::head`) closes from its close button: found as a screen reader finds
