@@ -1562,7 +1562,10 @@ impl eframe::App for Studio {
         }
         if self.state.song.is_some() && main == panels::Main::Arrangement {
             let dock = egui::Frame::new().fill(PANEL.into()).stroke(Stroke::new(1.0, LINE));
-            let (first, range) = dock_sizes(ui.available_height());
+            // the mixer's strips stand whole: while its tab shows, the dock is at least as tall as a strip under its
+            // tabs, where the window has the room
+            let need = (self.view.tab == Tab::Mixer).then_some(panels::mixer::DOCK_HEIGHT);
+            let (first, range) = dock_sizes(ui.available_height(), need);
             let shown = egui::Panel::bottom("dock")
                 .frame(dock)
                 .resizable(true)
@@ -1898,10 +1901,13 @@ const DOCK_MIN: f32 = 120.0;
 /// How tall the dock under the arrangement may be in `room` points, and how tall it is first: as tall as it is dragged,
 /// up to what leaves the arrangement the room it takes (`ARRANGEMENT_MIN`), and no shorter than a tab of it can be drawn;
 /// first about two fifths of the room. A window made smaller shrinks the dock before the arrangement, which a dock kept
-/// at its height squeezed until the arrangement's rows were drawn over one another.
-fn dock_sizes(room: f32) -> (f32, std::ops::RangeInclusive<f32>) {
+/// at its height squeezed until the arrangement's rows were drawn over one another. With `need` (the Mixer's tab: a
+/// strip under the tabs), the dock is at least that tall where the room allows, so that it grows to it when the tab
+/// is chosen.
+fn dock_sizes(room: f32, need: Option<f32>) -> (f32, std::ops::RangeInclusive<f32>) {
     let most = (room - ARRANGEMENT_MIN).clamp(DOCK_MIN, 800.0);
-    ((room * 0.38).clamp(200.0, 360.0).min(most), DOCK_MIN..=most)
+    let least = need.map_or(DOCK_MIN, |n| n.clamp(DOCK_MIN, most));
+    ((room * 0.38).clamp(200.0, 360.0).min(most).max(least), least..=most)
 }
 
 /// the system's setting for a double-click on a title bar, read once
@@ -1925,14 +1931,28 @@ mod tests {
     fn a_window_made_smaller_shrinks_the_dock_before_the_arrangement() {
         // as the studio opens in a full window: the dock about two fifths of it, and draggable up to what leaves the
         // arrangement its room
-        let (first, range) = dock_sizes(880.0);
+        let (first, range) = dock_sizes(880.0, None);
         assert!((first - 334.4).abs() < 1e-3 && *range.end() == 660.0, "{first} {range:?}");
         // a short window: the arrangement keeps its room, and the dock, however tall it was, is the rest
-        let (first, range) = dock_sizes(430.0);
+        let (first, range) = dock_sizes(430.0, None);
         assert_eq!((first, *range.end()), (200.0, 430.0 - ARRANGEMENT_MIN));
         // a window shorter still: the dock as short as a tab of it is drawn
-        let (first, range) = dock_sizes(250.0);
+        let (first, range) = dock_sizes(250.0, None);
         assert_eq!((first, *range.start(), *range.end()), (DOCK_MIN, DOCK_MIN, DOCK_MIN));
+    }
+
+    #[test]
+    fn the_mixers_tab_makes_the_dock_as_tall_as_a_strip_where_the_window_has_the_room() {
+        let need = Some(panels::mixer::DOCK_HEIGHT);
+        // a full window: the dock at least as tall as a strip under its tabs, however short it was dragged
+        let (first, range) = dock_sizes(880.0, need);
+        assert_eq!(*range.start(), panels::mixer::DOCK_HEIGHT);
+        assert!(first >= panels::mixer::DOCK_HEIGHT, "{first}");
+        // a window too short for it: the arrangement keeps its room, and the dock is what is left
+        let (first, range) = dock_sizes(430.0, need);
+        assert_eq!((first, *range.start(), *range.end()), (210.0, 210.0, 210.0));
+        // the other tabs leave the dock as short as it is dragged
+        assert_eq!(*dock_sizes(880.0, None).1.start(), DOCK_MIN);
     }
 
     /// the pointer pressed at `at`, moved to `to` (none: released where it was pressed) over a top bar of a title bar
