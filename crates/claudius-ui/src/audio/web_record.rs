@@ -24,8 +24,8 @@ use web_sys::{
 
 use super::Pcm;
 use super::take::{
-    Captured, Presses, Voices, cut, heard_at, heard_at_stamp, interleave, key_time, no_input, notes_of, pair,
-    render_mix, take_starts, wav,
+    Captured, Presses, Voices, before_stop, cut, heard_at, heard_at_stamp, interleave, key_time, no_input, notes_of,
+    pair, render_mix, take_starts, wav,
 };
 pub use super::take::{Plan, Played, Take};
 
@@ -36,6 +36,9 @@ const WORKLET: &str = "record-worklet.js";
 const NO_WEB_MIDI: &str = "MIDI keyboards: this browser has none (Chrome, Edge and Firefox have)";
 const MIDI_BLOCKED: &str =
     "MIDI keyboards are blocked for this page: allow them in the site settings in the address bar";
+
+/// how long a MIDI take waits after Stop (ms) for the keys pressed or let go before it that a busy page hears of late
+const LATE_KEYS_MS: i32 = 100;
 
 /// an input the person can record from
 #[derive(Clone, Debug, PartialEq)]
@@ -313,7 +316,11 @@ struct Session {
     /// the song's clock as read at each key's press, which times its release
     pressed: Presses,
     guide: Voices<(OscillatorNode, GainNode)>,
-    /// the worklet was told to stop, and has handed over all it held since
+    /// when a MIDI take was stopped (ms on the page's clock): it ends there, and keeps the keys from before it that the
+    /// page hears of late, but none from after it
+    stopped_at: Option<f64>,
+    /// the worklet was told to stop, and has handed over all it held since (a MIDI take: the keys from before Stop
+    /// have had time to come in)
     stopping: bool,
     drained: bool,
     closed: bool,
@@ -342,6 +349,7 @@ impl Session {
             played: Vec::new(),
             pressed: Presses::default(),
             guide: Voices::default(),
+            stopped_at: None,
             stopping: false,
             drained: false,
             closed: false,
@@ -381,16 +389,24 @@ impl Session {
         }
     }
 
+    /// where in the song (seconds from its first frame) the moment `stamp` on the page's clock (ms) was heard
+    fn heard_at_page(&self, stamp: f64, scheduled: f64) -> f64 {
+        match output_timestamp(&self.ctx) {
+            Some((playing, then)) => heard_at_stamp(stamp, playing, then, scheduled),
+            // without the output's reading, the context's clock less what the output reports
+            None => heard_at_stamp(stamp, self.ctx.current_time() - self.out_latency(), page_now(), scheduled),
+        }
+    }
+
     /// what a MIDI input played, stamped `stamp` (ms, the page's clock): timed where the song was heard, and played
     /// by the guide tone
     fn keys(&mut self, bytes: &[u8], stamp: f64) {
         let Some(scheduled) = self.scheduled.filter(|_| !self.closed) else { return };
         let stamp = key_time(stamp, page_now());
-        let at = match output_timestamp(&self.ctx) {
-            Some((playing, then)) => heard_at_stamp(stamp, playing, then, scheduled),
-            // without the output's reading, the context's clock less what the output reports
-            None => heard_at_stamp(stamp, self.ctx.current_time() - self.out_latency(), page_now(), scheduled),
-        };
+        if !before_stop(stamp, self.stopped_at) {
+            return;
+        }
+        let at = self.heard_at_page(stamp, scheduled);
         for (pitch, velocity) in notes_of(bytes) {
             self.level = self.level.max(velocity);
             // a release by its press's reading of the clock: the note as long as the key was held
@@ -787,9 +803,31 @@ impl Recorder {
     /// what the input captured arrives by itself, from the worklet
     pub fn tick(&mut self) {}
 
-    /// asks the worklet for the last of what it heard: `finish` and `lateness` wait until it is `drained`
+    /// asks the worklet for the last of what it heard: `finish` and `lateness` wait until it is `drained`. A MIDI take
+    /// ends here, and is drained once `LATE_KEYS_MS` have passed: the keys from before Stop that a busy page has not
+    /// heard of yet come in meanwhile (a timer that was due before this one fires before it, as a fake keyboard's do)
     pub fn stop_soon(&self) {
-        self.s.borrow_mut().stop_soon();
+        if self.keys.is_none() {
+            self.s.borrow_mut().stop_soon();
+            return;
+        }
+        let mut s = self.s.borrow_mut();
+        if s.stopped_at.is_some() {
+            return;
+        }
+        (s.stopped_at, s.stopping) = (Some(page_now()), true);
+        let weak = Rc::downgrade(&self.s);
+        let drained = Closure::once_into_js(move || {
+            if let Some(s) = weak.upgrade() {
+                s.borrow_mut().drained = true;
+            }
+        });
+        let set = web_sys::window().and_then(|w| {
+            w.set_timeout_with_callback_and_timeout_and_arguments_0(drained.unchecked_ref(), LATE_KEYS_MS).ok()
+        });
+        if set.is_none() {
+            s.drained = true;
+        }
     }
 
     /// the worklet has handed over all it heard (or there was none to ask)
@@ -802,10 +840,13 @@ impl Recorder {
         self.s.borrow().scheduled.is_some()
     }
 
-    /// where in the song the person hears it now, in seconds
+    /// where in the song the person hears it now, in seconds; once a MIDI take was stopped, where it was stopped
     pub fn time(&self) -> f64 {
         let s = self.s.borrow();
-        heard_at(s.ctx.current_time(), s.scheduled, s.out_latency(), self.from)
+        match (s.stopped_at, s.scheduled) {
+            (Some(at), Some(scheduled)) => self.from + s.heard_at_page(at, scheduled).max(0.0),
+            _ => heard_at(s.ctx.current_time(), s.scheduled, s.out_latency(), self.from),
+        }
     }
 
     /// the loudest input since the last call, 0..1
@@ -824,7 +865,11 @@ impl Recorder {
         if self.keys.is_some() {
             let mut s = self.s.borrow_mut();
             let scheduled = s.scheduled.ok_or("the song never played")?;
-            let stop = heard_at(s.ctx.current_time(), Some(scheduled), s.out_latency(), 0.0);
+            // where Stop was pressed, on the clock that times the keys: a key held then ends there
+            let stop = match s.stopped_at {
+                Some(at) => s.heard_at_page(at, scheduled),
+                None => heard_at(s.ctx.current_time(), Some(scheduled), s.out_latency(), 0.0),
+            };
             s.close();
             let notes = pair(&s.played, self.count_in + self.offset, stop);
             if notes.is_empty() {

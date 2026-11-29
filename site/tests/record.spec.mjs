@@ -22,9 +22,10 @@ const offered = (page) => heard(page, "midi");
  * Web MIDI as a browser gives it, before the page's own scripts: `state` is what the browser says of the page
  * ("granted", "prompt" (it asks, and the person says yes) or "denied"), or "absent" for a browser without it. Its one
  * keyboard plays `pitch` (middle C) every half second, held a fifth of a second, to whatever listens, its messages
- * stamped where they arrived, or 0 when `stamped` is false, as Chromium stamps a real keyboard's.
+ * stamped where they arrived, or 0 when `stamped` is false, as Chromium stamps a real keyboard's. With `late`, the page
+ * hears of each message that many ms after its stamp, as a page busy drawing does.
  */
-function fakeMidi({ state, stamped = true, slow = 0, gate = false, pitch = 60 }) {
+function fakeMidi({ state, stamped = true, slow = 0, gate = false, pitch = 60, late = 0 }) {
   if (state === "absent") {
     delete Navigator.prototype.requestMIDIAccess;
     return;
@@ -55,7 +56,7 @@ function fakeMidi({ state, stamped = true, slow = 0, gate = false, pitch = 60 })
       due.push([t0 + next * 500, [0x90, pitch, 100]], [t0 + next * 500 + 200, [0x80, pitch, 0]]);
     }
     due.sort((a, b) => a[0] - b[0]);
-    while (due.length && due[0][0] <= now) {
+    while (due.length && due[0][0] + late <= now) {
       const [at, bytes] = due.shift();
       send(bytes, at);
     }
@@ -279,8 +280,9 @@ test.describe("recording in the browser", () => {
     const { page, close } = await browser(c.base);
     try {
       // the keyboard is chosen as the window opens, 1.5 s before the browser has listed it: it must stay chosen. The
-      // browser begins to look once the window is open, however long the song took to load
-      await page.addInitScript(fakeMidi, { state: "granted", gate: true, slow: 1_500 });
+      // browser begins to look once the window is open, however long the song took to load. The page hears of each
+      // message 60 ms after it was sent, as a busy page does: a key let go just before Stop keeps its length all the same
+      await page.addInitScript(fakeMidi, { state: "granted", gate: true, slow: 1_500, late: 60 });
       const lines = said(page);
       const windows = heard(page, "windows");
       const plan = "await:audio;wait:1;record;rec:midi:Fake Keyboard;rec:grid:0;wait:3;rec:start;wait:7;rec:stop;wait:4";
