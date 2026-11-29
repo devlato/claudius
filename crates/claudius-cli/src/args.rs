@@ -10,7 +10,11 @@ use claudius::library::Library;
 use crate::connect;
 
 #[derive(Parser)]
-#[command(name = "claudius", version, about = "An automatic beatmaker that composes like a producer in a DAW")]
+#[command(
+    name = "claudius",
+    version,
+    about = "An automatic music producer that composes, arranges, mixes and masters songs as a producer does in a DAW"
+)]
 pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) cmd: Cmd,

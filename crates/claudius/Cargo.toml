@@ -1,6 +1,6 @@
 [package]
 name = "claudius"
-description = "An automatic beatmaker that composes like a producer in a DAW: real samples and loops, procedural synthesis, effects, music theory and evolution"
+description = "An automatic music producer that composes, arranges, mixes and masters songs as a producer does in a DAW: real samples and loops, procedural synthesis, effects, music theory and evolution"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

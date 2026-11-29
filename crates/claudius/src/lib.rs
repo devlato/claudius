@@ -1,4 +1,4 @@
-//! claudius: an automatic beatmaker that composes like a producer in a DAW.
+//! claudius: an automatic music producer, which composes, arranges, mixes and masters songs as a producer does in a DAW.
 //!
 //! Every sound is real audio: recorded loops and one-shots (Apple Loops, sample folders, chops of any song) or
 //! procedural synthesis rendered in code. Music theory writes the parts into a blueprint, the composer arranges it
