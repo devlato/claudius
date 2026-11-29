@@ -48,6 +48,23 @@ jobs:
       - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: trunk@0.21.14
+      # trunk fetches wasm-opt while it builds the page's three programs at once, and on macOS wasm-opt's library is a
+      # file of its own: the release of 28 November failed with that library cut short ("load command content extends
+      # beyond end of file"). So the wasm-opt trunk 0.21.14 asks for (binaryen version_123) goes into trunk's cache
+      # first, once, checked against its published SHA-256.
+      - name: wasm-opt in trunk's cache, before the build
+        run: |
+          dir="$HOME/Library/Caches/dev.trunkrs.trunk/wasm-opt-version_123"
+          if [ ! -x "$dir/bin/wasm-opt" ]; then
+            tmp=$(mktemp -d)
+            curl -sSfL -o "$tmp/binaryen.tar.gz" \
+              https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-arm64-macos.tar.gz
+            echo "74428be348c1a09863e7b642a1fa948cabf8ec9561052233d8288e941951725b  $tmp/binaryen.tar.gz" | shasum -a 256 -c -
+            tar -xzf "$tmp/binaryen.tar.gz" -C "$tmp"
+            mkdir -p "$(dirname "$dir")"
+            mv "$tmp/binaryen-version_123" "$dir"
+          fi
+          "$dir/bin/wasm-opt" --version
       - run: cargo xtask web
       - run: cargo xtask dist --target aarch64-apple-darwin --web crates/claudius-ui/dist
       - run: cargo xtask dist --target x86_64-apple-darwin --web crates/claudius-ui/dist
