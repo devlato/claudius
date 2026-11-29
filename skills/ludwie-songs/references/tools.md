@@ -20,7 +20,7 @@ to. On the command line, each command reads and writes song folders instead.
 | `quick_fix` | `target` (an issue's, as the verdict's `quick fix (<target>)` lines name it; none: all of them): the fixes that need no search, a recording's tempo, a track's level, a band of the master, as one edit | |
 | `mutate` | `count` (1-32, default 4), `keep_best` | `ludwie mutate SONG/blueprint.json --n 4` |
 | `evolve` | `generations` (1-20, default 3), `children` (2-32, default 6) | `ludwie evolve --genre house --generations 4` |
-| `status` | | |
+| `status` | | the project's folder and whether it has changes not saved, the recent projects, and a copy a crash left (`recover`) |
 | `version` | (none): these tools' version, the ludwie they drive, and whether a studio follows it | `ludwie --version` |
 | `undo`, `redo`, `stop` | | |
 | `history` | `limit` (20, 1 to 200): the changes made to the song, the latest first, each with its id, what it changed in words, and whether `go_back` can reach it | |

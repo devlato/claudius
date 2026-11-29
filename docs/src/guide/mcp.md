@@ -160,7 +160,7 @@ when the work of more than one call goes on.
 | `quick_fix` | `target` (an issue's, as the verdict's `quick fix (<target>)` lines name it; none: all) | makes the verdict's [quick fixes](../getting-started/studio.md#quick-fixes), the issues one change fixes, as one edit |
 | `mutate` | `count` (4, 1 to 32), `keep_best` (true) | tries variations steered by the critic's issues and keeps the best if it beats the song |
 | `evolve` | `generations` (3, 1 to 20), `children` (6, 2 to 32) | runs an evolutionary search from the song and keeps the best candidate if it beats the song |
-| `status` | | a tool's work that went on past its call: how long it has gone on, or its answer once it is done (given once); then idle or busy (with progress), the last 25 log lines, the latest verdict |
+| `status` | | a tool's work that went on past its call: how long it has gone on, or its answer once it is done (given once); then idle or busy (with progress); the [project](../design/0026-projects.md) the song is kept in and whether it has changes not saved, the five projects worked on most recently, and a copy a session left without saving (with the `recover` command that opens it again or throws it away); the last 25 log lines, the latest verdict |
 | `version` | | which ludwie the assistant talks to: these tools' version, the ludwie they drive and where it answers, and whether a studio follows it (one that asked for the song in the last minute); a ludwie before 0.11 has no `version` tool |
 | `undo`, `redo` | | takes back or brings back the last change, then renders |
 | `stop` | | stops a mutation after the candidate in progress, an evolution after its generation, or a pack download after the pack in progress; a render always finishes |

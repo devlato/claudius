@@ -104,6 +104,42 @@ fn version_said(base: &str, own: bool, hello: &serde_json::Value) -> String {
     out
 }
 
+/// What `status` says of the project (design 0026): the folder the open song is kept in and whether it has changes
+/// that folder does not have yet, the projects worked on most recently, and a copy of a song that a session left
+/// without saving, with what acts on each. `now` is seconds since 1970, as their times are.
+fn project_said(st: &State, now: u64) -> String {
+    let ago = |at: u64| match now.saturating_sub(at) {
+        s if s < 90 => "just now".to_string(),
+        s if s < 90 * 60 => format!("{} minutes ago", s / 60),
+        s if s < 36 * 3600 => format!("{} hours ago", s / 3600),
+        s => format!("{} days ago", s / 86_400),
+    };
+    let mut out = match (&st.folder, st.unsaved) {
+        (Some(f), true) => format!("project: {f}, with changes not saved yet (save keeps them there)\n"),
+        (Some(f), false) => format!("project: {f}, saved\n"),
+        (None, true) => "project: none yet, as the song has never been saved (save makes its folder)\n".into(),
+        (None, false) => String::new(),
+    };
+    if !st.recent.is_empty() {
+        out.push_str("recent projects, newest first (open takes a folder):\n");
+        for p in st.recent.iter().take(5) {
+            let length = format!("{}:{:02}", (p.seconds / 60.0) as u64, (p.seconds % 60.0) as u64);
+            let genre = p.genre.replace('_', " ");
+            out.push_str(&format!("- {} ({genre}, {length}) in {}, {}\n", p.title, p.folder, ago(p.at)));
+        }
+    }
+    if let Some(r) = &st.recovery {
+        let of = r.folder.as_deref().map_or("a song never saved".to_string(), |f| format!("the project in {f}"));
+        out.push_str(&format!(
+            "a copy of \"{}\" ({of}) waits, left without saving {}: command {{\"cmd\": \"recover\", \"keep\": true}} \
+             opens it again, and false throws it away\n",
+            r.title,
+            ago(r.at)
+        ));
+    }
+    out
+}
+
 /// Whether a ludwie of `version` ("0.2.0") is older than this one, which its studio and its tools would drive wrong:
 /// one an assistant set up before this version came may still be running. A ludwie that does not say is older.
 pub fn older_than_this(version: &str) -> bool {
@@ -1668,6 +1704,8 @@ impl Studio {
             }
             None => "idle\n".into(),
         });
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        out.push_str(&project_said(&st, now));
         out.push_str(&format!("log:\n{}\n", log.join("\n")));
         if let Some(v) = &st.verdict {
             out.push_str(&views::verdict_text(v));
@@ -2851,6 +2889,39 @@ mod tests {
             );
             assert!(skill.contains(&format!("`{cmd}`")), "skills/ludwie-songs/references/tools.md does not name {cmd}");
         }
+    }
+
+    /// `status` says which project the song is kept in and whether it has changes not saved, the recent projects, and a
+    /// copy a session left without saving with the command that acts on it; nothing of a project before there is a song.
+    #[test]
+    fn status_says_the_project_the_recent_ones_and_a_copy_left_unsaved() {
+        let now = 1_000_000;
+        let recent = ludwie_api::RecentProject {
+            folder: "/songs/glass-garden".into(),
+            title: "Glass Garden".into(),
+            genre: "trip_hop".into(),
+            seconds: 205.0,
+            at: now - 3 * 3600,
+        };
+        let copy =
+            ludwie_api::RecoveryView { title: "Night Bus".into(), at: now - 600, folder: None, copy: "/c".into() };
+        let st = State {
+            folder: Some("/songs/glass-garden".into()),
+            unsaved: true,
+            recent: vec![recent],
+            recovery: Some(copy),
+            ..Default::default()
+        };
+        let said = project_said(&st, now);
+        assert!(said.contains("project: /songs/glass-garden, with changes not saved yet"), "{said}");
+        assert!(said.contains("- Glass Garden (trip hop, 3:25) in /songs/glass-garden, 3 hours ago"), "{said}");
+        assert!(
+            said.contains("a copy of \"Night Bus\" (a song never saved) waits, left without saving 10 minutes ago")
+        );
+        assert!(said.contains("{\"cmd\": \"recover\", \"keep\": true}"), "{said}");
+        let saved = State { folder: Some("/songs/glass-garden".into()), ..Default::default() };
+        assert_eq!(project_said(&saved, now), "project: /songs/glass-garden, saved\n");
+        assert_eq!(project_said(&State::default(), now), "", "no song, no project");
     }
 
     #[test]
