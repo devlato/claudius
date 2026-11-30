@@ -53,7 +53,9 @@ const NOT_ASKED: &[&str] = &[
 ];
 
 /// words a question may open with before it asks, which say nothing
-const FILLERS: &[&str] = &["hey", "hi", "so", "ok", "okay", "and", "um", "ludwie", "please", "quick question"];
+// "claudius" too: people say the name they knew for a while after the rename (design 0031)
+const FILLERS: &[&str] =
+    &["hey", "hi", "so", "ok", "okay", "and", "um", "ludwie", "claudius", "please", "quick question"];
 
 /// `query` lowercase, its curly apostrophes straight, without the words it opens with that say nothing
 fn plain(query: &str) -> String {
