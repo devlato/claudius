@@ -6,7 +6,7 @@ import worker from "../worker/index.js";
 import { PHONES, Room } from "../worker/room.js";
 import { Sockets } from "./rooms.mjs";
 
-const ORIGIN = "https://claudius.devlato.com";
+const ORIGIN = "https://ludwie.com";
 const NAME = "0123456789abcdef0123456789abcdef";
 
 /** a WebSocket as a room has it: open, and what it was sent */

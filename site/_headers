@@ -1,12 +1,12 @@
 # Response headers, which Cloudflare adds to the site's files (site/wrangler.toml). A page may connect to the site
-# itself, and to claudius' feedback Worker (feedback/) for the feedback a person sends from the studio demo or the
-# feedback page.
+# itself, to the feedback Worker (feedback/) for the feedback a person sends from the studio demo or the feedback page,
+# and to Cloudflare's Web Analytics, whose beacon (static.cloudflareinsights.com) counts visits without cookies.
 # Rules apply in file order and a request gets the headers of every rule it matches; a header set twice is joined
 # with a comma, which for Content-Security-Policy would enforce both policies. The /docs/* and /studio/* rules
 # therefore detach the site-wide policy ("! Content-Security-Policy") before setting their own.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' https://claudius-feedback.devlato.workers.dev; manifest-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' https://claudius-feedback.devlato.workers.dev https://cloudflareinsights.com; manifest-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

@@ -23,9 +23,11 @@ claudius you connected the studio to), and the demo's runs in your browser, on t
 
 ## The website
 
-[claudius.devlato.com](https://claudius.devlato.com) makes no requests to anyone else from your browser: no
-analytics, no cookies, no fonts or scripts from other servers. The studio demo's samples are the one thing it fetches
-for you. When the demo makes a song built on samples, it asks the site, and the site's Worker
+[ludwie.com](https://ludwie.com) (claudius.devlato.com, its old address, sends you there) counts visits with
+Cloudflare Web Analytics: a script from Cloudflare (static.cloudflareinsights.com) reports the page, where the visit
+came from and how fast the page loaded, without cookies and without anything that identifies you or follows you to
+other sites. Otherwise it makes no requests to anyone else from your browser: no fonts or other scripts from other
+servers. The studio demo's samples are the one thing it fetches for you. When the demo makes a song built on samples, it asks the site, and the site's Worker
 (`site/worker/index.js`) asks Openverse for recordings and Freesound, Jamendo or Wikimedia Commons for their audio. It
 sends them the search's words (the kinds of record the genre digs for, or the words you typed for it) and nothing
 about you, and they see the site, not your address. What they answer is kept in Cloudflare's cache, searches for a day

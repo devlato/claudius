@@ -3,8 +3,8 @@
 // Openverse for recordings on Freesound, Jamendo and Wikimedia Commons under CC0 or CC BY and serves them, caching
 // both at Cloudflare's edge. It passes on nothing about the visitor: the libraries see this site ask, with the demo's
 // words. A phone playing along with the demo reaches it through a room of the relay (room.js), which only the site's
-// own pages may join. Everything else the site serves is static (`run_worker_first` in wrangler.toml sends only these
-// paths here).
+// own pages may join. A request to an old address of the site (claudius.devlato.com, or www.ludwie.com) is sent on to
+// ludwie.com, its path and query kept (301); everything else the site serves is static, from its files.
 //
 //   GET /studio/samples/search?q=disco%20strings   up to 20 recordings, as the demo reads them
 //   GET /studio/samples/audio/<folder>/<sound>_<user>.ogg   a preview, as Freesound serves it
@@ -22,7 +22,7 @@ export { Room } from "./room.js";
 export const WORDS = /^[\p{L}\p{N}][\p{L}\p{N} &'.-]{0,59}$/u;
 
 const OPENVERSE = "https://api.openverse.org/v1/audio/";
-const AGENT = "claudius-site/1 (https://claudius.devlato.com)";
+const AGENT = "claudius-site/1 (https://ludwie.com)";
 const DAY = 86_400;
 /// the largest recording served: a song of five minutes is less
 const MOST = 12 * 1024 * 1024;
@@ -238,9 +238,14 @@ export function room(request) {
   return m[1];
 }
 
+// the site's one address, and those that send every request on to it, path and query kept: its old one, and www
+export const SITE_HOST = "ludwie.com";
+const MOVED = ["claudius.devlato.com", "www.ludwie.com"];
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (MOVED.includes(url.hostname)) return Response.redirect(`https://${SITE_HOST}${url.pathname}${url.search}`, 301);
     if (url.pathname.startsWith("/relay/")) {
       const name = room(request);
       return typeof name === "string" ? env.ROOMS.get(env.ROOMS.idFromName(name)).fetch(request) : name;

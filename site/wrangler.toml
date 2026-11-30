@@ -1,23 +1,29 @@
-# The website on claudius.devlato.com: the files `cargo xtask site` writes to target/site, served by Cloudflare as a
+# The website on ludwie.com (claudius.devlato.com, its old address, and www.ludwie.com send every request on to it): the
+# files `cargo xtask site` writes to target/site, served by Cloudflare as a
 # Worker's static assets, with _headers and _redirects. `npx wrangler deploy --config site/wrangler.toml` publishes a
-# build; .github/workflows/site.yml does it for main. The custom domain comes with its DNS record.
+# build; .github/workflows/site.yml does it for main. Each custom domain comes with its DNS record.
 #
-# The Worker (worker/index.js) answers only the studio demo's samples (searched and fetched from free libraries, a visitor's
-# searches limited by SEARCHES) and the relay between the demo and a phone (a Durable Object, worker/room.js); every
-# other path is a static asset.
+# The Worker (worker/index.js) sends a request to an old address on to ludwie.com, and answers the studio demo's samples
+# (searched and fetched from free libraries, a visitor's searches limited by SEARCHES) and the relay between the demo and
+# a phone (a Durable Object, worker/room.js); every other path is a static asset.
 name = "claudius-site"
 main = "worker/index.js"
 compatibility_date = "2026-10-01"
 workers_dev = false
 preview_urls = false
-routes = [{ pattern = "claudius.devlato.com", custom_domain = true }]
+routes = [
+  { pattern = "ludwie.com", custom_domain = true },
+  { pattern = "www.ludwie.com", custom_domain = true },
+  { pattern = "claudius.devlato.com", custom_domain = true },
+]
 
 [assets]
 directory = "../target/site"
 binding = "ASSETS"
 html_handling = "auto-trailing-slash"
 not_found_handling = "404-page"
-run_worker_first = ["/studio/samples/*", "/relay/*"]
+# every request meets the Worker first, so that one to an old address is sent on to ludwie.com whatever its path
+run_worker_first = true
 
 # a room of the relay for each demo a phone plays along with
 [[durable_objects.bindings]]
