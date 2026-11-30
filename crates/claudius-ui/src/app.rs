@@ -540,6 +540,9 @@ impl Studio {
             if matches!(cmd, Command::Analyze { .. } | Command::Remake { .. }) {
                 self.view.analyzing = true;
             }
+            if pauses(&cmd) {
+                self.player.pause();
+            }
             self.inflight += 1;
             self.inflight_since = now;
             log::debug!("send {cmd:?}");
@@ -1732,6 +1735,9 @@ impl eframe::App for Studio {
             self.inflight += 1;
             self.inflight_since = now;
             self.view.analyzing = true;
+            if listen_pauses(&l) {
+                self.player.pause();
+            }
             if l.remake.is_some() {
                 self.view.section = 0;
                 self.view.track = None;
@@ -1935,9 +1941,63 @@ fn double_click() -> DoubleClick {
     })
 }
 
+/// Whether `cmd` starts a long job that makes a new song or remakes the open one (a new song, a remake or a flip, a song
+/// like a recording, the song in another genre): the song playing pauses as it starts, rather than playing on while it
+/// is being replaced.
+fn pauses(cmd: &Command) -> bool {
+    matches!(
+        cmd,
+        Command::NewSong { .. } | Command::Remake { .. } | Command::SongLike { .. } | Command::ChangeGenre { .. }
+    )
+}
+
+/// Whether a recording sent to claudius starts such a job: remade, flipped or rebuilt into a new song, sampled into the
+/// open one, or its groove taken for it. One sent only to be heard leaves the song playing.
+fn listen_pauses(l: &panels::Listen) -> bool {
+    l.remake.is_some() || l.sample || l.groove
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A new song, a remake, a song like a recording and a change of genre pause the song playing, as do a recording
+    /// remade, flipped, rebuilt, sampled in or grooved; an edit, a render and a recording sent only to be heard do not.
+    #[test]
+    fn a_long_job_that_makes_or_remakes_the_song_pauses_it() {
+        assert!(pauses(&Command::NewSong {
+            genre: "house".into(),
+            seed: None,
+            bpm: None,
+            key: None,
+            loops: false,
+            sampled: None,
+            sample_search: None,
+            complexity: None,
+        }));
+        assert!(pauses(&Command::ChangeGenre { genre: "trip_hop".into(), seed: None }));
+        assert!(!pauses(&Command::Render { stems: false }));
+        assert!(!pauses(&Command::Undo));
+        // a recording sent: to be remade (or flipped), sampled in, its groove taken, or only heard
+        let sent = |remake: bool, sample: bool, groove: bool| panels::Listen {
+            file: std::sync::Arc::new(crate::pick::Picked { name: "a.mp3".into(), bytes: Vec::new(), folder: None }),
+            remake: remake.then(|| ("house".to_string(), None)),
+            flip: remake,
+            rebuild: false,
+            sample,
+            how: None,
+            sections: Vec::new(),
+            every: None,
+            groove,
+            found: None,
+            recording: false,
+            ticket: None,
+        };
+        assert!(!listen_pauses(&sent(false, false, false)), "heard only");
+        assert!(listen_pauses(&sent(true, false, false)), "flipped");
+        assert!(listen_pauses(&sent(false, true, false)), "sampled in");
+        assert!(listen_pauses(&sent(false, false, true)), "its groove taken");
+    }
     #[cfg(target_os = "macos")]
     use eframe::egui::{Pos2, Rect, pos2};
 
