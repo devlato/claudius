@@ -1,13 +1,16 @@
-//! The signal flow drawn as the song's lanes (design 0025): each track a row the sound runs through from left to
-//! right, from its source through each effect of its chain, drawn as a block that shows what it does, to its fader,
-//! pan and meter, its sends and the bus it runs into; the buses, the reverb and delay returns and the master as lanes
-//! of the same kind under the tracks, ending in the finished song.
+//! The signal flow drawn as a diagram of the song's mix (design 0025): its tracks in a column, each a lane the sound
+//! runs through from left to right, from its source through each effect of its chain, drawn as a block that shows
+//! what it does, to its fader, pan, meter and sends; each group of tracks flowing into its bus, in a column of the
+//! buses and the reverb and delay returns beside them; the buses and the returns flowing into the master, a rack of its
+//! effects; and the master into the finished song. Each band between them is as thick as the level it carries, in the
+//! colour of what it carries, and light runs along it with the beat while the song plays.
 //!
 //! It is zoomed and panned as a map is (a pinch or the scroll wheel with Ctrl or Cmd zooms around the pointer, the
 //! wheel or a drag of the background pans, Fit shows it all), and everything is edited where it is: a block opens its
 //! settings with a click, moves along its chain or into another with a drag, switches off and on with its power button
-//! and goes with ×; a + between two blocks adds one there. With the lanes focused, the arrows choose a block, Enter
-//! opens it, Delete takes it out, B switches it off or on, F fits and + and − zoom.
+//! and goes with ×; a + between two blocks adds one there; a lane's first block chooses the lane, and a track's mutes
+//! and solos it. With the diagram focused, the arrows choose a block, Enter opens it, Delete takes it out, B switches
+//! it off or on, F fits and + and − zoom.
 
 use claudius_api::{Chain, Command, EFFECT_TEMPLATES, Graph, NodeKind, SongView, effect_summary, words};
 use eframe::egui::{
@@ -22,28 +25,40 @@ use crate::cmds::MixEdit;
 use crate::theme::{self, ACCENT, LINE, RAISED, TEXT, TEXT_DIM, TEXT_FAINT, WELL};
 use crate::widgets::commit;
 
-/// the lanes' headers, at the left of the view whatever the pan, in points
-const HEAD_W: f32 = 176.0;
-/// a lane's height and the room between two, in the world's units (points at zoom 1)
-const LANE_H: f32 = 92.0;
+/// a lane's height, the room between two lanes of a column and between two groups of tracks, in the world's units
+/// (points at zoom 1)
+const LANE_H: f32 = 84.0;
 const LANE_GAP: f32 = 8.0;
-/// the room between the tracks, the buses and returns, and the master
-const GROUP_GAP: f32 = 30.0;
-/// a track's source block, an effect's block, and the room between two blocks, where + adds one
-const SOURCE_W: f32 = 132.0;
-const BLOCK_W: f32 = 150.0;
-const SLOT_W: f32 = 26.0;
-/// the fader, pan and meter, a track's sends, and where its sound goes
-const STRIP_W: f32 = 150.0;
-const SENDS_W: f32 = 112.0;
-const OUT_W: f32 = 132.0;
-const COLUMN_GAP: f32 = 10.0;
-/// the margin around everything
+const GROUP_GAP: f32 = 22.0;
+/// a track's first block (what plays, its name, its mute and solo), and a bus's, a return's or the master's (its name
+/// and what feeds it)
+const SOURCE_W: f32 = 168.0;
+const INPUT_W: f32 = 136.0;
+/// an effect's block, and the room between two blocks, where + adds one
+const BLOCK_W: f32 = 120.0;
+const SLOT_W: f32 = 18.0;
+/// a track's fader and pan, its sends, and the room at its end where its band leaves
+const STRIP_W: f32 = 104.0;
+const SENDS_W: f32 = 92.0;
+const PORT_W: f32 = 12.0;
+const COLUMN_GAP: f32 = 8.0;
+/// the master's rack: its head (its name and what feeds it) over its effects, and its loudness under them
+const RACK_HEAD: f32 = 52.0;
+const RACK_FOOT: f32 = 72.0;
+/// the room between two columns, where the bands run
+const BAND_W: f32 = 120.0;
+/// the finished song's card, at the end of it all
+const OUT_W: f32 = 176.0;
+const OUT_H: f32 = 116.0;
+/// the margin around everything, and the room over the columns for their names
 const PAD: f32 = 16.0;
+const TITLE_H: f32 = 26.0;
 pub(super) const MIN_ZOOM: f32 = 0.3;
 pub(super) const MAX_ZOOM: f32 = 2.4;
 /// under this zoom a block is its name and main value; over it, its picture and its knobs too
-const DETAIL_ZOOM: f32 = 0.7;
+const DETAIL_ZOOM: f32 = 0.6;
+/// the least zoom the diagram opens at, the rest of it a pan away: any smaller and its words cannot be read
+const OPEN_ZOOM: f32 = 0.72;
 
 /// What a lane is.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,8 +71,9 @@ pub(super) enum LaneKind {
     Master,
 }
 
-/// One lane: what it is, its node in the song's graph (what a click on its header chooses, for the inspector), what it
-/// is called and a line about it, its chain, its colour, where its top is in the world, and where its sound goes.
+/// One lane: what it is, its node in the song's graph (what a click on its first block chooses, for the inspector),
+/// what it is called and a line about it, its chain, its colour, where its sound goes, and where it is in the world:
+/// its column (the tracks', the buses' and returns', the master's), its left edge, its top, its width and its height.
 pub(super) struct Lane {
     pub kind: LaneKind,
     pub node: String,
@@ -66,15 +82,42 @@ pub(super) struct Lane {
     pub chain: Chain,
     pub fx: Vec<Value>,
     pub color: Color32,
-    pub top: f32,
     pub out: String,
+    pub col: usize,
+    pub x: f32,
+    pub top: f32,
+    pub w: f32,
+    pub h: f32,
 }
 
 impl Lane {
-    /// where its chain starts: after its first block, a track's source or what feeds a bus, a return or the master, so
-    /// that every lane's blocks line up
-    fn chain_x(&self) -> f32 {
-        PAD + SOURCE_W
+    /// whether its chain runs down a rack, as the master's does, rather than along a row
+    fn vertical(&self) -> bool {
+        matches!(self.kind, LaneKind::Master)
+    }
+
+    /// its card
+    pub(super) fn rect(&self) -> Rect {
+        Rect::from_min_size(pos2(self.x, self.top), vec2(self.w, self.h))
+    }
+
+    /// its first block: a track's source, or the name of a bus, a return or the master and what feeds it
+    fn first(&self) -> Rect {
+        if self.vertical() {
+            Rect::from_min_size(pos2(self.x + 8.0, self.top + 8.0), vec2(self.w - 16.0, RACK_HEAD - 12.0))
+        } else {
+            let w = if matches!(self.kind, LaneKind::Track(_)) { SOURCE_W } else { INPUT_W };
+            Rect::from_min_size(pos2(self.x + 6.0, self.top + 6.0), vec2(w - 10.0, self.h - 12.0))
+        }
+    }
+
+    /// where its chain starts: after its first block, so that the blocks of a column's lanes line up
+    fn chain_start(&self) -> f32 {
+        match self.kind {
+            LaneKind::Master => self.top + RACK_HEAD,
+            LaneKind::Track(_) => self.x + SOURCE_W,
+            _ => self.x + INPUT_W,
+        }
     }
 
     /// what choosing effect `i`'s block chooses: the effect, as the graph names it, or a return itself, whose one effect
@@ -86,26 +129,42 @@ impl Lane {
         }
     }
 
-    /// effect `i`'s block
+    /// effect `i`'s block: along its row, or down the master's rack
     fn block(&self, i: usize) -> Rect {
-        let x = self.chain_x() + SLOT_W + i as f32 * (BLOCK_W + SLOT_W);
-        Rect::from_min_size(pos2(x, self.top), vec2(BLOCK_W, LANE_H))
+        if self.vertical() {
+            let y = self.chain_start() + SLOT_W + i as f32 * (LANE_H + SLOT_W);
+            Rect::from_min_size(pos2(self.x + (self.w - BLOCK_W) / 2.0, y), vec2(BLOCK_W, LANE_H))
+        } else {
+            let x = self.chain_start() + SLOT_W + i as f32 * (BLOCK_W + SLOT_W);
+            Rect::from_min_size(pos2(x, self.top), vec2(BLOCK_W, LANE_H))
+        }
     }
 
     /// the slot before effect `j` (after the last at `j == len`), where + adds one and a block dragged lands
     fn slot(&self, j: usize) -> Rect {
-        let x = self.chain_x() + j as f32 * (BLOCK_W + SLOT_W);
-        Rect::from_min_size(pos2(x, self.top), vec2(SLOT_W, LANE_H))
+        if self.vertical() {
+            let y = self.chain_start() + j as f32 * (LANE_H + SLOT_W);
+            Rect::from_min_size(pos2(self.x + (self.w - BLOCK_W) / 2.0, y), vec2(BLOCK_W, SLOT_W))
+        } else {
+            let x = self.chain_start() + j as f32 * (BLOCK_W + SLOT_W);
+            Rect::from_min_size(pos2(x, self.top), vec2(SLOT_W, LANE_H))
+        }
     }
 
-    /// where its chain ends, its last slot with it
+    /// where its chain ends, its last slot with it: across its row, or down its rack
     fn chain_end(&self) -> f32 {
-        self.slot(self.fx.len()).right()
+        let s = self.slot(self.fx.len());
+        if self.vertical() { s.bottom() } else { s.right() }
     }
 
-    /// the slot a point at world `x` along it falls in: before the block it is nearest the start of
-    fn slot_at(&self, x: f32) -> usize {
-        let j = ((x - self.chain_x() + BLOCK_W / 2.0) / (BLOCK_W + SLOT_W)).floor();
+    /// the slot a point of the world over it falls in: before the block it is nearest the start of
+    fn slot_at(&self, p: Pos2) -> usize {
+        let (along, step, half) = if self.vertical() {
+            (p.y - self.chain_start(), LANE_H + SLOT_W, LANE_H / 2.0)
+        } else {
+            (p.x - self.chain_start(), BLOCK_W + SLOT_W, BLOCK_W / 2.0)
+        };
+        let j = ((along + half) / step).floor();
         (j.max(0.0) as usize).min(self.fx.len())
     }
 
@@ -113,97 +172,235 @@ impl Lane {
     fn editable(&self) -> bool {
         !matches!(self.kind, LaneKind::Return(_))
     }
+
+    /// where its sound leaves it, at its right edge
+    fn port(&self) -> Pos2 {
+        pos2(self.x + self.w, self.top + self.h / 2.0)
+    }
+
+    /// where the `k`th of the `n` bands that feed it comes in, along its left edge, in the order of what they come from
+    fn inlet(&self, k: usize, n: usize) -> Pos2 {
+        let margin = if self.vertical() { RACK_HEAD / 2.0 } else { 16.0 };
+        let (a, b) = (self.top + margin, self.top + self.h - margin);
+        let y = if n <= 1 { (a + b) / 2.0 } else { a + (b - a) * k as f32 / (n - 1) as f32 };
+        pos2(self.x, y)
+    }
+
+    /// its fader and pan (a track's), or its loudness (the master's, under its rack)
+    fn strip_rect(&self, cols: &Columns) -> Rect {
+        if self.vertical() {
+            Rect::from_min_size(pos2(self.x + 8.0, self.chain_end() + 4.0), vec2(self.w - 16.0, RACK_FOOT - 12.0))
+        } else {
+            Rect::from_min_size(pos2(self.x + cols.strip, self.top + 8.0), vec2(STRIP_W, self.h - 16.0))
+        }
+    }
+
+    /// a track's sends to the returns
+    fn sends_rect(&self, cols: &Columns) -> Rect {
+        Rect::from_min_size(pos2(self.x + cols.sends, self.top + 8.0), vec2(SENDS_W, self.h - 16.0))
+    }
 }
 
 fn plural(n: usize) -> &'static str {
     if n == 1 { "" } else { "s" }
 }
 
-/// The song's lanes, top to bottom: its tracks in the arrangement's order, the buses its graph has, the reverb and
-/// delay returns, and the master.
-pub(super) fn lanes(song: &SongView, graph: &Graph) -> Vec<Lane> {
-    let mut out = Vec::new();
-    let mut y = PAD;
-    for (i, t) in song.tracks.iter().enumerate() {
-        let sound = words::name_in_words(&t.sound);
-        out.push(Lane {
-            kind: LaneKind::Track(i),
-            node: format!("track:{}", t.name),
-            title: t.name.clone(),
-            about: if t.duck > 0.01 { format!("{sound} · ducks {:.0}%", t.duck * 100.0) } else { sound },
-            chain: Chain::Track(t.name.clone()),
-            fx: t.fx.clone(),
-            color: layer_color(song, &t.name),
-            top: y,
-            out: format!("{} bus", t.bus),
-        });
-        y += LANE_H + LANE_GAP;
-    }
-    y += GROUP_GAP - LANE_GAP;
-    let mut buses: Vec<&claudius_api::Node> =
+/// The song's lanes and where they are: its tracks in the arrangement's order, a group of them for each bus, in the
+/// order the groups first come; the buses its graph has, each beside its group, and the reverb and delay returns under
+/// them; and the master's rack.
+pub(super) fn lanes(song: &SongView, graph: &Graph) -> (Vec<Lane>, Layout) {
+    let lane = |kind, node: String, title: String, about: String, chain, fx, color, out: &str, col| Lane {
+        kind,
+        node,
+        title,
+        about,
+        chain,
+        fx,
+        color,
+        out: out.to_string(),
+        col,
+        x: 0.0,
+        top: 0.0,
+        w: 0.0,
+        h: LANE_H,
+    };
+    // the buses in the order their tracks first come, then any the graph has that no track runs into
+    let mut graph_buses: Vec<&claudius_api::Node> =
         graph.nodes.iter().filter(|n| matches!(n.kind, NodeKind::Bus(_))).collect();
-    buses.sort_by(|a, b| a.row.total_cmp(&b.row));
-    for n in buses {
-        let NodeKind::Bus(name) = &n.kind else { continue };
-        let fed = song.tracks.iter().filter(|t| t.bus == *name).count();
-        out.push(Lane {
-            kind: LaneKind::Bus(name.clone()),
-            node: n.id.clone(),
-            title: format!("{name} bus"),
-            about: format!("from {fed} track{}", plural(fed)),
-            chain: Chain::Bus(name.clone()),
-            fx: chain_of(song, &Chain::Bus(name.clone())),
-            color: ACCENT.into(),
-            top: y,
-            out: "master".into(),
-        });
-        y += LANE_H + LANE_GAP;
+    graph_buses.sort_by(|a, b| a.row.total_cmp(&b.row));
+    let mut buses: Vec<String> = Vec::new();
+    for name in song.tracks.iter().map(|t| &t.bus).chain(graph_buses.iter().filter_map(|n| match &n.kind {
+        NodeKind::Bus(name) => Some(name),
+        _ => None,
+    })) {
+        if !buses.contains(name) {
+            buses.push(name.clone());
+        }
+    }
+    let mut out = Vec::new();
+    for b in &buses {
+        for (i, t) in song.tracks.iter().enumerate().filter(|(_, t)| t.bus == *b) {
+            let sound = words::name_in_words(&t.sound);
+            out.push(lane(
+                LaneKind::Track(i),
+                format!("track:{}", t.name),
+                t.name.clone(),
+                if t.duck > 0.01 { format!("{sound} · ducks {:.0}%", t.duck * 100.0) } else { sound },
+                Chain::Track(t.name.clone()),
+                t.fx.clone(),
+                layer_color(song, &t.name),
+                &format!("{b} bus"),
+                0,
+            ));
+        }
+    }
+    for b in &buses {
+        let Some(n) = graph_buses.iter().find(|n| n.kind == NodeKind::Bus(b.clone())) else { continue };
+        let fed = song.tracks.iter().filter(|t| t.bus == *b).count();
+        out.push(lane(
+            LaneKind::Bus(b.clone()),
+            n.id.clone(),
+            format!("{b} bus"),
+            format!("from {fed} track{}", plural(fed)),
+            Chain::Bus(b.clone()),
+            chain_of(song, &Chain::Bus(b.clone())),
+            ACCENT.into(),
+            "master",
+            1,
+        ));
     }
     for (name, color) in [("reverb", Color32::from(theme::INFO)), ("delay", Color32::from(ACCENT))] {
         let senders = song.tracks.iter().filter(|t| if name == "reverb" { t.reverb } else { t.delay } > 0.005).count();
-        out.push(Lane {
-            kind: LaneKind::Return(name.into()),
-            node: format!("return:{name}"),
-            title: format!("{name} return"),
-            about: format!("from {senders} track{}", plural(senders)),
-            chain: Chain::Send(name.into()),
-            fx: chain_of(song, &Chain::Send(name.into())),
+        out.push(lane(
+            LaneKind::Return(name.into()),
+            format!("return:{name}"),
+            format!("{name} return"),
+            format!("sent from {senders} track{}", plural(senders)),
+            Chain::Send(name.into()),
+            chain_of(song, &Chain::Send(name.into())),
             color,
-            top: y,
-            out: "master".into(),
-        });
-        y += LANE_H + LANE_GAP;
+            "master",
+            1,
+        ));
     }
-    y += GROUP_GAP - LANE_GAP;
-    out.push(Lane {
-        kind: LaneKind::Master,
-        node: "master".into(),
-        title: "master".into(),
-        about: format!("{:.1} LUFS, ceiling {:.1} dBTP", song.mix.lufs, song.mix.ceiling_db),
-        chain: Chain::Master,
-        fx: chain_of(song, &Chain::Master),
-        color: ACCENT.into(),
-        top: y,
-        out: "the finished song".into(),
-    });
-    out
+    out.push(lane(
+        LaneKind::Master,
+        "master".into(),
+        "master".into(),
+        format!("{:.1} LUFS, ceiling {:.1} dBTP", song.mix.lufs, song.mix.ceiling_db),
+        Chain::Master,
+        chain_of(song, &Chain::Master),
+        ACCENT.into(),
+        "the finished song",
+        2,
+    ));
+    let layout = layout(&mut out);
+    (out, layout)
 }
 
-/// The columns after every lane's chain, the same for all of them as a mixer's are: the strip's left edge (fader,
-/// pan, meter), the sends', where the sound goes, and the world's width and height.
+/// A column's offsets from its left edge, the same for all its lanes, as a mixer's strips line up: a track's strip
+/// (fader, pan, meter) after the longest chain, its sends after that, and the column's width, where its bands leave.
+#[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Columns {
     pub strip: f32,
     pub sends: f32,
-    pub out: f32,
+    pub w: f32,
+}
+
+/// Where the diagram's parts are: each column's offsets, the finished song's card, and the world's size.
+pub(super) struct Layout {
+    pub cols: [Columns; 3],
+    pub out: Rect,
     pub world: Vec2,
 }
 
-pub(super) fn columns(lanes: &[Lane]) -> Columns {
-    let strip = lanes.iter().map(Lane::chain_end).fold(PAD + SOURCE_W + SLOT_W, f32::max) + COLUMN_GAP;
-    let sends = strip + STRIP_W + COLUMN_GAP;
-    let out = sends + SENDS_W + COLUMN_GAP;
-    let bottom = lanes.last().map_or(PAD, |l| l.top + LANE_H) + PAD;
-    Columns { strip, sends, out, world: vec2(out + OUT_W + PAD, bottom) }
+/// Places the lanes: the columns side by side with room for the bands between them; the tracks top to bottom, a
+/// group's together and the groups apart; each bus at its group's middle and none over another, the returns under the
+/// buses; the master's rack, as tall as its chain, at the middle of what feeds it; and the finished song after it.
+fn layout(lanes: &mut [Lane]) -> Layout {
+    let longest = |lanes: &[Lane], c: usize| {
+        lanes.iter().filter(|l| l.col == c).map(|l| l.chain_end() - l.x).fold(0.0f32, f32::max)
+    };
+    let mut cols = [Columns::default(); 3];
+    let x0 = PAD;
+    for l in lanes.iter_mut().filter(|l| l.col == 0) {
+        l.x = x0;
+    }
+    let c0 = longest(lanes, 0).max(SOURCE_W + SLOT_W);
+    cols[0] = Columns {
+        strip: c0 + COLUMN_GAP,
+        sends: c0 + 2.0 * COLUMN_GAP + STRIP_W,
+        w: c0 + 3.0 * COLUMN_GAP + STRIP_W + SENDS_W + PORT_W,
+    };
+    let x1 = x0 + cols[0].w + BAND_W;
+    for l in lanes.iter_mut().filter(|l| l.col == 1) {
+        l.x = x1;
+    }
+    let c1 = longest(lanes, 1).max(INPUT_W + SLOT_W);
+    cols[1] = Columns { strip: c1 + COLUMN_GAP, sends: c1 + COLUMN_GAP, w: c1 + COLUMN_GAP + PORT_W };
+    let x2 = x1 + cols[1].w + BAND_W;
+    cols[2] = Columns { strip: 8.0, sends: 8.0, w: BLOCK_W + 28.0 };
+    for l in lanes.iter_mut() {
+        if l.col == 2 {
+            l.x = x2;
+        }
+        l.w = cols[l.col].w;
+    }
+    // the tracks, a group of them for each bus
+    let mut y = PAD + TITLE_H;
+    let mut group: Option<String> = None;
+    for l in lanes.iter_mut().filter(|l| l.col == 0) {
+        if group.as_ref().is_some_and(|g| *g != l.out) {
+            y += GROUP_GAP - LANE_GAP;
+        }
+        (l.top, l.h) = (y, LANE_H);
+        y += LANE_H + LANE_GAP;
+        group = Some(l.out.clone());
+    }
+    let spans: Vec<(String, f32, f32)> = {
+        let mut s: Vec<(String, f32, f32)> = Vec::new();
+        for l in lanes.iter().filter(|l| l.col == 0) {
+            match s.iter_mut().find(|g| g.0 == l.out) {
+                Some(g) => g.2 = l.top + l.h,
+                None => s.push((l.out.clone(), l.top, l.top + l.h)),
+            }
+        }
+        s
+    };
+    // the buses beside their groups, the returns under them
+    let mut below = PAD + TITLE_H - LANE_GAP;
+    let mut returns = false;
+    for l in lanes.iter_mut().filter(|l| l.col == 1) {
+        let want = match l.kind {
+            LaneKind::Bus(_) => spans.iter().find(|g| g.0 == l.title).map_or(0.0, |g| (g.1 + g.2 - LANE_H) / 2.0),
+            _ => 0.0,
+        };
+        let gap = if matches!(l.kind, LaneKind::Return(_)) && !returns {
+            returns = true;
+            GROUP_GAP
+        } else {
+            LANE_GAP
+        };
+        (l.top, l.h) = (want.max(below + gap), LANE_H);
+        below = l.top + l.h;
+    }
+    let fed = lanes
+        .iter()
+        .filter(|l| l.col == 1)
+        .fold((f32::MAX, f32::MIN), |(lo, hi), l| (lo.min(l.top), hi.max(l.top + l.h)));
+    for l in lanes.iter_mut().filter(|l| l.col == 2) {
+        l.h = RACK_HEAD + SLOT_W + l.fx.len() as f32 * (LANE_H + SLOT_W) + RACK_FOOT;
+        let middle = if fed.0 <= fed.1 { (fed.0 + fed.1) / 2.0 } else { PAD + TITLE_H + l.h / 2.0 };
+        l.top = (middle - l.h / 2.0).max(PAD + TITLE_H);
+    }
+    let out = match lanes.iter().find(|l| l.col == 2) {
+        Some(m) => {
+            Rect::from_min_size(pos2(m.x + m.w + BAND_W * 0.6, m.top + m.h / 2.0 - OUT_H / 2.0), vec2(OUT_W, OUT_H))
+        }
+        None => Rect::from_min_size(pos2(x2, PAD + TITLE_H), vec2(OUT_W, OUT_H)),
+    };
+    let bottom = lanes.iter().map(|l| l.top + l.h).fold(out.bottom(), f32::max) + PAD;
+    Layout { cols, out, world: vec2(out.right() + PAD, bottom) }
 }
 
 /// The view's zoom and pan after zooming by `factor` around the point `at` (on the screen), the world's point under it
@@ -214,16 +411,17 @@ pub(super) fn zoomed(zoom: f32, pan: Vec2, origin: Pos2, at: Pos2, factor: f32) 
     (z, under - (at - origin) / z)
 }
 
-/// The zoom and pan the lanes open at: the whole width of a world `world` big in a view `view` big, never larger than
-/// as they are drawn, and the lanes from the top, the rest a scroll away, as a mixer's tracks are.
-pub(super) fn fitted_width(world: Vec2, view: Vec2) -> (f32, Vec2) {
-    ((view.x / world.x.max(1.0)).clamp(MIN_ZOOM, 1.0), Vec2::ZERO)
-}
-
 /// The zoom and pan that show all of a world `world` big in a view `view` big: never larger than as it is.
 pub(super) fn fitted(world: Vec2, view: Vec2) -> (f32, Vec2) {
     let z = (view.x / world.x.max(1.0)).min(view.y / world.y.max(1.0)).clamp(MIN_ZOOM, 1.0);
     (z, Vec2::ZERO)
+}
+
+/// The zoom and pan the diagram opens at: all of it, where it can be read so (`OPEN_ZOOM`); else as small as can be
+/// read, from the top left, the rest a pan away.
+pub(super) fn opened(world: Vec2, view: Vec2) -> (f32, Vec2) {
+    let (z, pan) = fitted(world, view);
+    (z.max(OPEN_ZOOM.min(1.0)), pan)
 }
 
 /// a pan kept to the world: never further than its edge from any side, a little room to spare
@@ -430,25 +628,24 @@ impl Map {
     }
 }
 
-/// The lanes, in what the inspector leaves of the width.
+/// The diagram, in what the inspector leaves of the width.
 pub(super) fn show(ui: &mut Ui, cx: &mut Cx, song: &SongView, graph: &Graph) {
-    let lanes = lanes(song, graph);
-    let cols = columns(&lanes);
+    let (lanes, lay) = lanes(song, graph);
     let full = ui.available_rect_before_wrap();
-    // a strip along the top for the zoom's buttons, then the lanes
-    let bar = Rect::from_min_size(full.min, vec2(full.width(), 26.0));
+    // a strip along the top for the zoom's buttons, then the diagram
+    let bar = Rect::from_min_size(full.min, vec2(full.width(), 30.0));
     let canvas = Rect::from_min_max(pos2(full.left(), bar.bottom()), full.max);
-    let view = vec2((canvas.width() - HEAD_W).max(40.0), canvas.height());
-    let origin = pos2(canvas.left() + HEAD_W, canvas.top());
+    let view = canvas.size().max(vec2(40.0, 40.0));
+    let origin = canvas.min;
     let id = ui.scope_id().with("flow-lanes");
 
-    // opened afresh, or Fit pressed: all of it in view
+    // opened afresh: all of it in view, where it can be read so
     let g = &mut cx.view.graph;
     if g.scene == Rect::ZERO || g.zoom <= 0.0 {
-        (g.zoom, g.pan) = fitted_width(cols.world, view);
+        (g.zoom, g.pan) = opened(lay.world, view);
         g.scene = canvas;
     }
-    toolbar(ui, cx, bar, cols.world, view, origin);
+    toolbar(ui, cx, bar, lay.world, view, origin);
 
     let resp = ui.interact(canvas, id, Sense::click_and_drag());
     let focused = ui.memory(|m| m.has_focus(id));
@@ -466,7 +663,8 @@ pub(super) fn show(ui: &mut Ui, cx: &mut Cx, song: &SongView, graph: &Graph) {
     }
     // zoom around the pointer, pan with the wheel or a drag of the background
     let g = &mut cx.view.graph;
-    if let Some(at) = ui.input(|i| i.pointer.hover_pos()).filter(|p| canvas.contains(*p)) {
+    let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|p| canvas.contains(*p));
+    if let Some(at) = pointer {
         let (zoom, scroll) = ui.input(|i| (i.zoom_delta(), i.smooth_scroll_delta));
         if (zoom - 1.0).abs() > 1e-4 {
             (g.zoom, g.pan) = zoomed(g.zoom, g.pan, origin, at, zoom);
@@ -480,67 +678,292 @@ pub(super) fn show(ui: &mut Ui, cx: &mut Cx, song: &SongView, graph: &Graph) {
     } else if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
     }
-    g.pan = clamped(g.pan, g.zoom, cols.world, view);
+    g.pan = clamped(g.pan, g.zoom, lay.world, view);
     let map = Map { origin, zoom: g.zoom, pan: g.pan };
 
     let painter = ui.painter_at(canvas);
     painter.rect_filled(canvas, 0.0, theme::alpha(Color32::BLACK, 0.12));
-    let body = Rect::from_min_max(origin, canvas.max);
+    dots(&painter, &map, canvas);
+    titles(&painter, &map, &lanes, &lay);
+    // the lane under the pointer, else the one chosen: its bands lit, the others dimmed, so that its way is seen
+    let chosen = cx.view.graph.selected.as_deref().and_then(|s| {
+        lanes
+            .iter()
+            .position(|l| s == l.node || s.strip_prefix(l.chain.target().as_str()).is_some_and(|r| r.starts_with('#')))
+    });
+    let focus = pointer.and_then(|p| lanes.iter().position(|l| map.rect(l.rect()).contains(p))).or(chosen);
     let mut drag: Option<Dragging> = None;
-    ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
-        ui.set_clip_rect(body);
-        for lane in &lanes {
-            let r =
-                map.rect(Rect::from_min_size(pos2(PAD - 6.0, lane.top), vec2(cols.world.x - 2.0 * PAD + 12.0, LANE_H)));
-            if !r.intersects(body) {
+    ui.scope_builder(egui::UiBuilder::new().max_rect(canvas), |ui| {
+        ui.set_clip_rect(canvas);
+        bands(ui, cx, song, &map, &lanes, &lay, focus);
+        for (li, lane) in lanes.iter().enumerate() {
+            let r = map.rect(lane.rect());
+            if !r.intersects(canvas) {
                 continue;
             }
-            ui.painter().rect(
-                r,
-                8.0 * map.zoom.min(1.0),
-                theme::alpha(RAISED, 0.55),
-                Stroke::new(1.0, theme::alpha(LINE, 0.6)),
-                StrokeKind::Inside,
-            );
-            signal(ui, &map, lane, &cols);
+            card(ui, &map, r, lane, focus == Some(li));
+            signal(ui, &map, lane, &lay.cols[lane.col]);
             match lane.kind {
-                LaneKind::Track(i) => source(ui, song, &map, lane, i),
-                _ => inputs(ui, song, &map, lane),
+                LaneKind::Track(i) => source(ui, cx, song, &map, lane, i),
+                _ => inputs(ui, cx, song, &map, lane),
             }
             if let Some(d) = chain(ui, cx, song, &map, lane, &lanes) {
                 drag = Some(d);
             }
-            strip(ui, cx, song, &map, lane, &cols);
+            strip(ui, cx, song, &map, lane, &lay.cols[lane.col]);
             if let LaneKind::Track(i) = lane.kind {
-                sends(ui, cx, song, &map, lane, i, &cols);
+                sends(ui, cx, song, &map, lane, i, &lay.cols[0]);
             }
-            out_pill(ui, &map, lane, &cols);
+            port(ui, &map, lane);
         }
+        finished(ui, cx, song, &map, lay.out);
         if let Some(d) = &drag {
             landing(ui, &map, &lanes, d);
         }
     });
+    if cx.player.is_playing() {
+        ui.ctx().request_repaint();
+    }
     if let Some(d) = drag
         && d.stopped
     {
         land(cx, song, &lanes, &map, d);
     }
-    headers(ui, cx, song, &map, &lanes, canvas);
-    // a block or a lane's name clicked takes the keys too, as the background does, the one already chosen as well (a
-    // setting typed in the inspector had them): else they went to the arrangement
+    // a block or a lane's first block clicked takes the keys too, as the background does, the one already chosen as
+    // well (a setting typed in the inspector had them): else they went to the arrangement
     if std::mem::take(&mut cx.view.graph.take_keys) {
         ui.memory_mut(|m| m.request_focus(id));
     }
     if focused {
-        keys(ui, cx, song, &lanes, cols.world, view, origin);
+        keys(ui, cx, song, &lanes, lay.world, view, origin);
     }
+}
+
+/// A lane's card: raised from the ground with a soft shadow under it and edged, its edge in its colour while the pointer
+/// is over it or it is chosen.
+fn card(ui: &Ui, map: &Map, r: Rect, lane: &Lane, lit: bool) {
+    let z = map.zoom.min(1.0);
+    let radius = CornerRadius::same((10.0 * z).round() as u8);
+    let shadow = egui::Shadow {
+        offset: [0, (2.0 * z).round() as i8],
+        blur: (12.0 * z).round() as u8,
+        spread: 0,
+        color: Color32::from_black_alpha(if theme::light() { 28 } else { 90 }),
+    };
+    ui.painter().add(shadow.as_shape(r, radius));
+    let edge = if lit { Stroke::new(1.5, theme::alpha(lane.color, 0.9)) } else { Stroke::new(1.0, LINE) };
+    ui.painter().rect(r, radius, RAISED, edge, StrokeKind::Inside);
+}
+
+/// the ground's dots, every 32 points of the world, as a canvas has them, so that a pan is seen as one
+fn dots(p: &egui::Painter, map: &Map, canvas: Rect) {
+    if map.zoom < 0.5 {
+        return;
+    }
+    let step = 32.0;
+    let (a, b) = (map.world(canvas.min), map.world(canvas.max));
+    let ink = theme::alpha(TEXT_FAINT, if theme::light() { 0.35 } else { 0.22 });
+    let r = map.zoom.clamp(0.7, 1.3);
+    let mut x = (a.x / step).floor() * step;
+    while x <= b.x {
+        let mut y = (a.y / step).floor() * step;
+        while y <= b.y {
+            p.circle_filled(map.pos(pos2(x, y)), r, ink);
+            y += step;
+        }
+        x += step;
+    }
+}
+
+/// the columns' names over them, and the finished song's
+fn titles(p: &egui::Painter, map: &Map, lanes: &[Lane], lay: &Layout) {
+    let k = map.zoom.clamp(0.6, 1.3);
+    let font = theme::medium(11.5 * k);
+    for (c, name) in ["Tracks", "Buses and returns", "Master"].into_iter().enumerate() {
+        let Some(top) = lanes.iter().filter(|l| l.col == c).map(|l| l.top).reduce(f32::min) else { continue };
+        let x = lanes.iter().find(|l| l.col == c).map_or(PAD, |l| l.x);
+        p.text(map.pos(pos2(x + 4.0, top - 9.0)), Align2::LEFT_BOTTOM, name, font.clone(), TEXT_DIM.into());
+    }
+    let out = lay.out;
+    p.text(map.pos(pos2(out.left() + 4.0, out.top() - 9.0)), Align2::LEFT_BOTTOM, "Out", font, TEXT_DIM.into());
+}
+
+/// how thick a band of a track at `db` is, in the world's units: as loud as the fader leaves it, a hair when muted
+fn band_width(db: f32, muted: bool) -> f32 {
+    if muted { 1.5 } else { (2.5 + 9.5 * 10f32.powf(db / 20.0)).clamp(1.5, 14.0) }
+}
+
+/// a band's curve on the screen, from `a` to `b` in the world: out of its port and into its inlet level, an S between
+fn curve(map: &Map, a: Pos2, b: Pos2) -> [Pos2; 4] {
+    let (a, b) = (map.pos(a), map.pos(b));
+    let dx = ((b.x - a.x) * 0.5).max(24.0 * map.zoom);
+    [a, a + vec2(dx, 0.0), b - vec2(dx, 0.0), b]
+}
+
+/// the point `u` (0..1) of the way along a curve
+fn along(c: &[Pos2; 4], u: f32) -> Pos2 {
+    let v = 1.0 - u;
+    let w = [v * v * v, 3.0 * v * v * u, 3.0 * v * u * u, u * u * u];
+    pos2(c.iter().zip(w).map(|(p, w)| p.x * w).sum(), c.iter().zip(w).map(|(p, w)| p.y * w).sum())
+}
+
+/// What feeds what: each track into its bus and its sends into the returns, each bus and return into the master. Each
+/// flow is (the lane it leaves, the lane it comes into, its width in the world, its colour, whether it is a send).
+fn flows(song: &SongView, lanes: &[Lane]) -> Vec<(usize, usize, f32, Color32, bool)> {
+    let find = |f: &dyn Fn(&LaneKind) -> bool| lanes.iter().position(|l| f(&l.kind));
+    let master = find(&|k| matches!(k, LaneKind::Master));
+    let mut flows = Vec::new();
+    // the power each bus and return gathers, for the width of its band into the master
+    let mut gathered = vec![0.0f32; lanes.len()];
+    for (li, l) in lanes.iter().enumerate() {
+        let LaneKind::Track(i) = l.kind else { continue };
+        let t = &song.tracks[i];
+        if let Some(b) = find(&|k| matches!(k, LaneKind::Bus(n) if *n == t.bus)) {
+            let w = band_width(t.level_db, t.muted);
+            gathered[b] += w * w;
+            flows.push((li, b, w, l.color, false));
+        }
+        for (name, amount) in [("reverb", t.reverb), ("delay", t.delay)] {
+            if amount <= 0.005 || t.muted {
+                continue;
+            }
+            if let Some(r) = find(&|k| matches!(k, LaneKind::Return(n) if n == name)) {
+                let w = 1.2 + 5.0 * amount.min(1.0);
+                gathered[r] += w * w;
+                flows.push((li, r, w, lanes[r].color, true));
+            }
+        }
+    }
+    if let Some(m) = master {
+        for (li, l) in lanes.iter().enumerate() {
+            if matches!(l.kind, LaneKind::Bus(_) | LaneKind::Return(_)) && gathered[li] > 0.0 {
+                flows.push((li, m, gathered[li].sqrt().clamp(2.0, 18.0), l.color, false));
+            }
+        }
+    }
+    flows
+}
+
+/// The sound's way between the lanes, under them: each flow a band as thick as the level it carries, in its colour;
+/// while the song plays, light runs along each with the beat, a bar from its port to where it comes in. With a lane
+/// under the pointer or chosen, its bands are lit and the others dimmed.
+fn bands(ui: &Ui, cx: &Cx, song: &SongView, map: &Map, lanes: &[Lane], lay: &Layout, focus: Option<usize>) {
+    let p = ui.painter();
+    let playing = cx.player.is_playing();
+    let bar = 4.0 * 60.0 / song.bpm.max(1.0);
+    let now = ui.input(|i| i.time);
+    let flows = flows(song, lanes);
+    let mut feeds = vec![0usize; lanes.len()];
+    for f in &flows {
+        feeds[f.1] += 1;
+    }
+    let mut seen = vec![0usize; lanes.len()];
+    let draw = |from: Pos2, to: Pos2, w: f32, color: Color32, lit: bool, send: bool, phase: f64| {
+        let c = curve(map, from, to);
+        let alpha = if !lit {
+            0.12
+        } else if send {
+            0.38
+        } else {
+            0.6
+        };
+        p.add(egui::epaint::CubicBezierShape::from_points_stroke(
+            c,
+            false,
+            Color32::TRANSPARENT,
+            Stroke::new((w * map.zoom).max(1.0), theme::alpha(color, alpha)),
+        ));
+        if playing && lit {
+            let u = ((now / bar + phase).fract()) as f32;
+            let glow = theme::alpha(theme::mix(color, Color32::WHITE, 0.55), if send { 0.55 } else { 0.9 });
+            p.circle_filled(along(&c, u), (w * map.zoom * 0.62).max(2.0), glow);
+        }
+    };
+    for &(a, b, w, color, send) in &flows {
+        let k = seen[b];
+        seen[b] += 1;
+        let from = lanes[a].port() + if send { vec2(0.0, 10.0) } else { Vec2::ZERO };
+        let lit = focus.is_none_or(|f| f == a || f == b);
+        draw(from, lanes[b].inlet(k, feeds[b]), w, color, lit, send, a as f64 * 0.137);
+    }
+    if let Some(m) = lanes.iter().position(|l| l.vertical()) {
+        let lit = focus.is_none_or(|f| f == m);
+        draw(lanes[m].port(), pos2(lay.out.left(), lay.out.center().y), 16.0, ACCENT.into(), lit, false, 0.5);
+    }
+}
+
+/// the port a lane's sound leaves by, at its right edge
+fn port(ui: &Ui, map: &Map, lane: &Lane) {
+    let c = map.pos(lane.port());
+    ui.painter().circle(c, (4.5 * map.zoom).max(2.5), lane.color, Stroke::new(1.5 * map.zoom.min(1.0), RAISED));
+}
+
+/// The finished song, where the master's band ends: how loud the master makes it and its ceiling, and, as it plays, how
+/// loud it is now.
+fn finished(ui: &Ui, cx: &Cx, song: &SongView, map: &Map, out: Rect) {
+    let r = map.rect(out);
+    if !r.intersects(ui.clip_rect()) {
+        return;
+    }
+    let z = map.zoom.min(1.0);
+    let radius = CornerRadius::same((12.0 * z).round() as u8);
+    let shadow = egui::Shadow {
+        offset: [0, (3.0 * z).round() as i8],
+        blur: (16.0 * z).round() as u8,
+        spread: 0,
+        color: Color32::from_black_alpha(if theme::light() { 30 } else { 100 }),
+    };
+    let p = ui.painter();
+    p.add(shadow.as_shape(r, radius));
+    p.rect(r, radius, RAISED, Stroke::new(1.5, theme::alpha(ACCENT, 0.7)), StrokeKind::Inside);
+    let k = map.zoom.clamp(0.5, 1.4);
+    let clip = p.with_clip_rect(r.shrink(4.0).intersect(p.clip_rect()));
+    let left = r.left() + 14.0 * k;
+    clip.text(
+        pos2(left, r.top() + 18.0 * k),
+        Align2::LEFT_CENTER,
+        "The finished song",
+        theme::medium(12.5 * k),
+        TEXT.into(),
+    );
+    clip.text(
+        pos2(left, r.center().y + 4.0 * k),
+        Align2::LEFT_CENTER,
+        format!("{:.1} LUFS", song.mix.lufs),
+        theme::medium(22.0 * k),
+        theme::STRONG.into(),
+    );
+    clip.text(
+        pos2(left, r.bottom() - 16.0 * k),
+        Align2::LEFT_CENTER,
+        format!("ceiling {:.1} dBTP", song.mix.ceiling_db),
+        theme::prop(10.5 * k),
+        TEXT_DIM.into(),
+    );
+    // its meter down the right side: as loud as the render is now while it plays, else as loud as it is made
+    let live = cx
+        .state
+        .render
+        .as_ref()
+        .filter(|_| cx.player.is_playing())
+        .and_then(|rv| super::mixer::envelope_db(rv, cx.player.position()))
+        .map(|(at, avg)| song.mix.lufs + (at - avg));
+    let level = live.unwrap_or(song.mix.lufs);
+    let m = Rect::from_min_max(
+        pos2(r.right() - 22.0 * k, r.top() + 14.0 * k),
+        pos2(r.right() - 12.0 * k, r.bottom() - 14.0 * k),
+    );
+    p.rect_filled(m, 3.0, WELL);
+    let lit = ((level + 36.0) / 36.0).clamp(0.0, 1.0);
+    let fill = Rect::from_min_max(pos2(m.left(), m.bottom() - lit * m.height()), m.max);
+    p.rect_filled(fill, 3.0, if level > -6.0 { theme::WARN } else { theme::GOOD });
 }
 
 /// the zoom's buttons and what it is at, along the top
 fn toolbar(ui: &mut Ui, cx: &mut Cx, bar: Rect, world: Vec2, view: Vec2, origin: Pos2) {
     ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
         ui.horizontal_centered(|ui| {
-            ui.add_space(HEAD_W - 6.0);
+            ui.add_space(10.0);
             let g = &mut cx.view.graph;
             // about the middle of the view, as the keys zoom
             let centre = origin + view / 2.0;
@@ -564,22 +987,31 @@ fn toolbar(ui: &mut Ui, cx: &mut Cx, bar: Rect, world: Vec2, view: Vec2, origin:
     });
 }
 
-/// a track's source: what plays (a part's instrument, a kit, a recording), drawn as what it is
-fn source(ui: &Ui, song: &SongView, map: &Map, lane: &Lane, i: usize) {
+/// A track's first block: what plays (a part's instrument, a kit, a recording), drawn as what it is, the track's name
+/// and its sound, and its mute and solo. A click chooses the track, for the inspector; a right-click offers its menu.
+fn source(ui: &mut Ui, cx: &mut Cx, song: &SongView, map: &Map, lane: &Lane, i: usize) {
     let t = &song.tracks[i];
-    let r = map.rect(Rect::from_min_size(pos2(PAD + 4.0, lane.top + 8.0), vec2(SOURCE_W - 12.0, LANE_H - 16.0)));
-    let p = ui.painter();
-    p.rect(
-        r,
-        6.0 * map.zoom.min(1.0),
-        theme::mix(WELL, lane.color, 0.12),
-        Stroke::new(1.0, theme::alpha(lane.color, 0.6)),
-        StrokeKind::Inside,
-    );
+    let r = map.rect(lane.first());
+    if !r.intersects(ui.clip_rect()) {
+        return;
+    }
+    let chosen = cx.view.graph.selected.as_deref() == Some(lane.node.as_str());
+    let resp = ui.interact(r, ui.scope_id().with(("flow-source", &lane.node)), Sense::click());
+    let z = map.zoom.min(1.0);
+    let fill = if chosen {
+        theme::mix(WELL, lane.color, 0.22)
+    } else if resp.hovered() {
+        theme::mix(WELL, lane.color, 0.16)
+    } else {
+        theme::mix(WELL, lane.color, 0.1)
+    };
+    let edge = if chosen { Stroke::new(1.6, ACCENT) } else { Stroke::new(1.0, theme::alpha(lane.color, 0.5)) };
+    ui.painter().rect(r, CornerRadius::same((7.0 * z).round() as u8), fill, edge, StrokeKind::Inside);
     let k = map.zoom.min(1.4);
     // its sign: pads for a kit, a wave for an instrument, a waveform for a recording
-    let sign = Rect::from_center_size(pos2(r.left() + 20.0 * k, r.center().y), vec2(24.0 * k, 24.0 * k));
-    let ink = theme::alpha(lane.color, 0.9);
+    let sign = Rect::from_center_size(pos2(r.left() + 20.0 * k, r.top() + 22.0 * k), vec2(22.0 * k, 22.0 * k));
+    let ink = theme::alpha(lane.color, 0.95);
+    let p = ui.painter().clone();
     match t.kind.as_str() {
         "drum" => {
             for (dx, dy) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
@@ -635,24 +1067,74 @@ fn source(ui: &Ui, song: &SongView, map: &Map, lane: &Lane, i: usize) {
         let text = Rect::from_min_max(pos2(sign.right() + 8.0 * k, r.top()), r.max - vec2(6.0, 0.0));
         let clip = p.with_clip_rect(text.intersect(p.clip_rect()));
         clip.text(
-            pos2(text.left(), r.center().y - 7.0 * k),
+            pos2(text.left(), sign.center().y - 6.0 * k),
             Align2::LEFT_CENTER,
-            &t.role,
-            theme::prop(11.5 * k),
+            &t.name,
+            theme::medium(12.5 * k),
             TEXT.into(),
         );
         clip.text(
-            pos2(text.left(), r.center().y + 8.0 * k),
+            pos2(text.left(), sign.center().y + 9.0 * k),
             Align2::LEFT_CENTER,
             &lane.about,
-            theme::prop(9.5 * k),
+            theme::prop(10.0 * k),
             TEXT_DIM.into(),
         );
     }
+    let resp = resp.on_hover_text(format!("{}: click to change everything about it, right-click for more", t.name));
+    if resp.clicked() {
+        cx.view.graph.selected = Some(lane.node.clone());
+        cx.view.graph.json = None;
+        cx.view.graph.take_keys = true;
+    }
+    resp.context_menu(|ui| node_menu(ui, cx, song, &NodeKind::Track(t.name.clone())));
+    // its mute and solo, along its foot, once big enough to press
+    if map.zoom < 0.5 {
+        return;
+    }
+    let name = t.name.clone();
+    let (muted, solo) = (t.muted, t.solo);
+    let s = vec2(22.0, 18.0) * k;
+    let y = r.bottom() - s.y - 7.0 * k;
+    let toggle = |ui: &mut Ui, x: f32, label: &str, on: bool, color: Color32, tip: &str| -> bool {
+        let b = Rect::from_min_size(pos2(x, y), s);
+        let resp = ui.interact(b, ui.scope_id().with(("flow-toggle", label, &name)), Sense::click());
+        let fill = if on {
+            color
+        } else if resp.hovered() {
+            theme::alpha(TEXT, 0.12)
+        } else {
+            theme::alpha(TEXT, 0.06)
+        };
+        ui.painter().rect(b, 4.0, fill, Stroke::new(1.0, theme::alpha(LINE, 0.9)), StrokeKind::Inside);
+        ui.painter().text(
+            b.center(),
+            Align2::CENTER_CENTER,
+            label,
+            theme::medium(10.5 * k),
+            if on { theme::ink_on(color) } else { TEXT_DIM.into() },
+        );
+        resp.on_hover_text(tip).clicked()
+    };
+    let left = r.left() + 10.0 * k;
+    let mute = toggle(ui, left, "M", muted, theme::BAD.into(), "mute it");
+    let only = toggle(ui, left + s.x + 6.0 * k, "S", solo, theme::SOLO.into(), "solo it: only the soloed tracks play");
+    let mut sent: Vec<MixEdit> = Vec::new();
+    if let Some(st) = cx.state.song.as_mut().and_then(|s| s.tracks.get_mut(i)) {
+        if mute {
+            st.muted = !st.muted;
+            sent.push(MixEdit { muted: Some(st.muted), ..Default::default() });
+        }
+        if only {
+            st.solo = !st.solo;
+            sent.push(MixEdit { solo: Some(st.solo), ..Default::default() });
+        }
+    }
+    cx.out.extend(sent.into_iter().map(|e| e.on(&name)));
 }
 
-/// What feeds a bus, a return or the master, in its first block: a bus's tracks, a return's senders and how much each
-/// sends, the master's buses and returns.
+/// What feeds a bus, a return or the master: a bus's tracks, a return's senders and how much each sends, the master's
+/// buses and returns.
 pub(super) fn feeds(song: &SongView, kind: &LaneKind) -> Vec<String> {
     match kind {
         LaneKind::Track(_) => Vec::new(),
@@ -678,89 +1160,89 @@ pub(super) fn feeds(song: &SongView, kind: &LaneKind) -> Vec<String> {
     }
 }
 
-/// a bus's, a return's or the master's first block: what feeds it, as many as it has room for
-fn inputs(ui: &Ui, song: &SongView, map: &Map, lane: &Lane) {
-    let r = map.rect(Rect::from_min_size(pos2(PAD + 4.0, lane.top + 8.0), vec2(SOURCE_W - 12.0, LANE_H - 16.0)));
+/// A bus's, a return's or the master's first block: its name, and what feeds it in a few words (the bands into it show
+/// from where). A click chooses it, for the inspector; a right-click offers its menu.
+fn inputs(ui: &mut Ui, cx: &mut Cx, song: &SongView, map: &Map, lane: &Lane) {
+    let r = map.rect(lane.first());
     if !r.intersects(ui.clip_rect()) {
         return;
     }
-    let p = ui.painter();
-    p.rect(
-        r,
-        6.0 * map.zoom.min(1.0),
-        theme::alpha(WELL, 0.6),
-        Stroke::new(1.0, theme::alpha(lane.color, 0.45)),
-        StrokeKind::Inside,
-    );
-    if map.zoom < 0.45 {
-        return;
-    }
-    let k = map.zoom.min(1.4);
-    let from = feeds(song, &lane.kind);
-    let clip = p.with_clip_rect(r.shrink(2.0).intersect(p.clip_rect()));
-    let line = 12.5 * k;
-    clip.text(
-        pos2(r.left() + 8.0, r.top() + 4.0 + line * 0.6),
-        Align2::LEFT_CENTER,
-        "from",
-        theme::prop(9.0 * k),
-        TEXT_FAINT.into(),
-    );
-    let rows = (((r.height() - 8.0 - line * 1.2) / line).floor() as usize).max(1);
-    let shown = if from.len() > rows { rows.saturating_sub(1) } else { from.len() };
-    for (j, name) in from.iter().take(shown).enumerate() {
-        clip.text(
-            pos2(r.left() + 8.0, r.top() + 4.0 + line * (1.7 + j as f32)),
+    let chosen = cx.view.graph.selected.as_deref() == Some(lane.node.as_str());
+    let resp = ui.interact(r, ui.scope_id().with(("flow-inputs", &lane.node)), Sense::click());
+    let z = map.zoom.min(1.0);
+    let fill = if chosen {
+        theme::mix(WELL, lane.color, 0.2)
+    } else if resp.hovered() {
+        theme::mix(WELL, lane.color, 0.12)
+    } else {
+        theme::alpha(WELL, 0.75)
+    };
+    let edge = if chosen { Stroke::new(1.6, ACCENT) } else { Stroke::new(1.0, theme::alpha(lane.color, 0.45)) };
+    ui.painter().rect(r, CornerRadius::same((7.0 * z).round() as u8), fill, edge, StrokeKind::Inside);
+    if map.zoom >= 0.45 {
+        let k = map.zoom.min(1.4);
+        let p = ui.painter().with_clip_rect(r.shrink(3.0).intersect(ui.clip_rect()));
+        let from = feeds(song, &lane.kind);
+        let about = match &lane.kind {
+            LaneKind::Master => lane.about.clone(),
+            _ if from.is_empty() => "nothing yet".to_string(),
+            _ => lane.about.clone(),
+        };
+        let (title_y, about_y) = if lane.vertical() {
+            (r.center().y - 7.0 * k, r.center().y + 9.0 * k)
+        } else {
+            (r.top() + 20.0 * k, r.top() + 37.0 * k)
+        };
+        p.text(
+            pos2(r.left() + 10.0 * k, title_y),
             Align2::LEFT_CENTER,
-            name,
-            theme::prop(10.0 * k),
-            TEXT_DIM.into(),
+            &lane.title,
+            theme::medium(12.5 * k),
+            TEXT.into(),
         );
+        p.text(pos2(r.left() + 10.0 * k, about_y), Align2::LEFT_CENTER, about, theme::prop(10.0 * k), TEXT_DIM.into());
     }
-    if from.len() > shown {
-        let more = format!("and {} more", from.len() - shown);
-        clip.text(
-            pos2(r.left() + 8.0, r.top() + 4.0 + line * (1.7 + shown as f32)),
-            Align2::LEFT_CENTER,
-            more,
-            theme::prop(10.0 * k),
-            TEXT_FAINT.into(),
-        );
+    let resp = resp.on_hover_text(format!("{}: click to see and change it, right-click for more", lane.title));
+    if resp.clicked() {
+        cx.view.graph.selected = Some(lane.node.clone());
+        cx.view.graph.json = None;
+        cx.view.graph.take_keys = true;
     }
-    if from.is_empty() {
-        clip.text(
-            pos2(r.left() + 8.0, r.top() + 4.0 + line * 1.7),
-            Align2::LEFT_CENTER,
-            "nothing yet",
-            theme::prop(10.0 * k),
-            TEXT_FAINT.into(),
-        );
+    let kind = match &lane.kind {
+        LaneKind::Bus(n) => Some(NodeKind::Bus(n.clone())),
+        LaneKind::Return(n) => Some(NodeKind::Return(n.clone())),
+        _ => None,
+    };
+    if let Some(kind) = kind {
+        resp.context_menu(|ui| node_menu(ui, cx, song, &kind));
     }
 }
 
-/// The signal's line through a lane, under its blocks: from its first block through each effect to its strip and on to
-/// where its sound goes, an arrow in each gap, so the eye follows the sound across the room a short chain leaves.
+/// The signal's line through a lane, under its blocks: from its first block through each effect, to its strip and on
+/// to its port, along its row or down the master's rack, an arrowhead in each gap pointing the way the sound goes.
 fn signal(ui: &Ui, map: &Map, lane: &Lane, cols: &Columns) {
-    let y = lane.top + LANE_H / 2.0;
-    let ends = |l: f32, r: f32| [map.pos(pos2(l, y)), map.pos(pos2(r, y))];
     let stroke = Stroke::new((1.6 * map.zoom).clamp(1.0, 2.4), theme::alpha(lane.color, 0.55));
     let p = ui.painter();
-    let start = PAD + SOURCE_W - 8.0;
-    let faderless = matches!(lane.kind, LaneKind::Bus(_) | LaneKind::Return(_));
-    p.line_segment(ends(start, if faderless { cols.out } else { cols.strip }), stroke);
-    if !faderless {
-        p.line_segment(ends(cols.strip + STRIP_W, cols.out), stroke);
-    }
-    // an arrowhead in each slot, pointing the way the sound goes
+    let first = lane.first();
+    let (a, b) = if lane.vertical() {
+        let x = lane.x + lane.w / 2.0;
+        (pos2(x, first.bottom()), pos2(x, lane.strip_rect(cols).top()))
+    } else {
+        let y = lane.top + lane.h / 2.0;
+        (pos2(first.right(), y), pos2(lane.x + lane.w, y))
+    };
+    p.line_segment([map.pos(a), map.pos(b)], stroke);
     if map.zoom >= 0.5 {
         let k = 4.0 * map.zoom.min(1.3);
         for j in 0..=lane.fx.len() {
-            let c = map.pos(pos2(lane.slot(j).center().x, y));
-            p.add(Shape::convex_polygon(
-                vec![c + vec2(k, 0.0), c + vec2(-k, -k * 0.8), c + vec2(-k, k * 0.8)],
-                theme::alpha(lane.color, 0.8),
-                Stroke::NONE,
-            ));
+            let s = lane.slot(j).center();
+            let c = map.pos(if lane.vertical() { pos2(a.x, s.y) } else { pos2(s.x, a.y) });
+            let tip = if lane.vertical() {
+                vec![c + vec2(0.0, k), c + vec2(-k * 0.8, -k), c + vec2(k * 0.8, -k)]
+            } else {
+                vec![c + vec2(k, 0.0), c + vec2(-k, -k * 0.8), c + vec2(-k, k * 0.8)]
+            };
+            p.add(Shape::convex_polygon(tip, theme::alpha(lane.color, 0.8), Stroke::NONE));
         }
     }
 }
@@ -893,27 +1375,27 @@ fn chain(ui: &mut Ui, cx: &mut Cx, song: &SongView, map: &Map, lane: &Lane, lane
     dragging
 }
 
-/// where a block dragged would land: a line in the slot under the pointer
+/// where a block dragged would land: a line in the slot under the pointer, across a row's slot or along a rack's
 fn landing(ui: &Ui, map: &Map, lanes: &[Lane], d: &Dragging) {
     let w = map.world(d.at);
-    let Some(target) = lanes.iter().find(|l| l.editable() && w.y >= l.top && w.y <= l.top + LANE_H) else { return };
-    let s = map.rect(target.slot(target.slot_at(w.x)));
-    ui.painter().line_segment(
-        [pos2(s.center().x, s.top() + 4.0), pos2(s.center().x, s.bottom() - 4.0)],
-        Stroke::new(3.0, ACCENT),
-    );
+    let Some(target) = lanes.iter().find(|l| l.editable() && l.rect().contains(w)) else { return };
+    let s = map.rect(target.slot(target.slot_at(w)));
+    let line = if target.vertical() {
+        [pos2(s.left() + 4.0, s.center().y), pos2(s.right() - 4.0, s.center().y)]
+    } else {
+        [pos2(s.center().x, s.top() + 4.0), pos2(s.center().x, s.bottom() - 4.0)]
+    };
+    ui.painter().line_segment(line, Stroke::new(3.0, ACCENT));
 }
 
 /// a block let go: moved along its chain, or into the chain of the lane it was let go over
 fn land(cx: &mut Cx, _song: &SongView, lanes: &[Lane], map: &Map, d: Dragging) {
     let w = map.world(d.at);
     let from = &lanes[d.lane];
-    let Some((ti, target)) =
-        lanes.iter().enumerate().find(|(_, l)| l.editable() && w.y >= l.top && w.y <= l.top + LANE_H)
-    else {
+    let Some((ti, target)) = lanes.iter().enumerate().find(|(_, l)| l.editable() && l.rect().contains(w)) else {
         return;
     };
-    let to = target.slot_at(w.x);
+    let to = target.slot_at(w);
     if ti == d.lane {
         if to == d.from || to == d.from + 1 {
             return;
@@ -1133,7 +1615,7 @@ fn picture(ui: &Ui, r: Rect, e: &Value, color: Color32) {
 
 /// a lane's strip: a track's level and pan with its meter, the master's loudness and ceiling
 fn strip(ui: &mut Ui, cx: &mut Cx, song: &SongView, map: &Map, lane: &Lane, cols: &Columns) {
-    let r = map.rect(Rect::from_min_size(pos2(cols.strip, lane.top + 8.0), vec2(STRIP_W, LANE_H - 16.0)));
+    let r = map.rect(lane.strip_rect(cols));
     if !r.intersects(ui.clip_rect()) || matches!(lane.kind, LaneKind::Bus(_) | LaneKind::Return(_)) {
         return;
     }
@@ -1261,7 +1743,7 @@ fn meter(ui: &Ui, cx: &Cx, song: &SongView, r: Rect, i: usize) {
 
 /// a track's sends to the reverb and the delay returns
 fn sends(ui: &mut Ui, cx: &mut Cx, song: &SongView, map: &Map, lane: &Lane, i: usize, cols: &Columns) {
-    let r = map.rect(Rect::from_min_size(pos2(cols.sends, lane.top + 8.0), vec2(SENDS_W, LANE_H - 16.0)));
+    let r = map.rect(lane.sends_rect(cols));
     if !r.intersects(ui.clip_rect()) || map.zoom < DETAIL_ZOOM {
         return;
     }
@@ -1316,130 +1798,6 @@ fn sends(ui: &mut Ui, cx: &mut Cx, song: &SongView, map: &Map, lane: &Lane, i: u
         }
     }
     cx.out.extend(sent.into_iter().map(|e| e.on(&name)));
-}
-
-/// where a lane's sound goes, at its end
-fn out_pill(ui: &Ui, map: &Map, lane: &Lane, cols: &Columns) {
-    let r = map.rect(Rect::from_min_size(pos2(cols.out, lane.top + LANE_H / 2.0 - 13.0), vec2(OUT_W, 26.0)));
-    if !r.intersects(ui.clip_rect()) {
-        return;
-    }
-    let k = map.zoom.min(1.3);
-    let p = ui.painter();
-    p.rect(
-        r,
-        CornerRadius::same((13.0 * map.zoom.min(1.0)) as u8),
-        theme::alpha(lane.color, 0.12),
-        Stroke::new(1.0, theme::alpha(lane.color, 0.6)),
-        StrokeKind::Inside,
-    );
-    let clip = p.with_clip_rect(r.shrink(2.0).intersect(p.clip_rect()));
-    clip.text(r.center(), Align2::CENTER_CENTER, format!("→ {}", lane.out), theme::prop(10.5 * k), TEXT.into());
-}
-
-/// the lanes' headers, kept at the left: a lane's name, colour, what it is, and a track's mute and solo
-fn headers(ui: &mut Ui, cx: &mut Cx, song: &SongView, map: &Map, lanes: &[Lane], canvas: Rect) {
-    let column = Rect::from_min_max(canvas.min, pos2(canvas.left() + HEAD_W, canvas.bottom()));
-    ui.painter().rect_filled(column, 0.0, theme::PANEL);
-    for lane in lanes {
-        let top = map.pos(pos2(0.0, lane.top)).y;
-        let r = Rect::from_min_max(pos2(column.left() + 6.0, top), pos2(column.right() - 6.0, top + LANE_H * map.zoom));
-        if !r.intersects(column) {
-            continue;
-        }
-        let resp = ui
-            .interact(r.intersect(column), ui.scope_id().with(("flow-head", &lane.node)), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        let chosen = cx.view.graph.selected.as_deref() == Some(lane.node.as_str());
-        let p = ui.painter().with_clip_rect(column);
-        p.rect(
-            r,
-            6.0,
-            if chosen { theme::mix(RAISED, ACCENT, 0.12) } else { Color32::from(RAISED) },
-            Stroke::new(if chosen { 1.6 } else { 1.0 }, if chosen { ACCENT } else { LINE }),
-            StrokeKind::Inside,
-        );
-        p.rect_filled(
-            Rect::from_min_size(r.min + vec2(0.0, 6.0), vec2(3.0, (r.height() - 12.0).max(2.0))),
-            1.5,
-            lane.color,
-        );
-        let k = map.zoom.clamp(0.6, 1.0);
-        p.text(
-            pos2(r.left() + 12.0, r.top() + 12.0 * k),
-            Align2::LEFT_CENTER,
-            &lane.title,
-            theme::prop(12.5 * k),
-            TEXT.into(),
-        );
-        if r.height() > 40.0 {
-            p.text(
-                pos2(r.left() + 12.0, r.top() + 30.0 * k),
-                Align2::LEFT_CENTER,
-                &lane.about,
-                theme::prop(10.0 * k),
-                TEXT_DIM.into(),
-            );
-        }
-        if resp.clicked() {
-            cx.view.graph.selected = Some(lane.node.clone());
-            cx.view.graph.json = None;
-            cx.view.graph.take_keys = true;
-        }
-        let kind = match &lane.kind {
-            LaneKind::Track(i) => Some(NodeKind::Track(song.tracks[*i].name.clone())),
-            LaneKind::Bus(n) => Some(NodeKind::Bus(n.clone())),
-            LaneKind::Return(n) => Some(NodeKind::Return(n.clone())),
-            LaneKind::Master => None,
-        };
-        if let Some(kind) = kind {
-            resp.context_menu(|ui| node_menu(ui, cx, song, &kind));
-        }
-        if let LaneKind::Track(i) = lane.kind
-            && r.height() > 56.0
-        {
-            let t = &song.tracks[i];
-            let name = t.name.clone();
-            let y = r.bottom() - 26.0;
-            let toggle = |ui: &mut Ui, x: f32, label: &str, on: bool, color: Color32, tip: &str| -> bool {
-                let b = Rect::from_min_size(pos2(x, y), vec2(20.0, 18.0));
-                let resp = ui
-                    .interact(b, ui.scope_id().with(("flow-toggle", label, &name)), Sense::click())
-                    .on_hover_cursor(egui::CursorIcon::PointingHand);
-                let fill = if on {
-                    color
-                } else if resp.hovered() {
-                    theme::alpha(TEXT, 0.08)
-                } else {
-                    WELL.into()
-                };
-                ui.painter().rect_filled(b, 4.0, fill);
-                ui.painter().text(
-                    b.center(),
-                    Align2::CENTER_CENTER,
-                    label,
-                    theme::prop(10.5),
-                    if on { theme::BG.into() } else { TEXT_DIM.into() },
-                );
-                resp.on_hover_text(tip).clicked()
-            };
-            let muted = toggle(ui, r.left() + 12.0, "M", t.muted, theme::BAD.into(), "mute it");
-            let solo =
-                toggle(ui, r.left() + 36.0, "S", t.solo, theme::SOLO.into(), "solo it: only the soloed tracks play");
-            let mut sent: Vec<MixEdit> = Vec::new();
-            if let Some(st) = cx.state.song.as_mut().and_then(|s| s.tracks.get_mut(i)) {
-                if muted {
-                    st.muted = !st.muted;
-                    sent.push(MixEdit { muted: Some(st.muted), ..Default::default() });
-                }
-                if solo {
-                    st.solo = !st.solo;
-                    sent.push(MixEdit { solo: Some(st.solo), ..Default::default() });
-                }
-            }
-            cx.out.extend(sent.into_iter().map(|e| e.on(&name)));
-        }
-    }
 }
 
 /// F alone fits the lanes to the view. egui's key match lets through a Shift its pattern does not name, and Shift+F is
@@ -1508,7 +1866,7 @@ fn keys(ui: &mut Ui, cx: &mut Cx, _song: &SongView, lanes: &[Lane], world: Vec2,
         // the choice kept in view
         let r = match b {
             Some(i) => lanes[l].block(i),
-            None => Rect::from_min_size(pos2(0.0, lanes[l].top), vec2(PAD, LANE_H)),
+            None => lanes[l].first(),
         };
         let g = &mut cx.view.graph;
         let (lo, hi) = (g.pan, g.pan + view / g.zoom);
@@ -1578,27 +1936,58 @@ mod tests {
         }
     }
 
-    /// The tracks come first in their order, then the buses the graph has, both returns and the master last; and a
-    /// lane's blocks follow one another, every block with a slot before it and one after the last.
+    /// The tracks come first, a group for each bus, then the buses, both returns and the master's rack last; the tracks
+    /// run down their column, each bus stands beside its group in the column after, the returns under the buses, and the
+    /// master's rack after them; every band runs from a lane to one further on; and a lane's blocks follow one another
+    /// along its row, or down the rack.
     #[test]
-    fn the_lanes_run_from_the_tracks_to_the_master_and_their_blocks_left_to_right() {
+    fn the_diagram_runs_from_the_tracks_through_their_buses_to_the_master() {
         let s = song();
-        let lanes = lanes(&s, &s.graph());
+        let (lanes, lay) = lanes(&s, &s.graph());
         let kinds: Vec<&LaneKind> = lanes.iter().map(|l| &l.kind).collect();
         assert_eq!(kinds[..3], [&LaneKind::Track(0), &LaneKind::Track(1), &LaneKind::Track(2)]);
         assert!(matches!(lanes.last().unwrap().kind, LaneKind::Master));
         let returns = lanes.iter().filter(|l| matches!(l.kind, LaneKind::Return(_))).count();
         assert_eq!(returns, 2, "both returns, sent to or not");
-        assert!(lanes.windows(2).all(|w| w[1].top > w[0].top), "top to bottom");
+        let column = |c: usize| lanes.iter().filter(move |l| l.col == c);
+        assert!(column(0).all(|l| matches!(l.kind, LaneKind::Track(_))));
+        let right = |c: usize| column(c).map(|l| l.x + l.w).fold(0.0f32, f32::max);
+        let left = |c: usize| column(c).map(|l| l.x).fold(f32::MAX, f32::min);
+        assert!(right(0) < left(1) && right(1) < left(2), "the columns side by side, room for the bands between");
+        for c in 0..2 {
+            let tops: Vec<f32> = column(c).map(|l| l.top).collect();
+            assert!(tops.windows(2).all(|w| w[1] >= w[0] + LANE_H), "{c}: top to bottom, none over another: {tops:?}");
+        }
+        // each bus beside its group: the bass bus level with the bass
+        let bass = lanes.iter().find(|l| l.kind == LaneKind::Track(1)).unwrap();
+        let bass_bus = lanes.iter().find(|l| l.kind == LaneKind::Bus("bass".into())).unwrap();
+        assert!((bass_bus.top - bass.top).abs() < 0.01, "{} against {}", bass_bus.top, bass.top);
+        let flowing = flows(&s, &lanes);
+        assert!(flowing.iter().any(|f| f.4), "the lead's send to the reverb is a band");
+        for (a, b, w, _, _) in flowing {
+            assert!(lanes[a].port().x < lanes[b].inlet(0, 1).x, "{} into {}", lanes[a].title, lanes[b].title);
+            assert!(w > 0.0);
+        }
+        assert!(lay.out.left() > right(2) && lay.world.x >= lay.out.right());
         let lead = &lanes[2];
         assert!(lead.slot(0).right() <= lead.block(0).left() + 0.01);
         assert!(lead.block(0).right() <= lead.slot(1).left() + 0.01);
         assert!(lead.block(1).right() <= lead.slot(2).left() + 0.01);
-        assert_eq!(lead.slot_at(lead.block(0).center().x - 50.0), 0);
-        assert_eq!(lead.slot_at(lead.block(1).center().x + 50.0), 2);
-        let cols = columns(&lanes);
-        assert!(lanes.iter().all(|l| l.chain_end() < cols.strip), "the strips line up after every chain");
-        assert!(cols.strip < cols.sends && cols.sends < cols.out && cols.out < cols.world.x);
+        let y = lead.top + LANE_H / 2.0;
+        assert_eq!(lead.slot_at(pos2(lead.block(0).center().x - 50.0, y)), 0);
+        assert_eq!(lead.slot_at(pos2(lead.block(1).center().x + 50.0, y)), 2);
+        let cols = lay.cols[0];
+        assert!(column(0).all(|l| l.chain_end() < l.x + cols.strip), "the strips line up after every chain");
+        assert!(cols.strip < cols.sends && cols.sends + SENDS_W <= cols.w);
+        // the master's rack: its blocks down it, its loudness under them, in it
+        let master = lanes.last().unwrap();
+        if master.fx.len() >= 2 {
+            assert!(master.block(0).bottom() <= master.slot(1).top() + 0.01);
+            assert!(master.slot(1).bottom() <= master.block(1).top() + 0.01);
+            let x = master.x + master.w / 2.0;
+            assert_eq!(master.slot_at(pos2(x, master.block(1).center().y + 50.0)), 2);
+        }
+        assert!(master.strip_rect(&lay.cols[2]).bottom() <= master.top + master.h + 0.01, "its loudness in its rack");
     }
 
     /// A bus says the tracks that feed it, a return its senders and how much each sends, and the master its buses and
@@ -1613,9 +2002,11 @@ mod tests {
             feeds(&s, &LaneKind::Master),
             ["drums bus", "bass bus", "music bus", "reverb return", "delay return"]
         );
-        let lanes = lanes(&s, &s.graph());
-        let firsts: Vec<f32> = lanes.iter().map(|l| l.block(0).left()).collect();
-        assert!(firsts.windows(2).all(|w| (w[0] - w[1]).abs() < 0.01), "{firsts:?}");
+        let (lanes, _) = lanes(&s, &s.graph());
+        for c in 0..2 {
+            let firsts: Vec<f32> = lanes.iter().filter(|l| l.col == c).map(|l| l.block(0).left()).collect();
+            assert!(firsts.windows(2).all(|w| (w[0] - w[1]).abs() < 0.01), "{c}: {firsts:?}");
+        }
     }
 
     /// Zooming keeps the world's point under the pointer where it was, at every zoom, and stops at the zoom's ends.
@@ -1623,7 +2014,7 @@ mod tests {
     fn a_returns_block_chooses_the_return_which_the_inspector_opens_and_an_effects_block_the_effect() {
         let s = song();
         let graph = s.graph();
-        let lanes = lanes(&s, &graph);
+        let (lanes, _) = lanes(&s, &graph);
         let reverb = lanes.iter().find(|l| matches!(&l.kind, LaneKind::Return(n) if n == "reverb")).unwrap();
         // a send's chain is no node of the graph: its one effect is chosen as the return itself
         assert_eq!(reverb.block_id(0), "return:reverb");
@@ -1650,10 +2041,11 @@ mod tests {
         let (z, p) = fitted(vec2(2000.0, 1000.0), vec2(1000.0, 1000.0));
         assert!((z - 0.5).abs() < 1e-6 && p == Vec2::ZERO);
         assert_eq!(fitted(vec2(100.0, 100.0), vec2(1000.0, 1000.0)).0, 1.0, "never larger than as it is");
-        // opened, the lanes fill the width and run down the view, however many there are
-        let (z, p) = fitted_width(vec2(1100.0, 3000.0), vec2(1100.0, 700.0));
+        // opened, all of it where it can be read so, else as small as can be read, from the top left
+        let (z, p) = opened(vec2(1100.0, 700.0), vec2(1100.0, 700.0));
         assert!((z - 1.0).abs() < 1e-6 && p == Vec2::ZERO);
-        assert!((fitted_width(vec2(2200.0, 3000.0), vec2(1100.0, 700.0)).0 - 0.5).abs() < 1e-6);
+        assert!((opened(vec2(2200.0, 1400.0), vec2(1100.0, 700.0)).0 - OPEN_ZOOM).abs() < 1e-6);
+        assert!((opened(vec2(1300.0, 700.0), vec2(1100.0, 700.0)).0 - 1100.0 / 1300.0).abs() < 1e-6);
     }
 
     /// An effect dragged from one lane into another is one change, which one undo takes back whole: out of the first
@@ -1665,7 +2057,7 @@ mod tests {
         use super::super::View;
         use crate::audio::Player;
         let s = song();
-        let all = lanes(&s, &s.graph());
+        let (all, _) = lanes(&s, &s.graph());
         let ctx = egui::Context::default();
         let (mut state, mut view, mut player) = (State::default(), View::default(), Player::new(&ctx));
         state.song = Some(s.clone());

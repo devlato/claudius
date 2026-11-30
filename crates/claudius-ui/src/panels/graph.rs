@@ -63,16 +63,24 @@ fn flow(ui: &mut Ui, cx: &mut Cx) {
         top: 4,
         bottom: 4,
     });
-    let panel = egui::Panel::right("graph-inspector")
-        .frame(side)
-        .resizable(true)
-        .default_size(320.0)
-        .size_range(220.0..=480.0)
-        .show(ui, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| inspector(ui, cx, &song, &graph));
-        });
+    // the inspector beside the diagram while something in it is chosen; else the diagram has all the width
+    let right = if cx.view.graph.selected.is_some() {
+        let panel = egui::Panel::right("graph-inspector")
+            .frame(side)
+            .resizable(true)
+            .default_size(320.0)
+            .size_range(220.0..=480.0)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| inspector(ui, cx, &song, &graph));
+            });
+        panel.response.rect.left()
+    } else {
+        ui.max_rect().right()
+    };
     // the graph has what the panel leaves of the width: a panel inside a Ui moves its cursor's end only
-    let rest = Rect::from_min_max(ui.cursor().min, pos2(panel.response.rect.left(), ui.max_rect().bottom()));
+    let rest = Rect::from_min_max(ui.cursor().min, pos2(right, ui.max_rect().bottom()));
     ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| super::lanes::show(ui, cx, &song, &graph));
 }
 
