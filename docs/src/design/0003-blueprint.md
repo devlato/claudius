@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-A claudius song is edited from many directions: a script changes the tempo, the studio paints drum steps, mutation
+A ludwie song is edited from many directions: a script changes the tempo, the studio paints drum steps, mutation
 swaps a bass style, an assistant rewrites the form, analysis of an audio file produces a new song. It has to be saved,
 undone, printed as a script and evolved, and two versions of it have to be comparable.
 
@@ -15,7 +15,7 @@ writing it again by hand; and a mutation operating on notes can only nudge notes
 
 ## Decision
 
-A song is its `Blueprint` (`crates/claudius/src/model.rs`): the decisions a producer makes, stored as data. Tempo, key
+A song is its `Blueprint` (`crates/ludwie/src/model.rs`): the decisions a producer makes, stored as data. Tempo, key
 and swing; progressions as Roman numerals; the form; drum lanes as step patterns; each melodic part as a recipe (a
 role, a style, a register, a density and a seed of its own); pattern tracks as the code that makes them; every sound;
 the mix. The arranged `Project` with its notes and clips is derived from it by `compose::arrange`, deterministically,
@@ -38,7 +38,7 @@ the song that drift apart the first time one is edited.
 - A song can print as a script that runs back into itself ([Patterns and the script engine](../engineering/patterns.md#printing-a-song)),
   because every field is a decision a script function can state.
 - The notes of a generated part depend on the writer's code. When theory code changes, an existing blueprint renders
-  differently: a saved song is not frozen across versions of claudius. The generator snapshot tests make such changes
+  differently: a saved song is not frozen across versions of ludwie. The generator snapshot tests make such changes
   visible in review, but they cannot keep old songs as they were.
 - Single notes of a generated part cannot be edited in place. To change one, the part has to become hand-written notes
   or a pattern track, and then it no longer follows the key and style.

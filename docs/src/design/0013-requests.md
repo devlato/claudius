@@ -7,7 +7,7 @@ Status: accepted
 People ask the command palette for changes in their own words: "lets increase overload for guitar track to 95%",
 "swap all toms for snares", "cut the guitar from 1:02 where drums start", "undo the last 5 commands", "go back to
 before we added the whistles". The palette should make them on any laptop and in the browser, without a large model,
-and never before the person has seen what claudius understood. That means a button that says what it would change,
+and never before the person has seen what ludwie understood. That means a button that says what it would change,
 from what to what, and a button for each reading when the words could mean more than one thing. How well requests are
 read has to be measured, on requests phrased in many ways, with a set of examples that keeps growing and that could
 one day tune a model.
@@ -18,7 +18,7 @@ now has to answer as the person types.
 
 ## Decision
 
-`claudius_intent::ask` reads a request in three steps, in microseconds, in the engine (a server's, and the demo's in
+`ludwie_intent::ask` reads a request in three steps, in microseconds, in the engine (a server's, and the demo's in
 the page):
 
 - **What it asks**: an undo, a redo, going back to before a change; a track's level, drive, reverb, delay or pan; the
@@ -32,7 +32,7 @@ the page):
   drums as a group, tracks named together as one, "everything" but what comes after "except". Its numbers and their
   units: 95%, -6 dB, 128 BPM, 1:02, "by 3", "x3". Which way: "louder", "too dry", "the bass is a bit loud". The sound
   to swap to, the section a time falls in, and the change in the history it names.
-- **What claudius would do**: the commands, and what they do in words, from the song's values now to those asked
+- **What ludwie would do**: the commands, and what they do in words, from the song's values now to those asked
   ("Increase guitar's drive from 20% to 95%"). A word that several tracks answer to gives a proposal for each, and
   tracks named together give one. A reading that would change nothing (muting a muted track) proposes nothing, and a
   reading far less likely than the best is not offered beside it.
@@ -42,7 +42,7 @@ edits go as one `together` command, which the history records as one change name
 takes it back in one step. Undo, redo and going back go as they are.
 
 **The evals** (`tests/asks.rs`) read every example on one song and check the first proposal's kind, tracks, numbers,
-time, sound and change, by words alone and with the model. They also check that an action's name, and what claudius
+time, sound and change, by words alone and with the model. They also check that an action's name, and what ludwie
 cannot do on a song, propose nothing, since Enter does the first row.
 
 The examples are in three sets. The first is what the readings learn from. The second is held out of what they learn
@@ -69,6 +69,6 @@ its misses was a mistake in the example itself. After the fourth round, all 330 
   A request people phrase in a new way goes in as `later`, is scored, and is then fixed.
 - A request for two things at once is read as one of them. A request for taste rather than a setting ("make it
   groovier") finds actions, Improve the song among them, rather than edits.
-- A small model that turns requests into tool calls on the device reads what the rules cannot: claudius teaches
+- A small model that turns requests into tool calls on the device reads what the rules cannot: ludwie teaches
   Cactus's Needle 3 to, and asks it what the readings read nothing of ([0014](0014-request-model.md)). The rules stay,
   to ground its calls in the song and to answer until it has downloaded, and the examples measure both.

@@ -68,8 +68,8 @@ pub fn build(sh: &Shell, out: &Path, site_url: &str, sounds: bool) -> Result<()>
     copy_tree(&root().join("target/book"), &out.join("docs"), &|_| false, &|bytes| bytes)?;
 
     crate::web(sh, "/studio/", &out.join("studio"))?;
-    // the page a phone plays along with the demo on: the one `claudius serve` serves, reaching the demo by the relay
-    copy_tree(&root().join("crates/claudius-server/src/phone"), &out.join("phone"), &|_| false, &|bytes| bytes)?;
+    // the page a phone plays along with the demo on: the one `ludwie serve` serves, reaching the demo by the relay
+    copy_tree(&root().join("crates/ludwie-server/src/phone"), &out.join("phone"), &|_| false, &|bytes| bytes)?;
     if sounds {
         web_packs(sh, &out.join("studio").join("packs"))?;
         web_model(sh, &out.join("studio").join("models"))?;
@@ -96,7 +96,7 @@ pub fn build(sh: &Shell, out: &Path, site_url: &str, sounds: bool) -> Result<()>
     let pages = pages(out)?;
     sh.write_file(out.join("sitemap.xml"), sitemap(site_url, &pages))?;
 
-    eprintln!("site: {} (claudius {version} at {site_url}, {} pages in its sitemap)", out.display(), pages.len());
+    eprintln!("site: {} (ludwie {version} at {site_url}, {} pages in its sitemap)", out.display(), pages.len());
     Ok(())
 }
 
@@ -271,31 +271,31 @@ const WEB_MORE: &[&str] = &[
     "piano-lite:*",
 ];
 
-/// The demo's instruments, as `claudius-packs web` keeps them for a browser (a few seconds of a note every few
+/// The demo's instruments, as `ludwie-packs web` keeps them for a browser (a few seconds of a note every few
 /// semitones, as Ogg Vorbis), in `out` (what the demo starts with, `/studio/packs`) and beside it in `packs-more` (what
 /// it fetches once a song has rendered, `/studio/packs-more`): their packs are installed into a folder of their own,
 /// lazily, so that only the notes kept are downloaded.
 fn web_packs(sh: &Shell, out: &Path) -> Result<()> {
-    let _packs = sh.push_env("CLAUDIUS_PACKS", root().join("target/demo-sounds/packs"));
+    let _packs = sh.push_env("LUDWIE_PACKS", root().join("target/demo-sounds/packs"));
     let packs: std::collections::BTreeSet<&str> =
         WEB_INSTRUMENTS.iter().chain(WEB_MORE).filter_map(|p| p.split(':').next()).collect();
-    let features = "claudius-encode/vorbis";
-    cmd!(sh, "cargo run --locked --release -p claudius-packs --features {features} -- install --lazy {packs...}")
+    let features = "ludwie-encode/vorbis";
+    cmd!(sh, "cargo run --locked --release -p ludwie-packs --features {features} -- install --lazy {packs...}")
         .run()?;
-    cmd!(sh, "cargo run --locked --release -p claudius-packs --features {features} -- web {out} /studio/packs {WEB_INSTRUMENTS...}")
+    cmd!(sh, "cargo run --locked --release -p ludwie-packs --features {features} -- web {out} /studio/packs {WEB_INSTRUMENTS...}")
         .run()?;
     let more = out.with_file_name("packs-more");
-    cmd!(sh, "cargo run --locked --release -p claudius-packs --features {features} -- web {more} /studio/packs-more {WEB_MORE...}")
+    cmd!(sh, "cargo run --locked --release -p ludwie-packs --features {features} -- web {more} /studio/packs-more {WEB_MORE...}")
         .run()?;
     Ok(())
 }
 
-/// The embedding model the demo's palette finds actions by meaning with, as claudius keeps it (`<name>.clde`), in
-/// `out`: downloaded once beside the demo's packs, from the revision claudius was checked with, each file checked
+/// The embedding model the demo's palette finds actions by meaning with, as ludwie keeps it (`<name>.clde`), in
+/// `out`: downloaded once beside the demo's packs, from the revision ludwie was checked with, each file checked
 /// against its hash.
 fn web_model(sh: &Shell, out: &Path) -> Result<()> {
     use sha2::{Digest, Sha256};
-    let source = claudius_intent::model::POTION;
+    let source = ludwie_intent::model::POTION;
     let downloads = root().join("target/demo-sounds/models").join(source.name);
     sh.create_dir(&downloads)?;
     for &(file, size, sha) in source.files {
@@ -309,22 +309,22 @@ fn web_model(sh: &Shell, out: &Path) -> Result<()> {
         if !checked(&dest) {
             let url = source.url(file);
             cmd!(sh, "curl -fsSL --retry 3 -o {dest} {url}").run()?;
-            ensure!(checked(&dest), "{file} from {url} is not the file claudius was checked with");
+            ensure!(checked(&dest), "{file} from {url} is not the file ludwie was checked with");
         }
     }
     let tensors = std::fs::read(downloads.join("model.safetensors"))?;
-    let model = claudius_intent::Model::from_model2vec(&tensors, &sh.read_file(downloads.join("vocab.txt"))?)
+    let model = ludwie_intent::Model::from_model2vec(&tensors, &sh.read_file(downloads.join("vocab.txt"))?)
         .map_err(|why| anyhow!("{}: {why}", source.name))?;
     sh.create_dir(out)?;
     sh.write_file(out.join(format!("{}.clde", source.name)), model.to_bytes())?;
     let licence = format!("LICENSE-{}", source.name);
-    sh.copy_file(root().join("crates/claudius-intent").join(&licence), out.join(format!("{licence}.txt")))?;
+    sh.copy_file(root().join("crates/ludwie-intent").join(&licence), out.join(format!("{licence}.txt")))?;
     Ok(())
 }
 
 fn placeholder(version: &str) -> String {
     format!(
-        "<!doctype html>\n<meta charset=\"utf-8\">\n<title>claudius {version}</title>\n<h1>claudius {version}</h1>\n\
+        "<!doctype html>\n<meta charset=\"utf-8\">\n<title>ludwie {version}</title>\n<h1>ludwie {version}</h1>\n\
          <ul>\n<li><a href=\"docs/\">Documentation</a></li>\n<li><a href=\"studio/\">Studio</a></li>\n\
          <li><a href=\"{REPO_URL}\">Source</a></li>\n</ul>\n"
     )
@@ -352,7 +352,7 @@ mod tests {
     #[test]
     fn the_demo_has_every_drum_kit_a_genre_plays_that_the_site_may_pass_on() {
         let registry: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(root().join("crates/claudius-packs/src/registry.json")).unwrap(),
+            &std::fs::read_to_string(root().join("crates/ludwie-packs/src/registry.json")).unwrap(),
         )
         .unwrap();
         let licence = |pack: &str| {
@@ -372,7 +372,7 @@ mod tests {
             web.iter().filter(|p| !passable(&licence(p))).map(|p| format!("{p} ({})", licence(p))).collect();
         assert!(kept.is_empty(), "the demo passes on packs whose licences do not let the site: {kept:?}");
         let mut missing = std::collections::BTreeSet::new();
-        for entry in std::fs::read_dir(root().join("crates/claudius/data/genres")).unwrap() {
+        for entry in std::fs::read_dir(root().join("crates/ludwie/data/genres")).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().is_none_or(|e| e != "json") {
                 continue;
@@ -416,10 +416,10 @@ mod tests {
         std::fs::write(out.join("docs/guide/notes.txt"), "not a page").unwrap();
         let pages = pages(&out).unwrap();
         assert_eq!(pages, ["/", "/docs/", "/docs/guide/cli.html", "/radio/"]);
-        let xml = sitemap("https://claudius.devlato.com", &pages);
+        let xml = sitemap("https://ludwie.com", &pages);
         assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns="), "{xml}");
-        assert!(xml.contains("<url><loc>https://claudius.devlato.com/</loc></url>"), "{xml}");
-        assert!(xml.contains("<url><loc>https://claudius.devlato.com/docs/guide/cli.html</loc></url>"), "{xml}");
+        assert!(xml.contains("<url><loc>https://ludwie.com/</loc></url>"), "{xml}");
+        assert!(xml.contains("<url><loc>https://ludwie.com/docs/guide/cli.html</loc></url>"), "{xml}");
         assert_eq!(xml.matches("<url>").count(), 4, "{xml}");
         let _ = std::fs::remove_dir_all(&out);
     }

@@ -40,7 +40,7 @@ fn fixtures() -> Vec<(Value, PathBuf)> {
             if !path.exists() {
                 eprintln!("skip {} (missing)", path.display());
                 None
-            } else if !exact_decoding() && claudius_decode::decode(&path).is_ok_and(|d| d.rate != 48000) {
+            } else if !exact_decoding() && ludwie_decode::decode(&path).is_ok_and(|d| d.rate != 48000) {
                 eprintln!("skip {} (resampled, and without ffmpeg not the way the reference was)", path.display());
                 None
             } else {

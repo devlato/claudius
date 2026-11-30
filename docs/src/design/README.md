@@ -1,6 +1,6 @@
 # About these records
 
-These are claudius' architecture decision records: one short page per decision that shapes the code and would be
+These are ludwie's architecture decision records: one short page per decision that shapes the code and would be
 expensive to reverse. Each records what the situation was, what was decided, and what that costs, so that someone
 who wants to change it later starts from the reasons instead of guessing them.
 
@@ -21,11 +21,11 @@ earth is it done this way?", and the answer is a trade-off rather than a mistake
 | [0010 Samples from online libraries](0010-online-samples.md) | samples come from libraries made to be used (Openverse, Commons, ccMixter), never from YouTube or the streaming services, and only under licences that allow publishing |
 | [0011 Finding by meaning, on the device](0011-meaning-on-device.md) | static word embeddings and a flat index in plain Rust, in the engine, find actions by what the words mean on any computer, the browser too |
 | [0012 A history that only grows](0012-history.md) | every change is an operation in a log, with an id, what it was made on, and what it changed path by path; undo and going back are operations too, ready for a CRDT |
-| [0013 Requests in plain words, read on the device](0013-requests.md) | a request is read by its words, the examples nearest it in meaning and rules on the song into what claudius would do, a button for each reading, scored on rounds of new requests before tuning to them |
-| [0014 A small model taught to read requests](0014-request-model.md) | Cactus's Needle 3, taught in Rust on claudius's tools with low-rank adapters, reads on the device what the readings read nothing of; its calls are checked, said again in the readings' words and grounded in the song |
-| [0015 Requests said aloud, heard on the device](0015-spoken-requests.md) | Cactus's Whistle, ported to Rust on needle-core, hears what is said to the palette; silence is heard as nothing, words heard near ones claudius knows are put right, and the words go into the field as if typed |
-| [0016 Settings any later claudius reads](0016-settings-any-later-claudius-reads.md) | every settings file has a version and is read field by field, a field that does not read costing only itself; earlier versions migrate as they are read, and what a later version wrote is kept |
-| [0017 A rebuild that sounds like the recording](0017-rebuild-from-its-parts.md) | proposed: a rebuild is measured on songs claudius renders itself and made from better parts, HTDemucs stems, YourMT3+'s notes, each instrument on a sound like its own, and chords from the notes |
+| [0013 Requests in plain words, read on the device](0013-requests.md) | a request is read by its words, the examples nearest it in meaning and rules on the song into what ludwie would do, a button for each reading, scored on rounds of new requests before tuning to them |
+| [0014 A small model taught to read requests](0014-request-model.md) | Cactus's Needle 3, taught in Rust on ludwie's tools with low-rank adapters, reads on the device what the readings read nothing of; its calls are checked, said again in the readings' words and grounded in the song |
+| [0015 Requests said aloud, heard on the device](0015-spoken-requests.md) | Cactus's Whistle, ported to Rust on needle-core, hears what is said to the palette; silence is heard as nothing, words heard near ones ludwie knows are put right, and the words go into the field as if typed |
+| [0016 Settings any later ludwie reads](0016-settings-any-later-ludwie-reads.md) | every settings file has a version and is read field by field, a field that does not read costing only itself; earlier versions migrate as they are read, and what a later version wrote is kept |
+| [0017 A rebuild that sounds like the recording](0017-rebuild-from-its-parts.md) | proposed: a rebuild is measured on songs ludwie renders itself and made from better parts, HTDemucs stems, YourMT3+'s notes, each instrument on a sound like its own, and chords from the notes |
 | [0018 Processors: effects with several tracks in](0018-processors.md) | proposed: an effect takes up to eight tracks in and gives one out, defined by a script's function recorded once as a graph, with knobs and values that move through the song, and plays live in the live mix's runtime |
 | [0019 Libraries of sounds and effects](0019-libraries.md) | proposed: recorded sounds, procedural sounds and effects in one format that holds data and never code, kept on the computer or installed from a marketplace pinned by hash, each with its licence and credit, tests first |
 | [0020 Changing a song's genre](0020-change-a-songs-genre.md) | accepted: a song in another genre keeps its form, chords, key, melody, recordings and written notes, and the genre's drums, bass, parts, sounds and mix play it, as one change undo takes back |
@@ -39,7 +39,7 @@ earth is it done this way?", and the answer is a trade-off rather than a mistake
 
 Each record has a status and three parts:
 
-- **Context**: the forces at play when the decision was made: what claudius needed, what constrained it, what the
+- **Context**: the forces at play when the decision was made: what ludwie needed, what constrained it, what the
   options were.
 - **Decision**: what was decided, stated plainly, and the options that were rejected, with why.
 - **Consequences**: what follows, good and bad. The bad ones matter most; a record that lists only benefits is a

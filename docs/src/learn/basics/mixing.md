@@ -3,12 +3,12 @@
 **Mixing** is making every part of a song audible and placing it: how loud each track is, how far left or right, how
 close or far away. A good mix lets you follow any part you choose to listen to.
 
-claudius does a first mix for you. This page shows what it does and how to adjust it.
+ludwie does a first mix for you. This page shows what it does and how to adjust it.
 
 ## Roles: the automatic balance
 
 Every track has a **role** that says what it is: `kick`, `snare`, `hat`, `bass`, `chords`, `pad`, `lead` and so on.
-Each role has a loudness it is usually mixed at, and claudius brings every track to that loudness. Kick and bass are
+Each role has a loudness it is usually mixed at, and ludwie brings every track to that loudness. Kick and bass are
 loud, hats and shakers quieter, pads quieter still, behind everything.
 
 Most tracks get the right role on their own: a track playing `bd` is a kick, one playing `sub_bass` is a bass, a

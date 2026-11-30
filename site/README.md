@@ -45,7 +45,7 @@ a comment in `_headers`.
   `style-src 'self'`.
 - `radio/index.html`, `assets/radio.js` and `assets/radio.css`: the radio, songs the studio demo's engine writes as
   they play, mixed into each other as a DJ would ([The radio](../docs/src/getting-started/radio.md)). It starts the
-  engine (`/studio/claudius-engine_loader.js`, so it needs the assembled site) through its own Trusted Types policy.
+  engine (`/studio/ludwie-engine_loader.js`, so it needs the assembled site) through its own Trusted Types policy.
 - `assets/`: `site.css`, `site.js` (players, the hero's step grid, install tabs, copy buttons, code colours),
   `noscript.css` (native audio controls and every panel open when JavaScript is off), the logo and the mark, and the
   studio screenshots in `img/`.
@@ -57,13 +57,13 @@ a comment in `_headers`.
   (1200×630, the preview image for links). `cargo xtask icons` draws the logo, the mark and the icons; `og.png` has
   the logo at (72, 64), at its own size.
 - `_headers` and `_redirects`: what Cloudflare adds to responses and where it redirects, described below.
-- `wrangler.toml`: the Worker that serves the built site on ludwie.com, and sends claudius.devlato.com and www.ludwie.com
+- `wrangler.toml`: the Worker that serves the built site on ludwie.com, and sends ludwie.com and www.ludwie.com
   there (not published itself).
 - `tests/`, `package.json`, `playwright.config.mjs`: the smoke test. None of
   these belong on the website, and the smoke test checks that the build leaves them out.
 
 The palette, the LCD, the step grid and the section colours come from the studio
-(`crates/claudius-ui/src/theme.rs`); the wordmark is the studio's, outlined from egui's Ubuntu Light.
+(`crates/ludwie-ui/src/theme.rs`); the wordmark is the studio's, outlined from egui's Ubuntu Light.
 
 ## Headers and redirects
 
@@ -121,8 +121,8 @@ those paths to it):
 | `/studio/samples/audio/commons/<a>/<ab>/<file>` | a Wikimedia Commons recording (MP3 or Ogg), from Wikimedia's servers |
 | `/relay/<room>?as=host` or `?as=phone` | a WebSocket into a room of the relay (`worker/room.js`, a Durable Object), for pages of the site's own origin: the demo's tab as its host, and the phones playing along with it on `/phone/` |
 
-`cargo xtask site` copies the phone's page into `/phone/` from `crates/claudius-server/src/phone`, the page
-`claudius serve` serves to a phone on the same Wi-Fi. `tests/serve.mjs` runs the relay's rooms too (`tests/rooms.mjs`
+`cargo xtask site` copies the phone's page into `/phone/` from `crates/ludwie-server/src/phone`, the page
+`ludwie serve` serves to a phone on the same Wi-Fi. `tests/serve.mjs` runs the relay's rooms too (`tests/rooms.mjs`
 gives them WebSockets), `tests/relay.spec.mjs` tests them, and `tests/demo-phone.spec.mjs` plays from a phone-sized
 page along with the demo through one.
 
@@ -132,27 +132,27 @@ It searches Openverse as the site's registered application when the Worker has i
 before it expires, so the site's searches have a rate of their own rather than the small one anonymous searches share
 behind the edge, which answered "too many requests" and left the radio without samples. Without them it searches
 anonymously, as a copy of the site does. `wrangler deploy` publishes it with the assets. `tests/serve.mjs` runs it too, asking Openverse and the libraries
-live, and `tests/worker.spec.mjs` tests it with them stood in for. A test in `claudius-ui` checks that every search a
+live, and `tests/worker.spec.mjs` tests it with them stood in for. A test in `ludwie-ui` checks that every search a
 genre digs with is words the Worker takes.
 
 ## The demos
 
 | file | genre | made with |
 |---|---|---|
-| `golden-pulse` | deep house, 120 BPM, A dorian | `claudius evolve --genre deep_house --seed 5 --generations 4 --no-library` |
-| `paper-lanterns` | lofi, 82 BPM, D minor | `claudius script paper-lanterns.rhai` |
-| `night-shift` | techno, 130 BPM, F minor | `claudius script night-shift.rhai` |
-| `low-light` | drum and bass, 174 BPM, C minor | `claudius script low-light.rhai` |
+| `golden-pulse` | deep house, 120 BPM, A dorian | `ludwie evolve --genre deep_house --seed 5 --generations 4 --no-library` |
+| `paper-lanterns` | lofi, 82 BPM, D minor | `ludwie script paper-lanterns.rhai` |
+| `night-shift` | techno, 130 BPM, F minor | `ludwie script night-shift.rhai` |
+| `low-light` | drum and bass, 174 BPM, C minor | `ludwie script low-light.rhai` |
 
 Renders are deterministic, so running a script again gives the same song. `golden-pulse.rhai` is the evolved song
-printed as a script (`claudius script - --on <song folder> --print < /dev/null`). The scripts use the sample packs
+printed as a script (`ludwie script - --on <song folder> --print < /dev/null`). The scripts use the sample packs
 and no Apple Loops; the page credits the packs whose licences ask for it, from each song's `credits.txt`.
 
-To cut an excerpt and its waveform from a song folder (claudius's own decoder and encoder, an example of the engine):
+To cut an excerpt and its waveform from a song folder (ludwie's own decoder and encoder, an example of the engine):
 
 ```sh
-cargo run --release -p claudius --example excerpt -- analyze out/lofi-paper-lanterns-1   # loudness of every bar
-cargo run --release -p claudius --example excerpt -- cut out/lofi-paper-lanterns-1 paper-lanterns 10 15 site/audio \
+cargo run --release -p ludwie --example excerpt -- analyze out/lofi-paper-lanterns-1   # loudness of every bar
+cargo run --release -p ludwie --example excerpt -- cut out/lofi-paper-lanterns-1 paper-lanterns 10 15 site/audio \
   --key "D minor"
 ```
 

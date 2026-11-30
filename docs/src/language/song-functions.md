@@ -30,11 +30,11 @@ any machine. The recordings installed (sample packs, Apple Loops) change only wh
 | `sample_search` | string | none | play the phrases gathered for these words ("70s soul"); implies `sampled` |
 | `complexity` | number, 0 to 1 | the genre's own (0.5 for most) | how [layered](../learn/producers/genres-and-evolution.md#how-layered-a-song-is) it is: 0 the genre's core, 1 its harmony and lead doubled, a counter-melody, a pad, more percussion |
 
-A script downloads nothing: `sampled` and `sample_search` play what `new_song`, `claudius make` or
-`claudius samples gather` gathered before, and a song with none at hand plays the genre's own sounds in their place.
+A script downloads nothing: `sampled` and `sample_search` play what `new_song`, `ludwie make` or
+`ludwie samples gather` gathered before, and a song with none at hand plays the genre's own sounds in their place.
 
 The genre is one of the sixty-six that [The genres](../learn/producers/genres-and-evolution.md#the-genres)
-lists (`claudius genres` prints them, from `house` and `trap` to `hardstyle`, `jersey_club` and `afro_house`), or
+lists (`ludwie genres` prints them, from `house` and `trap` to `hardstyle`, `jersey_club` and `afro_house`), or
 another name of one's (`"gabber"`, `"funk carioca"`, `"melodic house"`), any number of them fused (`trip_hop+idm`,
 `trip_hop+neo_soul+idm`: the first leads, the last plays the drums; see
 [Fusing genres](../learn/producers/genres-and-evolution.md#fusing-genres)),
@@ -76,7 +76,7 @@ track("drums", s("bd ~ ~ bd, ~ sd, hh*8?0.15"));
 ```
 
 A script that calls neither `song()` nor `blank()` edits the song that is open (the studio's, or the one passed with
-`claudius script --on`), and with no song open it starts from `blank("house")`. So a script for another genre that
+`ludwie script --on`), and with no song open it starts from `blank("house")`. So a script for another genre that
 should run on its own starts with `blank()`.
 
 Errors: as for `song()`.
@@ -295,7 +295,7 @@ Gives a drum lane a time and feel of its own, apart from the song's, and the gen
 | `length` | 0, or up to its pattern's sixteenths | how many sixteenths it plays before it starts again; 0 is its pattern's length. 12 against the bar's 16 is a polymeter: the lane comes round every three beats while the others take four. For a lane longer than a bar, write its pattern that long first with [`drum()`](#drum) |
 | `speed` | 0.125 to 4 | how fast it runs through its steps: 2 plays them as 32nds, 0.5 as eighths, 0.75 stretches a bar of steps over a bar and a third |
 | `swing` | 0.5 to 0.8, or 0 | its own swing, as [`swing()`](#swing) sets the song's; 0 gives it the song's again |
-| `groove` | a groove's name, or `""` | the groove it plays in: one of claudius' own (below) or one of the song's from [`groove()`](#groove); `""` none |
+| `groove` | a groove's name, or `""` | the groove it plays in: one of ludwie's own (below) or one of the song's from [`groove()`](#groove); `""` none |
 | `groove_amount` | 0 to 1 | how much of the groove: 0.5 moves each stroke half as far and accents it half as much |
 | `late` | -80 to 80 ms | how far behind the beat every hit plays, alike, as a drum machine's shift timing moves a pad; below zero, ahead. A snare 20 late lays the backbeat back, a kick 5 early pushes it: the drunk feel J Dilla made on an MPC has the kick early and the snare late, the hats on the grid. Unlike a groove it is in milliseconds, the same at any tempo |
 | `genre` | a genre's name, or `""` | the genre whose drummer it plays as, which another take of it is written from (the studio's **Another take**, `vary_track`); a lane generated from another genre's drums has it. `""` is the song's |
@@ -335,7 +335,7 @@ groove(name, file, bpm)   // bpm: its tempo, when known
 groove(name, table)       // table: #{ timing: [16 numbers], accent: [16 numbers] }
 ```
 
-Keeps a groove with the song as `name`, for [`lane()`](#lane) to put lanes in. From a recording, claudius finds the
+Keeps a groove with the song as `name`, for [`lane()`](#lane) to put lanes in. From a recording, ludwie finds the
 tempo and beat grid of its drums, sets every hit against the sixteenth nearest it, and measures where each of the
 sixteen sixteenths of the bar lands (the median of its hits' distances from the grid) and how hard (their mean loudness
 against the recording's). The beats themselves are put back on the grid, so a downbeat found a little early or late
@@ -371,7 +371,7 @@ drums_from(file)             // file: a recording of a beat, played or beatboxed
 drums_from(file, settings)   // settings: #{ bars, variant, bpm }
 ```
 
-Writes the beat in a recording into the song's drum lanes. claudius hears each hit and names it a kick, a snare or a
+Writes the beat in a recording into the song's drum lanes. ludwie hears each hit and names it a kick, a snare or a
 hat, sets the hits on the recording's own grid (its tempo `bpm`, else one in the file's name such as `92bpm`, else
 heard; its own downbeat), and folds every time round into a pattern of `bars` bars: 1, 2 or 4, the recording's length
 up to 4 when not given. Each kind goes into the song's lane of that role, the snares into its snare lane, else its
@@ -385,7 +385,7 @@ the recording.
 
 Errors: `a beat's pattern is 1, 2 or 4 bars, not 3`, `drums_from() has no option 'beats' (options: bars variant
 bpm)`, `drums_from()'s bpm is 40 to 250, not 400`, a file that can't be read, one too short or too quiet to hear a
-beat in (`too few drum hits to hear a groove in (0)`), and one without drums: `beat.wav has no drums claudius can
+beat in (`too few drum hits to hear a groove in (0)`), and one without drums: `beat.wav has no drums ludwie can
 hear: it wants a beat, kicks, snares and hats, played or beatboxed`.
 
 ### `drum_sound()`

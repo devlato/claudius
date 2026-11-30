@@ -241,5 +241,5 @@ echo "The variable for the site, which deploys once it is set:"
 if gh variable list --repo "$REPO" --json name --jq '.[].name' | grep -qx SITE_URL; then
     echo "  SITE_URL: set"
 else
-    echo "  SITE_URL: not set (gh variable set SITE_URL --repo $REPO --body https://claudius.devlato.com)"
+    echo "  SITE_URL: not set (gh variable set SITE_URL --repo $REPO --body https://ludwie.com)"
 fi

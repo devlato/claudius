@@ -4,11 +4,11 @@ Status: accepted
 
 ## Context
 
-claudius is published as binaries for several platforms, with a web studio inside, a changelog, an install script, a
+ludwie is published as binaries for several platforms, with a web studio inside, a changelog, an install script, a
 Homebrew formula and a website. Every release has to bump the version in every manifest and `Cargo.lock`, write the
 changelog, tag the right commit, build five targets, publish checksums and provenance, and update the formula and the
 site. Done by hand, that is a checklist of a dozen steps where any skipped one ships something wrong. Contributors
-should never have to touch versions, and the people using claudius should be able to verify what they download.
+should never have to touch versions, and the people using ludwie should be able to verify what they download.
 
 ## Decision
 

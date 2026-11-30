@@ -1,6 +1,6 @@
 # Mixing and mastering
 
-A claudius mix starts where an engineer's first pass ends: every track at a sensible level for what it is, the kick
+A ludwie mix starts where an engineer's first pass ends: every track at a sensible level for what it is, the kick
 ducking what should breathe, everything on a bus with glue, and a master landing on a loudness target under a
 true-peak ceiling. Your work is the second pass. This page explains the signal flow, the genre chains, and how to act
 on the critic's mix report. The functions are in [Mixing functions](../../language/mixing.md).
@@ -114,6 +114,6 @@ distortion or a buzzy synth lead pull it towards the flaws.
 
 ## Stems
 
-`claudius make --stems` and `claudius render blueprint.json --stems` write every track as its own WAV into
+`ludwie make --stems` and `ludwie render blueprint.json --stems` write every track as its own WAV into
 `stems/`, after its level, sidechain and pan and before the buses, so the stems sum to the mix without the bus
 chains, the returns and the master.

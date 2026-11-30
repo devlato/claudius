@@ -76,7 +76,7 @@ fn ffmpeg_reason(err: &str) -> String {
 pub fn src_channels(path: &Path) -> usize {
     Command::new(ffprobe())
         .args(["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0"])
-        .args(claudius_decode::ffmpeg_input(path))
+        .args(ludwie_decode::ffmpeg_input(path))
         .output()
         .ok()
         .and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().and_then(|l| l.trim().parse().ok()))
@@ -84,7 +84,7 @@ pub fn src_channels(path: &Path) -> usize {
 }
 
 /// 48 kHz samples with `ch` channels (1 = ffmpeg's -ac 1 downmix): ffmpeg when it is installed (matching earshot's
-/// Python reference to the sample), else claudius-decode plus earshot's own resampler
+/// Python reference to the sample), else ludwie-decode plus earshot's own resampler
 fn decode(path: &Path, ch: usize) -> Result<Vec<f32>> {
     if !path.exists() {
         bail!("no such file: {}", path.display());
@@ -94,9 +94,9 @@ fn decode(path: &Path, ch: usize) -> Result<Vec<f32>> {
     }
     let out = Command::new(ffmpeg())
         .args(["-v", "error", "-nostdin"])
-        .args(claudius_decode::ffmpeg_input(path))
-        // a second past claudius-decode's limit, so that a longer file is told from one exactly as long
-        .args(["-vn", "-t", &(claudius_decode::MAX_SECONDS + 1).to_string()])
+        .args(ludwie_decode::ffmpeg_input(path))
+        // a second past ludwie-decode's limit, so that a longer file is told from one exactly as long
+        .args(["-vn", "-t", &(ludwie_decode::MAX_SECONDS + 1).to_string()])
         .args(["-f", "f32le", "-acodec", "pcm_f32le", "-ac", &ch.to_string(), "-ar", &SR.to_string(), "-"])
         .output()
         .with_context(|| format!("cannot run ffmpeg ({}): install ffmpeg or set EARSHOT_FFMPEG", ffmpeg().display()))?;
@@ -107,14 +107,14 @@ fn decode(path: &Path, ch: usize) -> Result<Vec<f32>> {
         }
         bail!("cannot decode {}: {}", path.display(), ffmpeg_reason(&err));
     }
-    if out.stdout.len() / 4 > claudius_decode::MAX_SECONDS as usize * SR as usize * ch {
-        return Err(claudius_decode::TooLong(path.to_path_buf()).into());
+    if out.stdout.len() / 4 > ludwie_decode::MAX_SECONDS as usize * SR as usize * ch {
+        return Err(ludwie_decode::TooLong(path.to_path_buf()).into());
     }
     Ok(out.stdout.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
 }
 
 fn decode_without_ffmpeg(path: &Path, ch: usize) -> Result<Vec<f32>> {
-    let d = claudius_decode::decode(path)?;
+    let d = ludwie_decode::decode(path)?;
     let (l, r) = d.stereo();
     let (l, r) = if d.rate == SR {
         (l, r)

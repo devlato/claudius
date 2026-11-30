@@ -1,15 +1,15 @@
 // The studio answers to its keys alone, as someone who does not use a mouse works it: a tab by its number, the window
-// of the keys and the New song dialog by theirs, and Escape closes the window on top. Needs the claudius and the studio
-// that tests/claudius.mjs says.
+// of the keys and the New song dialog by theirs, and Escape closes the window on top. Needs the ludwie and the studio
+// that tests/ludwie.mjs says.
 import { chromium, expect, test } from "@playwright/test";
-import { claudius, heard, ready, why } from "./claudius.mjs";
+import { ludwie, heard, ready, why } from "./ludwie.mjs";
 
 test.describe("the keyboard", () => {
   test.skip(!ready, why);
 
   test("the studio answers to its keys alone", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     const page = await b.newPage();
     try {
@@ -44,7 +44,7 @@ test.describe("the keyboard", () => {
 
   test("the palette opens the chat, and Escape closes it", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     const page = await b.newPage();
     try {

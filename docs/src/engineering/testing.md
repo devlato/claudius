@@ -1,6 +1,6 @@
 # Testing
 
-claudius makes music, and most of what can go wrong with it is audible rather than a crash: a hat that moved, a song
+ludwie makes music, and most of what can go wrong with it is audible rather than a crash: a hat that moved, a song
 that came out 3 dB too loud, a script that stopped printing back into itself. The tests are built around that. Some
 check laws (a printed song changes nothing when run), some check measurements (a render lands within 1 LU of its
 target), some freeze the generators so that a change to the music shows up as a readable diff in review.
@@ -22,22 +22,22 @@ One kind at a time:
 
 | command | what it runs |
 |---|---|
-| `cargo test -p claudius` | the engine's unit tests and every file in `crates/claudius/tests/` |
-| `cargo test -p claudius --test script` | one of them (`pipeline`, `theory`, `script`, `docs_examples`, `pattern_laws`, `generators`) |
-| `cargo test -p claudius-server` | the session, HTTP and MCP tests |
-| `cargo test -p claudius-cli` | the binary end to end, and the `connect` unit test |
-| `cargo test -p claudius-packs` | the packs' unit tests and the offline pack test |
-| `cargo test -p claudius-packs -- --ignored` | the network test: real downloads |
-| `cargo test -p claudius-decode` | the decoder |
-| `cargo test -p claudius-macos` | on a Mac, the files read from an "open documents" event as the Finder sends it |
-| `CLAUDIUS_INTENT_MODEL=PATH cargo test -p claudius-intent -- --nocapture` | the command palette's search: word pieces, the model's file, the index, the ranking; and, with `PATH` the model (claudius's own file of it, `potion-base-8M.clde` in claudius' cache once the palette has been used, or a folder holding Model2Vec's `model.safetensors` and `vocab.txt`), the evals: the phrasings people use for each action, one set the ranking was tuned on and two held out, and the ways people ask to go back to a change among a song's history (`tests/history.rs`), with phrasings held out that share few words with it; each phrasing missed said |
-| `CLAUDIUS_NEEDLE_MODEL=PATH CLAUDIUS_NEEDLE_ADAPTERS=crates/claudius-intent/data/needle-adapters.safetensors cargo test --release -p claudius-intent --test asks --test needle -- --nocapture` | the request model ([0014](../design/0014-request-model.md)), with `PATH` Needle 3's `needle3.cact` (in claudius' cache once the palette has read a request with it): claudius's step of it against needle-core's, a request read after another as on a fresh model, and the taught model on every example, alone and after the readings, and on requests that ask no change; `CLAUDIUS_NEEDLE_SET=later` reads the newest examples only |
-| `CLAUDIUS_WHISTLE_CLIPS=DIR cargo test --release -p claudius-session --test hearing -- --nocapture` | what is said to the palette, heard as the palette hears it ([0015](../design/0015-spoken-requests.md)): every WAV file in `DIR` beside the words said in it (`<name>.txt`, empty for silence), each heard and its words put right, and the words missed counted, at most one in five. The speech model comes from claudius' cache (`CLAUDIUS_HOME`), and downloads there when it is not in it |
-| `cargo test -p claudius-ui` | the studio's tests: the native player, the mock, the script editor's highlighting and error lines, numeral labels |
+| `cargo test -p ludwie` | the engine's unit tests and every file in `crates/ludwie/tests/` |
+| `cargo test -p ludwie --test script` | one of them (`pipeline`, `theory`, `script`, `docs_examples`, `pattern_laws`, `generators`) |
+| `cargo test -p ludwie-server` | the session, HTTP and MCP tests |
+| `cargo test -p ludwie-cli` | the binary end to end, and the `connect` unit test |
+| `cargo test -p ludwie-packs` | the packs' unit tests and the offline pack test |
+| `cargo test -p ludwie-packs -- --ignored` | the network test: real downloads |
+| `cargo test -p ludwie-decode` | the decoder |
+| `cargo test -p ludwie-macos` | on a Mac, the files read from an "open documents" event as the Finder sends it |
+| `LUDWIE_INTENT_MODEL=PATH cargo test -p ludwie-intent -- --nocapture` | the command palette's search: word pieces, the model's file, the index, the ranking; and, with `PATH` the model (ludwie's own file of it, `potion-base-8M.clde` in ludwie's cache once the palette has been used, or a folder holding Model2Vec's `model.safetensors` and `vocab.txt`), the evals: the phrasings people use for each action, one set the ranking was tuned on and two held out, and the ways people ask to go back to a change among a song's history (`tests/history.rs`), with phrasings held out that share few words with it; each phrasing missed said |
+| `LUDWIE_NEEDLE_MODEL=PATH LUDWIE_NEEDLE_ADAPTERS=crates/ludwie-intent/data/needle-adapters.safetensors cargo test --release -p ludwie-intent --test asks --test needle -- --nocapture` | the request model ([0014](../design/0014-request-model.md)), with `PATH` Needle 3's `needle3.cact` (in ludwie's cache once the palette has read a request with it): ludwie's step of it against needle-core's, a request read after another as on a fresh model, and the taught model on every example, alone and after the readings, and on requests that ask no change; `LUDWIE_NEEDLE_SET=later` reads the newest examples only |
+| `LUDWIE_WHISTLE_CLIPS=DIR cargo test --release -p ludwie-session --test hearing -- --nocapture` | what is said to the palette, heard as the palette hears it ([0015](../design/0015-spoken-requests.md)): every WAV file in `DIR` beside the words said in it (`<name>.txt`, empty for silence), each heard and its words put right, and the words missed counted, at most one in five. The speech model comes from ludwie's cache (`LUDWIE_HOME`), and downloads there when it is not in it |
+| `cargo test -p ludwie-ui` | the studio's tests: the native player, the mock, the script editor's highlighting and error lines, numeral labels |
 | `cargo test -p earshot` | earshot's fast parity checks, no models |
 | `cargo test -p earshot --release -- --ignored --nocapture` | earshot's model parity checks (downloads the models) |
 | `cargo +nightly fuzz run script` | a fuzz target, from `fuzz/` |
-| `cargo bench -p claudius` | the benchmarks |
+| `cargo bench -p ludwie` | the benchmarks |
 | `cargo xtask perf [--base REV]` | the instructions each of the engine's main steps takes (with Valgrind, on Linux); on a Mac, their wall times |
 
 ## What each kind protects
@@ -45,7 +45,7 @@ One kind at a time:
 ### Unit tests
 
 Every crate keeps small tests next to its code: the mini-notation parser in `pattern/mini.rs` (sequences, alternation,
-weights, euclid, readable errors), velocity crossfades keeping constant power in `claudius-packs/src/model.rs`, name
+weights, euclid, readable errors), velocity crossfades keeping constant power in `ludwie-packs/src/model.rs`, name
 resolution with banks and aliases in `resolve.rs`, SFZ inheritance, Strudel maps, WAV to FLAC being lossless,
 `connect` editing a config file without losing other servers and refusing broken JSON, the decoder reading WAV at its
 own rate and explaining what it cannot read. They pin down the behaviour of one function, so a failure points at it.
@@ -78,7 +78,7 @@ The script language:
   pattern-built song does the same;
 - pattern tracks play in their sections with exact note counts per sound, voiced in range, with the right roles;
 - edits on a generated song do what they say, and a change of mode moves the progression's numerals;
-- every example in the script reference (`script_reference.md`, which `claudius reference` prints and assistants
+- every example in the script reference (`script_reference.md`, which `ludwie reference` prints and assistants
   read) runs;
 - sampled instruments and drum machines resolve and render, when packs are installed (skipped otherwise);
 - **the sandbox**: dense patterns, deep nesting, long strings, huge repeats and euclids, infinite loops, `import`,
@@ -117,7 +117,7 @@ which is committed so the case keeps running.
 
 A snapshot (with insta) of what each genre's generator writes for seed 42: tempo, key and swing, the progressions, every
 section with its flags and layers, every drum variant as a step string, every part, the mix of every track. Numbers are
-rounded, so floating-point differences between platforms cannot fail it, and the test points `CLAUDIUS_PACKS` at an
+rounded, so floating-point differences between platforms cannot fail it, and the test points `LUDWIE_PACKS` at an
 empty folder, so the snapshots describe the generators and not what is installed. A second test checks that the same
 seed gives the same blueprint and the same project.
 
@@ -125,14 +125,14 @@ Any change to theory, genre profiles or the composer shows up here as a diff a r
 moved", "trap's progression changed". When the change is intended:
 
 ```sh
-cargo test -p claudius --test generators     # fails and writes tests/snapshots/*.snap.new
+cargo test -p ludwie --test generators     # fails and writes tests/snapshots/*.snap.new
 cargo insta review                           # shows each diff; accept the intended ones
 ```
 
 (`cargo install cargo-insta` provides the command.) Commit the updated `.snap` files with the change, and say in the
 pull request how the music changed.
 
-### `crates/claudius-server/tests/session.rs`
+### `crates/ludwie-server/tests/session.rs`
 
 - a session makes a song, settles with a render over 60 s long and a verdict over 50, takes a script (tempo and solo),
   refuses a bad progression, and undoes and redoes back to the right tempo;
@@ -144,20 +144,20 @@ pull request how the music changed.
   script;
 - two saves asked for while the new song's render runs wait for it, then write the whole folder, each track's stem only
   into the one that asked, and no part of a file left behind;
-- the studio's accent and ghost thresholds (`claudius_api::{ACCENT, GHOST}`) equal the engine's step-string ones.
+- the studio's accent and ghost thresholds (`ludwie_api::{ACCENT, GHOST}`) equal the engine's step-string ones.
 
 These tests run real renders with the library and the ears off, so they take tens of seconds.
 
-### `crates/claudius-cli/tests/cli.rs`
+### `crates/ludwie-cli/tests/cli.rs`
 
-The `claudius` binary as people and assistants run it, with `CLAUDIUS_PACKS` pointed at an empty folder so the result
+The `ludwie` binary as people and assistants run it, with `LUDWIE_PACKS` pointed at an empty folder so the result
 is the same on every machine: the help names the commands, `genres` and `reference` print, a script from stdin prints
 its song, a broken script fails with its reason on stderr, `connect print` prints valid JSON, `make` writes a song
 folder with a verdict over 50, and MCP over stdio initialises, lists tools, runs a script and reads the song back.
 
 ### Packs, the decoder and earshot
 
-`claudius-packs/tests/offline.rs` builds a pack of sine waves by hand (two velocity layers at two pitches, a drum with
+`ludwie-packs/tests/offline.rs` builds a pack of sine waves by hand (two velocity layers at two pitches, a drum with
 two variants), installs nothing from the network, and checks resolution, layer selection, pitch, variants and
 credits. A unit test in `install.rs`, `pack_names_stay_inside_the_packs_folder`, holds `remove` to plain pack names.
 `tests/network.rs` is ignored by default: it installs `tr707` and a Strudel map into a temporary folder and plays
@@ -194,14 +194,14 @@ fuzzing finds the gaps first.
 
 ## Benchmarks
 
-`crates/claudius/benches/engine.rs` (criterion) times generating and arranging a house song, rendering 8 bars,
+`crates/ludwie/benches/engine.rs` (criterion) times generating and arranging a house song, rendering 8 bars,
 querying a dense pattern for 64 bars, running a script edit and printing a song. Results go to `target/criterion`,
 with comparisons against the previous run. CI checks that the benchmarks build.
 
 ### Performance tests
 
 A clock on a shared CI machine wanders by a tenth from one run to the next, too much to tell a slower change from a
-busier machine, so CI counts instructions instead. `crates/claudius/examples/perf.rs` holds the workloads, each one of
+busier machine, so CI counts instructions instead. `crates/ludwie/examples/perf.rs` holds the workloads, each one of
 the engine's main steps on fixed input: generating a house song and a layered alternative hip hop one, arranging a
 song, rendering four bars, judging them, a script edit and printing the song, encoding eight seconds as MP3 and
 decoding them, a scratch, and the harmonic-percussive split a remix makes. `cargo xtask perf` runs each under
@@ -229,9 +229,9 @@ out by a condition of its own: one that failed, was cancelled, or never ran beca
 
 ## Tests and the machine they run on
 
-Installed packs, Apple Loops and models change what claudius does, so the tests decide what they see:
+Installed packs, Apple Loops and models change what ludwie does, so the tests decide what they see:
 
-- generator snapshots and the CLI tests point `CLAUDIUS_PACKS` at an empty folder;
+- generator snapshots and the CLI tests point `LUDWIE_PACKS` at an empty folder;
 - tests that need packs skip without them (`sampled_instruments_and_drum_machines`, `js packs` examples);
 - the engine's tests pass no Apple Loops library to `generate`, and the session tests run with `library: false`;
 - no test loads earshot's models except earshot's ignored parity checks.

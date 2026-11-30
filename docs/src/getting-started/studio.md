@@ -1,14 +1,14 @@
 # The studio
 
 ```sh
-claudius studio
+ludwie studio
 ```
 
-opens the studio in its own window. `claudius serve` runs the same studio in your browser at
+opens the studio in its own window. `ludwie serve` runs the same studio in your browser at
 <http://127.0.0.1:7878>. Both are views of one session: you can have the window, a browser tab and an assistant
 working on the same song at once, and each sees the others' changes as they happen.
 
-Every change is rendered and judged in the background. The right end of the toolbar says what claudius is doing
+Every change is rendered and judged in the background. The right end of the toolbar says what ludwie is doing
 (**Rendering**, with how far it has got, and Cancel for a job that can stop), or whether what plays is the song as it
 is now: **Up to date**, or **Changes not rendered yet** with a **Render** button. The score badge updates when the new
 verdict arrives, a few seconds later.
@@ -21,11 +21,11 @@ once whether to send anonymous usage statistics, which stay off unless you say y
 The tour never blocks the studio. **Skip the tour** or Esc ends it for good, and **?** in the bottom right corner,
 **Take the tour**, starts it again.
 
-The first time it starts, claudius downloads its listening models (about 0.9 GB) in the background; the verdict
+The first time it starts, ludwie downloads its listening models (about 0.9 GB) in the background; the verdict
 judges with meters and music theory until they are ready, and the log says when they are. The first time it remakes
 or samples a recording, it downloads the nets that separate a recording's vocals, drums and bass (about 160 MB). If the default sample
 packs are not installed, the studio says so and offers **Download the packs** (a 3.2 GB download): until then, the
-sampled instruments are synthesized. Packs installed before claudius gained instruments in them (a later claudius adds
+sampled instruments are synthesized. Packs installed before ludwie gained instruments in them (a later ludwie adds
 some) lack those instruments, and the studio offers **Download the instruments**, which fetches only them. The
 **Sounds** tab lists every pack, with a button for each one that is not installed, or lacks instruments.
 
@@ -67,34 +67,34 @@ vocals into the song** puts its best sung phrases into the song that is open
 ([Sampling a song's vocals](../guide/samples.md#sampling-a-songs-vocals)), **Put the song's drums in its groove**
 puts the open song's drum lanes in the feel of the recording's drums
 ([Grooves](../cookbook/drum-machine.md#a-groove-from-a-record)), and **See what is in it, as it plays** opens a window
-of what claudius hears in it and changes nothing. A choice that needs an open song, or one with drums, says so.
-While claudius works on the file, the dialog says what it is doing (taking it apart into its voice, drums, bass and
+of what ludwie hears in it and changes nothing. A choice that needs an open song, or one with drums, says so.
+While ludwie works on the file, the dialog says what it is doing (taking it apart into its voice, drums, bass and
 the rest, listening to it, sampling its voice, remaking it), with how far it has got when it knows, and so does the
 line at the top right. What changed the song closes the dialog when it is done: the song shows with its new tracks
 (`vox1`, `vox2` ... for sampled phrases), the toast says what came of it in a line ("sampled 2 phrases of song.mp3
 into the song: vox1, vox2"), the render it starts is on the line at the top, and the dialog keeps the whole answer
-for when you open it again, as the **Log** tab does. A file claudius could not use leaves the dialog open with the
+for when you open it again, as the **Log** tab does. A file ludwie could not use leaves the dialog open with the
 answer in it. **Cancel**, or closing the dialog, while it remakes, flips or rebuilds a recording stops it after the
 step under way, and the song stays as it was.
 
-**What claudius hears** in a recording, the window **See what is in it** opens, shows its tempo (and whether it keeps
-one, or moves with the band), its key and how sure claudius is of it, its feel (straight or swung), its length and its
+**What ludwie hears** in a recording, the window **See what is in it** opens, shows its tempo (and whether it keeps
+one, or moves with the band), its key and how sure ludwie is of it, its feel (straight or swung), its length and its
 loudness. Under them is its form: each section a block as long as it plays, in its kind's colour, brighter the more
 energy it has, with the chord of each bar under it as long as the chord lasts. Play plays the recording, and the
 playhead goes through the form, the section and the chord playing are written large above it, and the chord after it
 beside them; a press or a drag on the form plays from there. With the ears, **Voice**, **Drums**, **Bass** and **The
-rest** play the parts claudius took it apart into alone, so that you hear what it heard in each, and **All of it**
+rest** play the parts ludwie took it apart into alone, so that you hear what it heard in each, and **All of it**
 plays it whole again; the song pauses while the recording plays. **Its beat** is how often its kick, snare and hats
 strike each sixteenth of a bar, **Its bass** how its bass plays, and **Its chords** its progressions in its key.
 **Make a song like it** makes a new song in the genre beside it on its tempo, key, chords, form and swing, and none
 of its sound; **Its tempo** gives the open song its tempo, and **Its key and chords** its key and progressions;
-**Copy it as text** copies what claudius heard in words, for a note or an assistant. claudius keeps the recording, and
+**Copy it as text** copies what ludwie heard in words, for a note or an assistant. ludwie keeps the recording, and
 its parts, to play until it listens to another. The demo plays the file you chose, as it is, without its parts.
 **Open** opens a song you saved: choose the `blueprint.json` in its folder,
 or a `.rhai` script. The studio reads the file on its own computer, in a browser too, and nothing of it is kept but
-the song it opens. It also opens a project the demo saved, a `.claudius` file (or the `.zip` an earlier demo saved):
-claudius unpacks it into a song folder of its own
-([Carrying on in claudius](#carrying-on-in-claudius)).
+the song it opens. It also opens a project the demo saved, a `.ludwie` file (or the `.zip` an earlier demo saved):
+ludwie unpacks it into a song folder of its own
+([Carrying on in ludwie](#carrying-on-in-ludwie)).
 
 ## The panels
 
@@ -221,25 +221,25 @@ half its tempo or less, two of its bars become one, each chord and each of its m
 the song keeps its length and its pace (where a chord holds a bar, each section plays its chords half as many times);
 at twice its tempo or more, each bar becomes two. It is one change: **Undo** brings the song back in its genre, and
 another seed is another take of it. Assistants do the same with `change_genre`, and the command line with
-[`claudius change-genre`](../guide/cli.md#claudius-change-genre).
+[`ludwie change-genre`](../guide/cli.md#ludwie-change-genre).
 
 **Save**, after **Open**, hands you the song. In a browser it
-downloads it: the demo (where it is **Download**) as a FLAC file, lossless at about half a WAV's size, and a claudius
-as an MP3, which also saves the song's folder on the computer claudius runs on. In the app it saves the folder, under
-`~/Music/claudius`, and shows it. When the song changed since its last render, the download waits for the new render.
+downloads it: the demo (where it is **Download**) as a FLAC file, lossless at about half a WAV's size, and a ludwie
+as an MP3, which also saves the song's folder on the computer ludwie runs on. In the app it saves the folder, under
+`~/Music/ludwie`, and shows it. When the song changed since its last render, the download waits for the new render.
 The **Export** menu downloads the song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis
 ([Exporting](../guide/export.md)), and renders each track on its own as a WAV (stems): the app asks where to save the
 file, and a browser downloads it. In the demo it offers WAV,
 AIFF, FLAC, MP3 and Opus, which the demo's engine writes in the page; AAC and Apple Lossless need the system's
-encoder, and Ogg Vorbis a library the demo leaves out. **Project file (.claudius)** is the song itself, one file to
-carry on with in claudius anywhere or to send to someone ([Carrying on in claudius](#carrying-on-in-claudius)): the
+encoder, and Ogg Vorbis a library the demo leaves out. **Project file (.ludwie)** is the song itself, one file to
+carry on with in ludwie anywhere or to send to someone ([Carrying on in ludwie](#carrying-on-in-ludwie)): the
 app asks where to save it, and a browser downloads it. **Publish…**, at its foot, checks the
 song as stores do and writes what a distributor takes ([Publishing](../guide/publish.md)).
 
 **Record**, the red button after the loop button, records a [take](../guide/samples.md#takes) from a microphone or
-an audio interface, in the studio app, in the browser studio that `claudius serve` serves and in the demo, which
+an audio interface, in the studio app, in the browser studio that `ludwie serve` serves and in the demo, which
 keeps it in the page with the song (and in the project it saves). The **+** after it opens **Add a recording**: a song
-or a sound of your own, chosen or dropped anywhere on the studio. claudius listens to it first and shows its tempo, key,
+or a sound of your own, chosen or dropped anywhere on the studio. ludwie listens to it first and shows its tempo, key,
 sections and the phrases its voice sings; then it goes in whole as a track that you trim and put effects on, or as its
 sung phrases (heard and picked first), a passage, chops or a stab, in the sections you choose
 ([Takes](../guide/samples.md#takes), [What the window hears first](../guide/samples.md#what-the-window-hears-first)).
@@ -254,18 +254,18 @@ keys and a turntable with the song's sounds there, and sends the takes played on
   ([Drums played on pads](../guide/samples.md#drums-played-on-pads)).
 - **Recording.** The song plays from the count-in, and the take records from the section's first downbeat until you
   press Stop or the song ends. Then the take waits: **Play it back** plays it in the song, from a bar before it,
-  **Record again** records it over, and **Keep it** sends it to claudius, which plays it once from that section, mixed
+  **Record again** records it over, and **Keep it** sends it to ludwie, which plays it once from that section, mixed
   like any other track.
 - **For an assistant.** When an assistant asks you for a take, the Record window opens set up for it, with a line
-  saying what to record. **Send it** sends the take to claudius and to the assistant, and **Not now** tells the
+  saying what to record. **Send it** sends the take to ludwie and to the assistant, and **Not now** tells the
   assistant you will not record it ([A take an assistant asks for](../guide/samples.md#a-take-an-assistant-asks-for)).
-- **Checking your pitch.** **Check my pitch** plays six short phrases for you to sing back, one at a time. claudius
+- **Checking your pitch.** **Check my pitch** plays six short phrases for you to sing back, one at a time. ludwie
   learns from it how you sing, shows your voice under the button, and tunes your takes so
   ([Checking your pitch](../guide/voice.md#checking-your-pitch)). An assistant can ask for one too, and the window
   opens for it.
 - **Monitoring.** Wear headphones, or the microphone records the song too. The studio does not play the input back,
   so to hear yourself without delay, use your interface's direct monitoring.
-- **Timing.** Press **Measure** next to Latency once for each setup: claudius plays eight clicks, listens for them
+- **Timing.** Press **Measure** next to Latency once for each setup: ludwie plays eight clicks, listens for them
   and sets the latency from how late they come back, so that takes land in time. Turn the speakers up a little, or
   hold the headphones to the microphone, while it listens. A laptop's own speakers and microphone, for one, are
   late by more than they report: on a MacBook Pro, 45 ms. A MIDI keyboard has a Latency of its own, set by hand.
@@ -285,7 +285,7 @@ Some of what the critic hears needs one change, not a search for it, and the ver
 **Quick fix** beside it, and first in the **Improve** menu:
 
 - **A recording off the song's time.** "'sample' keeps a tempo of its own, about 140 BPM, against the song's 145":
-  claudius stretches a loop from the tempo it was said to keep to the song's, and this one keeps another. The fix
+  ludwie stretches a loop from the tempo it was said to keep to the song's, and this one keeps another. The fix
   says it keeps that one (here 140), so that it is stretched from there to 145, and keeps its length in bars.
 - **A track mixed far from its level.** "pad is 4.0 dB quieter than the pad level: the rest covers it": the fix moves
   it to where its genre mixes it, 6 dB at most at once.
@@ -336,42 +336,42 @@ mix setting stays. A swap is an edit like any other: the song's script says it a
 assistant swaps a sound with
 [`swap_sound`](../guide/mcp.md).
 
-## Carrying on in claudius
+## Carrying on in ludwie
 
-A song begun in the [demo](https://claudius.devlato.com/studio/?mock) goes on in claudius. The demo's **Export** menu
-downloads it as a **Project file (.claudius)**, named after the song: a zip of its `blueprint.json` and `song.rhai`,
+A song begun in the [demo](https://ludwie.com/studio/?mock) goes on in ludwie. The demo's **Export** menu
+downloads it as a **Project file (.ludwie)**, named after the song: a zip of its `blueprint.json` and `song.rhai`,
 and under `samples/` every sample
 it plays, cut from the free libraries' recordings, with the recording it came from beside each (its page, who made it
 and its licence) in a `.json`, and their credits in `credits.txt`. A sample is kept as 24-bit FLAC, and a drum hit as
 the 32-bit WAV the demo cut it as, so nothing of them is lost. What you gave in **Publish…** goes with it too, once
 you have given anything: the details in `release.json` and the cover beside it, as `artwork.jpg` or `artwork.png`.
 
-[Install claudius](install.md), then double-click the file, **Open** it in the studio, or have an assistant `open` it:
-the installed app is the one to open a `.claudius` file, in the Finder, in Explorer, and on a Linux desktop the .deb or
-the .rpm installed it on, whose file manager shows a project that carries a cover by its cover. claudius unpacks
-it into a song folder of its own under `~/Music/claudius`, named after the file, and opens the song there, playing
+[Install ludwie](install.md), then double-click the file, **Open** it in the studio, or have an assistant `open` it:
+the installed app is the one to open a `.ludwie` file, in the Finder, in Explorer, and on a Linux desktop the .deb or
+the .rpm installed it on, whose file manager shows a project that carries a cover by its cover. ludwie unpacks
+it into a song folder of its own under `~/Music/ludwie`, named after the file, and opens the song there, playing
 the samples the file brought, and with the release it carries in Publish. From then on it is a song like any other: it
 saves into that folder, and credits the
 recordings it plays in the folder's `credits.txt`
 ([Where they go, and credits](../guide/online-samples.md#where-they-go-and-credits)). A zip with a file that would
 land outside its folder is not opened, nor one that would unpack to more than 2 GB or 10,000 files.
 
-The app saves a song the same way: **Export**, then **Project file (.claudius)**, and choose where. The file holds the
+The app saves a song the same way: **Export**, then **Project file (.ludwie)**, and choose where. The file holds the
 song, every recording it plays (its takes, the recordings it sampled with their credits, your own samples) and what
 you gave in Publish, so it opens the same on another computer. On a Mac the Finder shows a project the app saved by the
-cover you gave in Publish, as its icon, and by its name without `.claudius`. Two kinds of sound stay out of it, as their licences
-ask: Apple loops, which Apple lets songs use but not hand on as files, and the sounds of claudius's packs, which
-claudius finds in the packs installed where it is opened. claudius says when a song plays any, since a computer
+cover you gave in Publish, as its icon, and by its name without `.ludwie`. Two kinds of sound stay out of it, as their licences
+ask: Apple loops, which Apple lets songs use but not hand on as files, and the sounds of ludwie's packs, which
+ludwie finds in the packs installed where it is opened. ludwie says when a song plays any, since a computer
 without them plays the song without those sounds. The file holds the recordings themselves, so share it as you would
-share them. `claudius export SONG -f project` writes one from a song folder, and an assistant asks `export` for
+share them. `ludwie export SONG -f project` writes one from a song folder, and an assistant asks `export` for
 `project`.
 
 The file is a zip by a name of its own so that a browser keeps it whole: Safari unpacks a `.zip` it downloads into a
-folder. claudius opens the `.zip` projects earlier demos saved all the same, and a project's folder zipped again, as
+folder. ludwie opens the `.zip` projects earlier demos saved all the same, and a project's folder zipped again, as
 Finder or Explorer zips one. A folder Safari unpacked opens too: choose the `blueprint.json` in it, and the studio app
 brings the samples beside it along, as the file would have.
 
-The demo opens its projects too: **Open**, then **Choose a file...** and the `.claudius` file, and the song is open in the page
+The demo opens its projects too: **Open**, then **Choose a file...** and the `.ludwie` file, and the song is open in the page
 again with the samples and takes it plays, each crediting the recording it came from, so that you can carry on where
 you left off without installing anything. The page keeps nothing once it is closed, so download the project again
 when you have changed the song. A project that holds no `blueprint.json`, or plays a file it does not hold, is not
@@ -392,8 +392,8 @@ more when you click it. Buttons and menu items say what they do when you point a
 **Look**, **Check for updates** and **Update automatically** and the switch for anonymous usage statistics (in the
 app), the documentation, and a form to report a problem.
 
-**Send feedback…** (or "feedback" in the command palette) opens a window to tell the people who make claudius what
-works, what doesn't and what you wish it did, in your words, with your email if you'd like an answer. claudius'
+**Send feedback…** (or "feedback" in the command palette) opens a window to tell the people who make ludwie what
+works, what doesn't and what you wish it did, in your words, with your email if you'd like an answer. ludwie's
 version, your system and the song's genre go with it unless you untick them, and nothing else
 ([what is kept](../guide/privacy.md#feedback)). An assistant can pass something on for you too, once you say yes.
 
@@ -406,29 +406,29 @@ readable on every panel, at least 4.5:1, and every track and section keeps its c
 look of your own or one someone shared, and **Copy this look as a theme** writes out the look you wear to make one from
 ([Themes](../guide/themes.md)). When a new release has been downloaded, a bar under the toolbar offers **Restart to
 update** ([Updates](../guide/updates.md)). Connect an assistant lists Claude Desktop, Claude Code, Cursor and Codex, says which are connected,
-and connects one with a click, the way `claudius connect` does ([Working with an assistant](assistants.md)). The
+and connects one with a click, the way `ludwie connect` does ([Working with an assistant](assistants.md)). The
 assistant then makes and edits the song open here, and you hear every change.
 
 ### Talking to your assistant from the studio
 
-An assistant connected to claudius can listen for what you write in the studio: ask it to ("wait for my messages in
-the claudius chat"). While it listens, the status bar says so ("● Claude Code is listening"), and a click there
+An assistant connected to ludwie can listen for what you write in the studio: ask it to ("wait for my messages in
+the ludwie chat"). While it listens, the status bar says so ("● Claude Code is listening"), and a click there
 opens the **Chat** window: write, Enter sends (Shift+Enter starts a new line), and its answers come in below, each
 saying which of your messages it answers. The window opens by itself when the assistant writes, and the app notifies
 you when its window is not in front. With no assistant listening, the field says how to have one listen. The chat is
-kept between runs in claudius's settings folder (`chat.jsonl`, beside your voice) until **Clear the chat** clears it.
+kept between runs in ludwie's settings folder (`chat.jsonl`, beside your voice) until **Clear the chat** clears it.
 
 The assistant listens with the `wait_for_message` tool, which waits until you write (or a minute passes, when it
 calls it again), and answers with `send_message`; each message has a higher id than the one before, a cleared chat's
 too, so neither of you misses one or reads them out of order ([the MCP tools](../guide/mcp.md#the-tools)).
 
-Or have claudius start one: **chat** in the status bar, or **Chat with an assistant** in the command palette, opens
-the window, which offers **Claude Code**, **Gemini CLI** and **Codex** while no assistant listens. claudius runs the one you pick on this computer and talks to it over the
+Or have ludwie start one: **chat** in the status bar, or **Chat with an assistant** in the command palette, opens
+the window, which offers **Claude Code**, **Gemini CLI** and **Codex** while no assistant listens. ludwie runs the one you pick on this computer and talks to it over the
 [Agent Client Protocol](https://agentclientprotocol.com). It comes through `npx`, which needs Node.js, and has to be
 signed in, as it is once you have used it on its own. What you write is its prompt, and its answer comes in
-as it writes it, with a line for each tool it uses. It works in your songs folder with claudius's tools and may use
+as it writes it, with a line for each tool it uses. It works in your songs folder with ludwie's tools and may use
 nothing else: a permission it asks for anything else is refused, and the chat says so. **Stop** at the top of the
-window stops it. A claudius others reach, with `--public` or a token, starts none
+window stops it. A ludwie others reach, with `--public` or a token, starts none
 ([security](../engineering/security.md#the-chats-agents)).
 
 ## Finding an action
@@ -452,11 +452,11 @@ track made louder, a key change, a section added.
 
 The palette also does what you ask of the song, in plain words: "more reverb on the snare", "lets increase overload
 for guitar track to 95%", "swap all toms for snares", "cut the guitar from 1:02", "undo the last 5 changes", "mute
-everything except the vocals", "make it 128", "put it in D minor". What claudius read your words to ask comes first,
+everything except the vocals", "make it 128", "put it in D minor". What ludwie read your words to ask comes first,
 under **What your words ask**, as a button that says what it changes from what to what: "Increase guitar's drive from
 20% to 95%". Nothing changes until you pick one. When your words could mean more than one thing (two toms for "the
 tom"), each reading is a button of its own. Pick one with the arrows and Enter, or click it, and undo takes it back in
-one step, however many tracks it changed. Words that ask nothing claudius can do, or name nothing in the song, find
+one step, however many tracks it changed. Words that ask nothing ludwie can do, or name nothing in the song, find
 actions as before.
 
 It reads requests to change a track's volume, drive, reverb, delay or pan, by an amount ("by 3 dB"), to a value ("to
@@ -472,11 +472,11 @@ key is it in", "what tempo is it at", "how long is the song", "how many tracks a
 loudest". An answer changes nothing: Enter on it closes the palette. A question that says something is too much or
 too little ("is the bass too loud?") comes with the change it asks for, as a button under it.
 
-Words claudius cannot make out ("bring the choir in again") go to a second small model on your computer, Cactus's
-Needle 3, which claudius has taught to read requests. While it reads, about half a second,
+Words ludwie cannot make out ("bring the choir in again") go to a second small model on your computer, Cactus's
+Needle 3, which ludwie has taught to read requests. While it reads, about half a second,
 the palette says **Reading your words…**. What it reads is a button like any other, which says it was the small model's
 reading when you point at it, and nothing changes until you pick it. When it cannot tell what you ask, it offers
-nothing. It is 35 MB, which claudius downloads from Hugging Face the first time it is needed. It reads in the app, and
+nothing. It is 35 MB, which ludwie downloads from Hugging Face the first time it is needed. It reads in the app, and
 not yet in the demo in the browser.
 
 ### Saying it
@@ -486,15 +486,15 @@ changes", "turn the bass down by three decibels". The palette listens until you 
 field, read as if you had typed them, with the buttons they find. Nothing changes until you pick one. Click the
 microphone again to stop it sooner, and if it heard you wrong, type over what it heard.
 
-claudius hears English, on your computer, with Cactus's Whistle, 17 MB, which it downloads from Hugging Face the first
-time you speak. What you say is heard there and kept nowhere. A word it hears near one claudius knows is taken as that
-one: "undu" as undo, "the base" as the bass when the song has one. The first time, the system asks whether claudius may
+ludwie hears English, on your computer, with Cactus's Whistle, 17 MB, which it downloads from Hugging Face the first
+time you speak. What you say is heard there and kept nowhere. A word it hears near one ludwie knows is taken as that
+one: "undu" as undo, "the base" as the bass when the song has one. The first time, the system asks whether ludwie may
 use the microphone, and if the palette hears nothing at all, allow it in the system's privacy settings. The microphone
-is there in the app and in the web studio a claudius serves, not in the demo on the website.
+is there in the app and in the web studio a ludwie serves, not in the demo on the website.
 
 Names are found at once. What your words mean is found by a small model that runs on your computer, on any processor
-and without a graphics card, in a fraction of a millisecond: Model2Vec's potion-base-8M, 8 MB as claudius keeps it,
-which claudius downloads from Hugging Face the first time you type in the palette (the demo fetches it from the site).
+and without a graphics card, in a fraction of a millisecond: Model2Vec's potion-base-8M, 8 MB as ludwie keeps it,
+which ludwie downloads from Hugging Face the first time you type in the palette (the demo fetches it from the site).
 Until it is there, and without a network, the palette finds actions by name and reads requests by their words, and says
 so in its last line. An action
 found by what your words mean, rather than by its name, says so when you point at it. What you type in the palette
@@ -566,5 +566,5 @@ seconds, says nothing, and a job that follows another (the render after Improve)
 
 ## When something does not work
 
-`claudius doctor` checks the installation. If the studio window opens but stays empty, the engine may not have
-started: `claudius serve` prints why. [Troubleshooting](../guide/troubleshooting.md) has more.
+`ludwie doctor` checks the installation. If the studio window opens but stays empty, the engine may not have
+started: `ludwie serve` prints why. [Troubleshooting](../guide/troubleshooting.md) has more.

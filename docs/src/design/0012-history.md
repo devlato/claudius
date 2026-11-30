@@ -22,7 +22,7 @@ fine enough that two people's changes to different things do not collide.
 
 ## Decision
 
-`claudius_session::history` keeps every change made to the song as an operation in a log that only grows, beside the
+`ludwie_session::history` keeps every change made to the song as an operation in a log that only grows, beside the
 undo and redo stacks, in both the server's session and the browser's demo:
 
 - **An operation** has an id (the session's own random id and its Lamport time), the operations it was made on, when
@@ -54,7 +54,7 @@ undo and redo stacks, in both the server's session and the browser's demo:
   actions.
 - A CRDT has what it needs from the log: ids every replica can order, the operations each change was made on, and
   changes at the grain of a setting. Merging two replicas' logs is still to come. Most paths merge as registers, last
-  writer wins. The order of a list and a list changed by place need a sequence of their own, and claudius's lists of
+  writer wins. The order of a list and a list changed by place need a sequence of their own, and ludwie's lists of
   named things already have the names it would hold.
 - The log costs memory and disk: a new song's operation holds the whole song, and opening another holds both. A
   song's own log, as a folder keeps it, starts at the operation that began the song.

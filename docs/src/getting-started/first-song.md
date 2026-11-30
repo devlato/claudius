@@ -1,41 +1,41 @@
 # Your first song
 
 This page takes you from a fresh install to a song you made and changed yourself, in about ten minutes. It assumes
-you have followed [Install](install.md) and have the `claudius` command.
+you have followed [Install](install.md) and have the `ludwie` command.
 
 ## Check the installation
 
 ```sh
-claudius doctor
+ludwie doctor
 ```
 
 ```text
-claudius 0.1.0 (macos aarch64)
-  ok  web studio      ~/.local/share/claudius/web
-  ok  sample packs    22 default packs (1.6 GB) in ~/Library/Application Support/claudius/packs
+ludwie 0.1.0 (macos aarch64)
+  ok  web studio      ~/.local/share/ludwie/web
+  ok  sample packs    22 default packs (1.6 GB) in ~/Library/Application Support/ludwie/packs
   ok  ears            models in ~/.cache/earshot-rs
   ok  Apple Loops     14096 loops and samples
-  ok  ffmpeg          9.0.2 (reads the formats claudius cannot)
+  ok  ffmpeg          9.0.2 (reads the formats ludwie cannot)
   ok  port 7878       free
-  ..  Claude Desktop  not connected: `claudius connect claude-desktop`
-  ..  Cursor          not connected: `claudius connect cursor`
-  ..  statistics      off (`claudius telemetry` explains them)
+  ..  Claude Desktop  not connected: `ludwie connect claude-desktop`
+  ..  Cursor          not connected: `ludwie connect cursor`
+  ..  statistics      off (`ludwie telemetry` explains them)
 
-Everything claudius needs is here.
+Everything ludwie needs is here.
 ```
 
 Two things matter for this page: the **sample packs** (recorded instruments and drum machines) and the **ears** (the
-listening models the critic uses). If either is missing, `claudius setup` downloads them: about 3.2 GB of packs (1.6 GB
-once unpacked) and 1.1 GB of models, once. Apple Loops are optional (claudius uses them when GarageBand or Logic
-content is installed), and so is ffmpeg, which reads the few audio formats claudius cannot read itself.
+listening models the critic uses). If either is missing, `ludwie setup` downloads them: about 3.2 GB of packs (1.6 GB
+once unpacked) and 1.1 GB of models, once. Apple Loops are optional (ludwie uses them when GarageBand or Logic
+content is installed), and so is ffmpeg, which reads the few audio formats ludwie cannot read itself.
 
 ## Make a song
 
 ```sh
-claudius make --genre house --seed 9
+ludwie make --genre house --seed 9
 ```
 
-claudius composes a song in the style, arranges it, renders it with real sounds, mixes and masters it, and judges
+ludwie composes a song in the style, arranges it, renders it with real sounds, mixes and masters it, and judges
 the result. On this machine it printed:
 
 ```text
@@ -68,7 +68,7 @@ Open `out/house-crimson-tide-9/song.mp3` and listen. Reading the summary while i
   hats, a sampled FM piano for the chords and a string section for the pad, synthesizers for bass, lead and
   arpeggio, and the transition effects at the end.
 - **master**: how loud the finished song is, in LUFS (the loudness measure streaming services use), and its highest
-  peak. claudius masters a song to the loudness its style usually has.
+  peak. ludwie masters a song to the loudness its style usually has.
 - **ears** and **sounds like**: what the listening models hear. The first reading is how clearly the song sounds like
   house next to the style it is most often taken for, here techno (2.5 is a plausible reading, 3 a strong one); the
   second compares "professionally mixed" with the closest of six typical flaws. `p_real` is the models' guess that
@@ -98,7 +98,7 @@ It slows the song down a little, plays the chords on a sampled grand piano inste
 back and into more reverb, and makes the drop 32 bars long. Run it on the song:
 
 ```sh
-claudius script edit.rhai --on out/house-crimson-tide-9
+ludwie script edit.rhai --on out/house-crimson-tide-9
 ```
 
 ```text
@@ -129,7 +129,7 @@ Every song can be written as a script that describes it completely enough to edi
 `song.rhai`. An empty script changes nothing, so this prints the same script for any song:
 
 ```sh
-echo "" | claudius script - --on out/house-crimson-tide-9 --print
+echo "" | ludwie script - --on out/house-crimson-tide-9 --print
 ```
 
 `out/house-crimson-tide-9/song.rhai` starts like this:
@@ -167,7 +167,7 @@ track("keys",  chord("prog").struct("x ~ ~ x ~ ~ x ~").s("epiano").room(0.25));
 form([sec("intro", 8, "drums keys").filter_in(), sec("drop", 16, "*").impact()]);
 ```
 
-and render it with `claudius script beat.rhai`. You hear eight bars of drums with electric piano chords coming into
+and render it with `ludwie script beat.rhai`. You hear eight bars of drums with electric piano chords coming into
 focus as a filter opens on them, then a crash and sixteen bars with an organ bass bouncing between the kicks on the
 root of each chord. Each line is one idea: the style, the tempo and key, the chords, three tracks, and two
 sections.
@@ -176,9 +176,9 @@ sections.
 
 - Never made music before? [How a track is built](../learn/basics/how-a-track-is-built.md) starts a short course that
   ends with a song you understand, line by line.
-- Already make music? [claudius for DAW users](../learn/producers/daw-users.md) maps what you know onto claudius.
+- Already make music? [ludwie for DAW users](../learn/producers/daw-users.md) maps what you know onto ludwie.
 - [The studio](studio.md) is the same engine in a window: an arrangement view, a step sequencer, a mixer and the
   verdict updating as you edit.
-- [Working with an assistant](assistants.md): `claudius connect claude-desktop` (or `claude-code`, `cursor`) lets
+- [Working with an assistant](assistants.md): `ludwie connect claude-desktop` (or `claude-code`, `cursor`) lets
   an assistant make and edit songs while you listen.
 - [The cookbook](../cookbook/four-on-the-floor.md) has complete songs in eight styles.

@@ -1,13 +1,13 @@
 # MCP tools
 
-claudius is an MCP server: an assistant connected to it makes, edits, renders and judges songs with the tools below,
+ludwie is an MCP server: an assistant connected to it makes, edits, renders and judges songs with the tools below,
 on the same session the studio shows. [Working with an assistant](../getting-started/assistants.md) is the short
 version of this page.
 
 There are two ways to reach it:
 
-- **stdio**: the client starts `claudius mcp` and talks to it over stdin and stdout. This is what desktop clients do.
-- **Streamable HTTP**: the client connects to `http://127.0.0.1:7878/mcp` while `claudius studio` or `claudius serve`
+- **stdio**: the client starts `ludwie mcp` and talks to it over stdin and stdout. This is what desktop clients do.
+- **Streamable HTTP**: the client connects to `http://127.0.0.1:7878/mcp` while `ludwie studio` or `ludwie serve`
   runs.
 
 ## Setting up a client
@@ -15,19 +15,19 @@ There are two ways to reach it:
 ### Claude Desktop
 
 ```sh
-claudius connect claude-desktop
+ludwie connect claude-desktop
 ```
 
 This adds an entry to Claude Desktop's configuration, keeps the old file as `claude_desktop_config.json.bak`, and
-asks you to quit and reopen Claude Desktop. `claudius connect claude-desktop --remove` takes it out again. On a Mac,
-the release's `claudius-<version>.mcpb` does it as an extension instead: open it, and Claude Desktop installs it,
-starting the app's program (its **Claudius program** setting).
+asks you to quit and reopen Claude Desktop. `ludwie connect claude-desktop --remove` takes it out again. On a Mac,
+the release's `ludwie-<version>.mcpb` does it as an extension instead: open it, and Claude Desktop installs it,
+starting the app's program (its **ludwie program** setting).
 
 By hand, add this to the configuration file (in Claude Desktop's Settings, Developer, Edit Config opens it), with the
-absolute path of your `claudius` (`which claudius` prints it; Claude Desktop does not see your shell's `PATH`):
+absolute path of your `ludwie` (`which ludwie` prints it; Claude Desktop does not see your shell's `PATH`):
 
 ```json
-{ "mcpServers": { "claudius": { "command": "/Users/you/.local/bin/claudius", "args": ["mcp"] } } }
+{ "mcpServers": { "ludwie": { "command": "/Users/you/.local/bin/ludwie", "args": ["mcp"] } } }
 ```
 
 | system | configuration file |
@@ -41,96 +41,96 @@ Claude Desktop starts its local servers itself, so `--http` is refused for it.
 ### Claude Code
 
 ```sh
-claudius connect claude-code          # runs: claude mcp add --scope user claudius -- /path/to/claudius mcp
-claudius connect claude-code --http   # runs: claude mcp add --scope user --transport http claudius http://127.0.0.1:7878/mcp
+ludwie connect claude-code          # runs: claude mcp add --scope user ludwie -- /path/to/ludwie mcp
+ludwie connect claude-code --http   # runs: claude mcp add --scope user --transport http ludwie http://127.0.0.1:7878/mcp
 ```
 
 The plugin brings the skills along: `claude plugin marketplace add devlato/claudius`, then
-`claude plugin install claudius@claudius`. When the `claude` command is not on your `PATH`, `connect` prints the
-command for you to run where it is. Claude Code's own command does the same, with the `claudius` on your `PATH`:
-`claude mcp add --scope user claudius -- claudius mcp`. Without `--scope user`, Claude Code adds it to the folder you
+`claude plugin install ludwie@ludwie`. When the `claude` command is not on your `PATH`, `connect` prints the
+command for you to run where it is. Claude Code's own command does the same, with the `ludwie` on your `PATH`:
+`claude mcp add --scope user ludwie -- ludwie mcp`. Without `--scope user`, Claude Code adds it to the folder you
 run that in only.
 
 ### Cursor
 
 ```sh
-claudius connect cursor               # "claudius": { "command": "/path/to/claudius", "args": ["mcp"] }
-claudius connect cursor --http        # "claudius": { "url": "http://127.0.0.1:7878/mcp" }
+ludwie connect cursor               # "ludwie": { "command": "/path/to/ludwie", "args": ["mcp"] }
+ludwie connect cursor --http        # "ludwie": { "url": "http://127.0.0.1:7878/mcp" }
 ```
 
 Both edit `mcpServers` in `~/.cursor/mcp.json` and keep a `.bak` copy. A project's `.cursor/mcp.json` takes the same
 entry. Cursor's install link adds it as well, after asking:
-[Add claudius to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=claudius&config=eyJjb21tYW5kIjoiY2xhdWRpdXMiLCJhcmdzIjpbIm1jcCJdfQ==)
-starts the `claudius` on your `PATH`; `claudius connect print` prints a link with its full path.
+[Add ludwie to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=ludwie&config=eyJjb21tYW5kIjoiY2xhdWRpdXMiLCJhcmdzIjpbIm1jcCJdfQ==)
+starts the `ludwie` on your `PATH`; `ludwie connect print` prints a link with its full path.
 
 ### Codex
 
 ```sh
-claudius connect codex
+ludwie connect codex
 ```
 
-This adds `[mcp_servers.claudius]` to `~/.codex/config.toml`, with the absolute path of `claudius` and `args =
+This adds `[mcp_servers.ludwie]` to `~/.codex/config.toml`, with the absolute path of `ludwie` and `args =
 ["mcp"]`, and leaves the rest of the file as it was (comments included), with a `config.toml.bak` copy. Codex starts
-local servers itself, so `--http` is refused for it. Codex's own `codex mcp add claudius -- claudius mcp` writes the
-same table, with the `claudius` on your `PATH`.
+local servers itself, so `--http` is refused for it. Codex's own `codex mcp add ludwie -- ludwie mcp` writes the
+same table, with the `ludwie` on your `PATH`.
 
 ### Skills
 
-`claudius connect` also installs claudius' [skills](../getting-started/assistants.md#skills) for the clients that
+`ludwie connect` also installs ludwie's [skills](../getting-started/assistants.md#skills) for the clients that
 read them from a folder (Claude Code, Cursor, Codex), and writes them as zips for the Claude apps. `--no-skills`
 leaves them out.
 
 ### Any other client
 
-`claudius connect print` prints each assistant's own command (`claude mcp add`, `codex mcp add`, Cursor's install
-link) with the full path of this claudius, the stdio configuration as JSON for Claude Desktop and any other client, and
-the HTTP address. `--port` (or `CLAUDIUS_PORT`) changes the port in the HTTP address.
+`ludwie connect print` prints each assistant's own command (`claude mcp add`, `codex mcp add`, Cursor's install
+link) with the full path of this ludwie, the stdio configuration as JSON for Claude Desktop and any other client, and
+the HTTP address. `--port` (or `LUDWIE_PORT`) changes the port in the HTTP address.
 
 ### ChatGPT and other assistants in the cloud
 
-An assistant that runs on someone else's computer cannot start `claudius mcp` or reach 127.0.0.1. It needs a public
-HTTPS address, so put claudius behind a tunnel and require a token:
+An assistant that runs on someone else's computer cannot start `ludwie mcp` or reach 127.0.0.1. It needs a public
+HTTPS address, so put ludwie behind a tunnel and require a token:
 
 ```sh
 TOKEN=$(openssl rand -hex 16); echo "$TOKEN"
-claudius serve --public --token "$TOKEN"
+ludwie serve --public --token "$TOKEN"
 cloudflared tunnel --url http://127.0.0.1:7878
 ```
 
-`--public` makes claudius answer requests addressed to the tunnel's host name; it still listens on 127.0.0.1. In
+`--public` makes ludwie answer requests addressed to the tunnel's host name; it still listens on 127.0.0.1. In
 ChatGPT's developer mode, add a custom connector with the URL `https://<tunnel>/mcp?token=<token>`. Clients that can
 send headers can use `Authorization: Bearer <token>` instead of the query string. Open
 `https://<tunnel>/?token=<token>` in a browser to use the studio through the same tunnel.
 
 `--public` always runs with a token. Without `--token` it makes a new random one at every start and prints it, which
 is enough for a browser but means updating the connector after each restart; a token of your own, as above, stays
-the same. A shared claudius reads and writes files only in its own folders; the [security
+the same. A shared ludwie reads and writes files only in its own folders; the [security
 model](../engineering/security.md) explains what the token, `--public` and those folders protect.
 
 ## The studio and the assistant on one song
 
-`claudius mcp` first asks `http://127.0.0.1:<port>/api/hello` (or `--url`) whether a claudius is running:
+`ludwie mcp` first asks `http://127.0.0.1:<port>/api/hello` (or `--url`) whether a ludwie is running:
 
 ```text
-                     claudius studio (or serve) on :7878
+                     ludwie studio (or serve) on :7878
                       session: song, undo, renders
                      /             |              \
-         studio window      browser tab        claudius mcp  <-- stdio --  Claude Desktop
+         studio window      browser tab        ludwie mcp  <-- stdio --  Claude Desktop
                                                 (HTTP client)
 ```
 
 - **A studio is running**: every tool call becomes a request to its HTTP API. The assistant edits the song you have
   open, you hear each render in the studio, and you can change things yourself between its calls. Undo in the studio
   takes back the assistant's changes too.
-- **A claudius that asks for a token is running** (`serve --token`, or `--public`), and `claudius mcp` was not given
-  that token: it stops with `the claudius at http://127.0.0.1:7878 asks for a token: pass --token or set
-  CLAUDIUS_TOKEN (a wrong one is refused too)` rather than quietly working on a song of its own.
-- **Nothing is running**: `claudius mcp` starts a session of its own and serves the web studio on `--port`. Open
+- **A ludwie that asks for a token is running** (`serve --token`, or `--public`), and `ludwie mcp` was not given
+  that token: it stops with `the ludwie at http://127.0.0.1:7878 asks for a token: pass --token or set
+  LUDWIE_TOKEN (a wrong one is refused too)` rather than quietly working on a song of its own.
+- **Nothing is running**: `ludwie mcp` starts a session of its own and serves the web studio on `--port`. Open
   `http://127.0.0.1:7878` to see and hear what the assistant does. If the port is taken by another program, the
   session still works but has no web studio.
 
-So open the studio before you start the assistant's chat. With `--url http://host:port` and `--token`, `claudius mcp`
-drives a claudius elsewhere, and fails if none answers there.
+So open the studio before you start the assistant's chat. With `--url http://host:port` and `--token`, `ludwie mcp`
+drives a ludwie elsewhere, and fails if none answers there.
 
 A client connected over HTTP (`/mcp`) always works on that server's session; there is nothing to decide.
 
@@ -153,25 +153,25 @@ when the work of more than one call goes on.
 | `get_song` | | the open song in plain words for the person (what it is, how it goes, what plays, what the critic would fix first), then the song and its verdict, and the whole song as a script |
 | `run_script` | `code` (required), `listen` (true) | edits the song with a [script](../language/overview.md) |
 | `script_reference` | | the script language reference (markdown) |
-| `guide` | `topic` (none: the list) | the [skills](../getting-started/assistants.md#skills) built into claudius, for an assistant that has none installed: `songs`, `remix` or `setup` (a skill), or `script`, `verdict`, `genres` or `tools` (the songs skill's references); read only |
+| `guide` | `topic` (none: the list) | the [skills](../getting-started/assistants.md#skills) built into ludwie, for an assistant that has none installed: `songs`, `remix` or `setup` (a skill), or `script`, `verdict`, `genres` or `tools` (the songs skill's references); read only |
 | `listen` | `stems` (false) | renders the song if it changed and returns the verdict |
 | `quick_fix` | `target` (an issue's, as the verdict's `quick fix (<target>)` lines name it; none: all) | makes the verdict's [quick fixes](../getting-started/studio.md#quick-fixes), the issues one change fixes, as one edit |
 | `mutate` | `count` (4, 1 to 32), `keep_best` (true) | tries variations steered by the critic's issues and keeps the best if it beats the song |
 | `evolve` | `generations` (3, 1 to 20), `children` (6, 2 to 32) | runs an evolutionary search from the song and keeps the best candidate if it beats the song |
 | `status` | | a tool's work that went on past its call: how long it has gone on, or its answer once it is done (given once); then idle or busy (with progress), the last 25 log lines, the latest verdict |
-| `version` | | which claudius the assistant talks to: these tools' version, the claudius they drive and where it answers, and whether a studio follows it (one that asked for the song in the last minute); a claudius before 0.11 has no `version` tool |
+| `version` | | which ludwie the assistant talks to: these tools' version, the ludwie they drive and where it answers, and whether a studio follows it (one that asked for the song in the last minute); a ludwie before 0.11 has no `version` tool |
 | `undo`, `redo` | | takes back or brings back the last change, then renders |
 | `stop` | | stops a mutation after the candidate in progress, an evolution after its generation, or a pack download after the pack in progress; a render always finishes |
 | `catalog` | | the genres by family, with their other names and tempo ranges, drum names, synth presets, installed instruments and every pack with its licence |
 | `find_genre` | `query` (required) | the genres that answer what the person asks for, best first: a genre's name or another name for it, an era, a scene, an artist or a sound (`90s`, `west coast`, `r&b`, `dusty`), then those near what the words mean once the embedding model is there ("something to study to"), as the studio's genre search finds them |
-| `save` | `path` (optional), `stems` (optional, off) | writes the song folder: `blueprint.json` and `song.rhai` at once, then, from a render of the song as it is then, the whole folder `claudius make` writes, and with `stems` each track on its own in `stems/` (a gigabyte or more for a song); a save asked for during a job waits for it, and one the disk has no room for is refused before it writes the audio |
-| `export` | `formats` (required, such as `["mp3", "flac:16"]`), `path` (optional) | writes the song in those [formats](export.md#formats) into its folder or `path`, named after the song; renders first when the song changed since its last render. `project` writes the song itself as a [project file](../getting-started/studio.md#carrying-on-in-claudius) instead, with the recordings it plays and its release, and needs no render |
+| `save` | `path` (optional), `stems` (optional, off) | writes the song folder: `blueprint.json` and `song.rhai` at once, then, from a render of the song as it is then, the whole folder `ludwie make` writes, and with `stems` each track on its own in `stems/` (a gigabyte or more for a song); a save asked for during a job waits for it, and one the disk has no room for is refused before it writes the audio |
+| `export` | `formats` (required, such as `["mp3", "flac:16"]`), `path` (optional) | writes the song in those [formats](export.md#formats) into its folder or `path`, named after the song; renders first when the song changed since its last render. `project` writes the song itself as a [project file](../getting-started/studio.md#carrying-on-in-ludwie) instead, with the recordings it plays and its release, and needs no render |
 | `publish` | what the person said: `artist`, `title`, `version`, `featuring`, `album`, `genre`, `subgenre`, `date`, `label`, `writers`, `producers`, `owner`, `isrc`, `upc`, `explicit`, `made`, `artwork` (a file); `write`, `path` | checks the song for release as stores do and, with `write`, writes the [release kit](publish.md); what is left out stays as it was, and the assistant is told never to choose `made` |
-| `open` | `path` (required) | opens a song folder, a `blueprint.json`, a `.rhai` script (which runs on the open song), or a project the online demo saved (a `.claudius` file, or the `.zip` an earlier demo saved, unpacked into a song folder of its own under `~/Music/claudius`) |
+| `open` | `path` (required) | opens a song folder, a `blueprint.json`, a `.rhai` script (which runs on the open song), or a project the online demo saved (a `.ludwie` file, or the `.zip` an earlier demo saved, unpacked into a song folder of its own under `~/Music/ludwie`) |
 | `analyze` | `path` (required) | tempo, key, progressions, the song's own sections (verse, pre-chorus, chorus, bridge ... each with the letter of the music it plays and where it builds), the phrases sung to the beat, drum grid and bass style of an audio file |
 | `tune` | `track` (required), `strength`, `speed_ms`, `humanize`, `vibrato`, `scale`, `off` | a tuner first in the track's chain, or the one there changed, or taken out ([Tuning a voice](voice.md#tuning-a-voice)) |
 | `assess_voice` | `take`, or `path` and `key` | how a take or a recording is sung: how many notes land within 25 and 50 cents of the note meant, the furthest off, and the singer's range, sharpness or flatness by register, scatter, settling and vibrato ([Your voice](voice.md)); read only |
-| `remake` | `path` (required), `genre`, `seed`, `bpm`, `sampled` (true), `flip` (false), `rebuild` (false) | a rework of an audio file in a genre that stays recognizable: all of it plays through, its voice and chords as they are without its drums and its bass (separated from the rest with the ears), in its own sections and on its chords, with the genre's drums, bass and mix under it ([Remaking a song from audio](../cookbook/remake.md)); `flip: true` makes a new song of the genre on its hook and passage after passage of it, each section on as many of its bars on end as it has, its voice in them, its drums and a flip of it; `rebuild: true` the song itself, every part of it played on claudius's sounds as the notes and hits it plays, its voice kept; `sampled: false` a new song on its skeleton only |
+| `remake` | `path` (required), `genre`, `seed`, `bpm`, `sampled` (true), `flip` (false), `rebuild` (false) | a rework of an audio file in a genre that stays recognizable: all of it plays through, its voice and chords as they are without its drums and its bass (separated from the rest with the ears), in its own sections and on its chords, with the genre's drums, bass and mix under it ([Remaking a song from audio](../cookbook/remake.md)); `flip: true` makes a new song of the genre on its hook and passage after passage of it, each section on as many of its bars on end as it has, its voice in them, its drums and a flip of it; `rebuild: true` the song itself, every part of it played on ludwie's sounds as the notes and hits it plays, its voice kept; `sampled: false` a new song on its skeleton only |
 | `song_like` | `genre`, `seed` | a new song like the recording `analyze` heard last, in the genre (the open song's by default): its tempo, halved or doubled into the genre's range when it is outside, its key, progressions, form and swing, and none of its sound; quicker than `remake` with `sampled: false`, which listens to the file again |
 | `change_genre` | `genre` (required; any number fused with `+`), `seed` | [the open song in another genre](../getting-started/studio.md#changing-the-genre), as one change undo takes back: its form, chords and key, the recordings it plays, the notes written on its parts, its lead's melody and its pattern tracks kept; the genre's drums, bass, parts, sounds, swing and mix playing it, each section by the genre's tracks of the kinds that played there; its tempo kept when recordings play in it, else the nearest the genre plays; says what it kept |
 | `harmonize` | `part` (required), `style`, `sound`, `name` | adds chords under a part's melody, a new part that [harmonizes it](../language/song-functions.md#part): a chord under each of its notes (`block`, on its own sound), in a chord style's rhythm or as a genre's comping idiom, fitting its notes and the song's chords, in the sections it plays in; then listens |
@@ -190,15 +190,15 @@ when the work of more than one call goes on.
 | `transcribe_drums` | `take` or `path`, `bars`, `variant`, `bpm`, `keep_take` | turns [a beat, played or beatboxed](samples.md#turning-a-take-into-drums) into the song's kick, snare (or clap) and hat lanes, then listens: a take of the song (muted after, unless `keep_take`) or a recording (a drum loop, a break) |
 | `extract_groove` | `path` (required), `name`, `lanes`, `bpm` | takes the [groove](../language/song-functions.md#groove) of a recording's drums: where each sixteenth of the bar lands against the grid and how hard. Keeps it with the song, puts the drum lanes in it (`lanes`, or all), then listens. Give `bpm` when the tempo is known; heard, a loop's can come out twice or half what it is |
 | `request_pitch_check` | `low`, `high`, `note` | asks the person for a [pitch check](voice.md#checking-your-pitch): six phrases to sing back in the studio's Record window; answers at once with the check's id and a link that opens the studio |
-| `wait_for_pitch_check` | `id` (required), `seconds` | waits for the check to be sung, and says what claudius heard: how many notes, how near, in which octave, steps against leaps, and the voice, which `tune` then sings takes as; read only |
+| `wait_for_pitch_check` | `id` (required), `seconds` | waits for the check to be sung, and says what ludwie heard: how many notes, how near, in which octave, steps against leaps, and the voice, which `tune` then sings takes as; read only |
 | `wait_for_message` | `after` (the last message's id seen), `seconds` (50, 1 to 300) | what the person writes to you in the studio's chat after message `after` (none: from now on), with the messages before it, as soon as they write; else, after `seconds`, that they have not: call it again to keep listening. While you wait, and for 20 s after, the studio says you listen ([Talking to your assistant](../getting-started/studio.md#talking-to-your-assistant-from-the-studio)); read only |
 | `send_message` | `text` (required), `reply_to` | writes to the person in the studio's chat, as your client calls itself, in answer to their message `reply_to`; the studio notifies them when it is in the background. Returns the message's id |
 | `request_take` | `from` (required), `role`, `name`, `note` | asks the person to [record a take](samples.md#a-take-an-assistant-asks-for): the studio's Record window opens for it, showing `note`; answers at once with the request's id and a link that opens the studio |
-| `wait_for_take` | `id` (required), `seconds` (50, 1 to 300) | waits for the take asked for: what claudius made of it once the person sends it, or that they will not record it; after `seconds`, says they are still at it |
+| `wait_for_take` | `id` (required), `seconds` (50, 1 to 300) | waits for the take asked for: what ludwie made of it once the person sends it, or that they will not record it; after `seconds`, says they are still at it |
 | `transcribe_take` | `take`, `sounds` (required), `name`, `role`, `chromatic`, `keep_take`, `style` | turns a take's melody into the notes of a new part for each sound, as it was sung or in a [style](samples.md#turning-a-take-into-notes), and listens |
 | `add_notes` | `from`, `notes` (`[{t, d, p, v}]`), `sounds` (required), `name`, `role`, `style` | writes [notes](samples.md#notes-played-on-a-keyboard), a melody, a bass line or chords, into a new part for each sound, and listens |
-| `install_packs` | `names` (from `catalog`; none: the default packs that are missing, or lack instruments added since they were installed) | downloads and installs [sample packs](packs.md) in the background, as the studio's **Download the packs** does; `status` follows it, and a claudius shared over a network does not download them |
-| `command` | `command` (required, an object), `listen` (true), `explain` (false) | sends one raw [API command](http-api.md#commands), checked first: one claudius has no name for, or with a field it does not take, is not sent, and the answer says what it takes and the name nearest the one written; `explain` only says what the command takes |
+| `install_packs` | `names` (from `catalog`; none: the default packs that are missing, or lack instruments added since they were installed) | downloads and installs [sample packs](packs.md) in the background, as the studio's **Download the packs** does; `status` follows it, and a ludwie shared over a network does not download them |
+| `command` | `command` (required, an object), `listen` (true), `explain` (false) | sends one raw [API command](http-api.md#commands), checked first: one ludwie has no name for, or with a field it does not take, is not sent, and the answer says what it takes and the name nearest the one written; `explain` only says what the command takes |
 
 Details that matter when you read an assistant's transcript:
 
@@ -212,10 +212,10 @@ Details that matter when you read an assistant's transcript:
   with the log lines the job wrote (one per candidate and its score) and then the song.
 - A `seed` is optional everywhere. Without one, the session picks one from the clock; `new_song` names it in its
   message and `get_song` shows it in the script's first line, so the song can be made again.
-- `save` without a path writes to the folder the song lives in under `~/Music/claudius` (the one it was opened from
-  or saved to), else to `~/Music/claudius/<genre>-<title>-<seed>`. `rename_song {title}` (through `command`) renames
-  a song, and the folder claudius named for it moves with its history. Paths are on the computer running claudius,
-  and a shared claudius refuses paths outside its folders.
+- `save` without a path writes to the folder the song lives in under `~/Music/ludwie` (the one it was opened from
+  or saved to), else to `~/Music/ludwie/<genre>-<title>-<seed>`. `rename_song {title}` (through `command`) renames
+  a song, and the folder ludwie named for it moves with its history. Paths are on the computer running ludwie,
+  and a shared ludwie refuses paths outside its folders.
 - Everything the studio does, an assistant can do: each of the studio's controls sends one command, and each
   command has a tool of its own or goes through `command` (a test keeps it so). `command` covers the edits the studio
   makes that have no tool: `set_tempo`, `set_key`, `set_swing`, `set_progression`, `add_section`, `remove_section`,
@@ -225,7 +225,7 @@ Details that matter when you read an assistant's transcript:
   **Notes** tab does), `set_mix` (including `solo`), `set_fx`, `open_text`, `add_hits` (drums played on pads, folded
   into the lanes they strike), `add_scratch` (a scratch on a bar or a few of one of the song's tracks, or of the whole
   mix, kept as a take), and `cancel_take_request` and `cancel_pitch_check` for a request no longer wanted. The
-  [songs skill's tools](https://github.com/devlato/claudius/blob/main/skills/claudius-songs/references/tools.md#everything-the-studio-does)
+  [songs skill's tools](https://github.com/devlato/claudius/blob/main/skills/ludwie-songs/references/tools.md#everything-the-studio-does)
   pair each control with its tool and command.
 - A raw command is checked against its schema before it goes, because a field written wrong would otherwise be
   dropped and the command sent without it:
@@ -239,11 +239,11 @@ set_mix takes:
   ...
 ```
 
-- A failed edit changes nothing and comes back as a tool error (`isError: true`) with claudius' message, the same text
+- A failed edit changes nothing and comes back as a tool error (`isError: true`) with ludwie's message, the same text
   the studio shows:
 
 ```text
-Runtime error: track 'x': unknown sound 'nope' (drums: bd kick sd snare cp clap hh ch hat oh ohat rd ride cr crash lt mt ht tom rim rs sh shaker cb cowbell snap perc; synths: sub_bass 808 reese acid saw_bass pluck_bass organ_bass wobble log_drum pluck supersaw pad warm_pad stab epiano keys bell organ strings square_lead chip fm_bass rubber_bass moog_bass dist_bass deep_bass saw_lead pwm_lead whistle soft_lead glide_lead brass_lead fm_lead vox_lead solina glass_pad pwm_pad air_pad vowel_pad swell_pad tine_piano clav house_piano brass_stab rock_organ fm_marimba fm_kalimba harp_pluck mallet cowbell_lead; sampled: piano upright rhodes wurlitzer hammond string_ensemble violins cellos pizzicato brass trumpet flute harp marimba vibes kalimba upright_bass guitar choir sax ... (claudius-packs aliases)) (line 1, position 1)
+Runtime error: track 'x': unknown sound 'nope' (drums: bd kick sd snare cp clap hh ch hat oh ohat rd ride cr crash lt mt ht tom rim rs sh shaker cb cowbell snap perc; synths: sub_bass 808 reese acid saw_bass pluck_bass organ_bass wobble log_drum pluck supersaw pad warm_pad stab epiano keys bell organ strings square_lead chip fm_bass rubber_bass moog_bass dist_bass deep_bass saw_lead pwm_lead whistle soft_lead glide_lead brass_lead fm_lead vox_lead solina glass_pad pwm_pad air_pad vowel_pad swell_pad tine_piano clav house_piano brass_stab rock_organ fm_marimba fm_kalimba harp_pluck mallet cowbell_lead; sampled: piano upright rhodes wurlitzer hammond string_ensemble violins cellos pizzicato brass trumpet flute harp marimba vibes kalimba upright_bass guitar choir sax ... (ludwie-packs aliases)) (line 1, position 1)
 ```
 
 ### What the assistant reads back
@@ -294,7 +294,7 @@ The assistant does better with what you want to hear than with what to type. Som
 - "Remake ~/Music/reference.mp3 as lofi, keep its progression, and put the drums on the 808 kit."
 - "Write the hats yourself as a pattern track: sixteenths, with an open hat on every offbeat and a roll before each
   drop."
-- "Save it to ~/Music/claudius/night-drive."
+- "Save it to ~/Music/ludwie/night-drive."
 
 Two habits help: ask the assistant to `get_song` before it edits a song you made in the studio, so it starts from
 what is there, and ask it to say what it changed in musical words, since you hear the result and it reads numbers.

@@ -16,7 +16,7 @@ Thanks for wanting to help. Fixes, new genres, better defaults, documentation an
 3. Run `cargo xtask ci`. It runs what CI runs: formatting, clippy, the tests and the docs examples.
 4. Open a pull request whose title is a [Conventional Commit](https://www.conventionalcommits.org/):
    `feat(script): add .chop()`, `fix(render): clicks at loop ends`, `docs: explain swing`. The title becomes the
-   commit message and the changelog line, so write it for people who use claudius.
+   commit message and the changelog line, so write it for people who use ludwie.
 5. CI must pass and a maintainer reviews it. We squash-merge.
 
 Releases are cut from `main` by the release workflow; you never bump versions by hand. See

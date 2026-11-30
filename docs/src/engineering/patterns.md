@@ -66,7 +66,7 @@ Two properties follow, and `tests/pattern_laws.rs` checks them with generated pa
 
 - **Windows do not matter.** Querying `[0, 1)`, `[1, 1.5)` and `[1.5, 3)` gives the same events as querying `[0, 3)`.
   Nothing is cut at a window edge, because only onsets count; an event that started before the window is not
-  returned at all. This is where claudius differs from Strudel, which returns fragments of every event overlapping the
+  returned at all. This is where ludwie differs from Strudel, which returns fragments of every event overlapping the
   window ([Patterns and time](../language/patterns.md) shows where you hear the difference).
 - **Randomness is stable.** `Degrade`, `Choose`, `Sometimes` and `Keep` decide with `hash01(seed, onset)`, a hash of
   the event's onset time and a seed, instead of a random stream, so the same pattern gives the same events in any
@@ -103,7 +103,7 @@ track 'x': this pattern is too dense to play: it needs more than 4000000 steps o
 ```
 
 Both are far beyond anything musical: a dense 64-bar drum pattern needs thousands of events. The worst case the limits
-allow, `s("[bd*256]*256")`, stops at the event budget with the whole `claudius script` process at about 134 MB, and the
+allow, `s("[bd*256]*256")`, stops at the event budget with the whole `ludwie script` process at about 134 MB, and the
 parse-time refusal of `s("bd*100000000")` at 33 MB. `Pattern::events` is the same query returning nothing when a budget
 runs out, for callers that only look (such as listing a pattern's sound names).
 
@@ -178,7 +178,7 @@ Scripts come from people, from assistants and from files, so the engine assumes 
 | `eval` | disabled | `disable_symbol("eval")` |
 | files | none, except audio named in `.s()` | no file functions are registered; `resolve_sound` checks paths with `config::read_error` against the session's folders |
 
-`print()` and `debug()` go to the log, not to stdout, which in `claudius mcp` carries the protocol. The same limits
+`print()` and `debug()` go to the log, not to stdout, which in `ludwie mcp` carries the protocol. The same limits
 apply to `eval_pattern`, which evaluates a pattern track's code with only the pattern functions registered every time
 the song is arranged.
 
@@ -223,7 +223,7 @@ partner on the reading side that keeps it true:
 - **Drum steps.** A step string can only say `X`, `x`, `o` or a digit, so it rounds velocities: `hits_to_steps`
   writes `X` from 0.85 (`STEP_ACCENT`), `o` below 0.5 (`STEP_GHOST`) and `x` between, and reading gives back 1.0, 0.8
   and 0.45 (a digit is tenths). The studio's accent and ghost marks use the same two numbers, as
-  `claudius_api::{ACCENT, GHOST}`. `drum()` therefore compares the string it is given with the string the lane's
+  `ludwie_api::{ACCENT, GHOST}`. `drum()` therefore compares the string it is given with the string the lane's
   current hits would print as, and keeps the exact hits when they match. The resolution is 16 steps per bar when
   every hit is on a sixteenth, else 32, else 48, printed after the string.
 - **Parts.** `part()` with the preset the part already has keeps its patch, so the generator's variation of a preset

@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/claudius", "crates/earshot", "crates/claudius-api", "crates/claudius-decode", "crates/claudius-encode", "crates/claudius-ui", "crates/claudius-packs", "crates/claudius-server", "crates/claudius-session", "crates/claudius-web", "crates/claudius-cli", "crates/claudius-macos", "crates/claudius-intent", "crates/claudius-tune", "crates/whistle", "xtask"]
+members = ["crates/ludwie", "crates/earshot", "crates/ludwie-api", "crates/ludwie-decode", "crates/ludwie-encode", "crates/ludwie-ui", "crates/ludwie-packs", "crates/ludwie-server", "crates/ludwie-session", "crates/ludwie-web", "crates/ludwie-cli", "crates/ludwie-macos", "crates/ludwie-intent", "crates/ludwie-tune", "crates/whistle", "xtask"]
 
 [workspace.package]
 version = "0.16.0"
 edition = "2024"
 license = "MIT"
-authors = ["The claudius authors"]
+authors = ["The ludwie authors"]
 repository = "https://github.com/devlato/claudius"
 homepage = "https://github.com/devlato/claudius"
 readme = "README.md"

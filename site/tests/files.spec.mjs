@@ -1,17 +1,17 @@
 // Files chosen on this computer, in the browser studio: the page opens the browser's own dialog (its file input, which
-// the test fills as a person choosing a file would), reads the file into memory and sends claudius what it holds. It
-// needs what claudius.mjs says:
+// the test fills as a person choosing a file would), reads the file into memory and sends ludwie what it holds. It
+// needs what ludwie.mjs says:
 //
-//   cargo build --bin claudius && cargo xtask web --plan
+//   cargo build --bin ludwie && cargo xtask web --plan
 //   npx playwright test tests/files.spec.mjs      (in site/)
 import { test, expect, chromium } from "@playwright/test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { claudius, heard, ready, tone, why } from "./claudius.mjs";
+import { ludwie, heard, ready, tone, why } from "./ludwie.mjs";
 
-const scratch = mkdtempSync(join(tmpdir(), "claudius-files-"));
+const scratch = mkdtempSync(join(tmpdir(), "ludwie-files-"));
 
 /** a PNG `side` pixels a side, all one grey */
 function png(path, side) {
@@ -54,7 +54,7 @@ async function browser() {
 
 /** chooses `file` in the dialog the page opens for `what` ("song", "audio" or "cover"), as a person would */
 async function choose(page, what, file) {
-  const input = page.locator(`input[data-claudius-pick="${what}"]`);
+  const input = page.locator(`input[data-ludwie-pick="${what}"]`);
   await input.waitFor({ state: "attached", timeout: 30_000 });
   await input.setInputFiles(file);
 }
@@ -66,7 +66,7 @@ test.describe("files chosen in the browser", () => {
 
   test("a recording chosen is listened to, then made a song of", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       const analysis = heard(page, "analysis");
@@ -78,7 +78,7 @@ test.describe("files chosen in the browser", () => {
       await choose(page, "audio", recording);
       await expect.poll(() => analysis.join("\n"), { timeout: 60_000 }).toMatch(/\d+\.\d BPM \(pulse clarity/);
       await expect.poll(() => analysis.join("\n"), { timeout: 60_000 }).toMatch(/remade a song \(live\)\.wav as house/);
-      expect((await state(c)).log.join("\n"), "claudius named the file as it was chosen").toMatch(
+      expect((await state(c)).log.join("\n"), "ludwie named the file as it was chosen").toMatch(
         /analyzed a song \(live\)\.wav/,
       );
     } finally {
@@ -87,9 +87,9 @@ test.describe("files chosen in the browser", () => {
     }
   });
 
-  test("what claudius hears in a recording shows in its window, which plays the recording claudius kept", async () => {
+  test("what ludwie hears in a recording shows in its window, which plays the recording ludwie kept", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       const hears = heard(page, "hears");
@@ -98,7 +98,7 @@ test.describe("files chosen in the browser", () => {
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
       await choose(page, "audio", recording);
       await expect.poll(() => hears.join("\n"), { timeout: 60_000 }).toMatch(/^\d+ BPM in \S+ \S+, \d+ bars, paused on recording at 0\.0 s$/m);
-      // the window's play button plays the recording from claudius, and its pause stops it where it got to
+      // the window's play button plays the recording from ludwie, and its pause stops it where it got to
       const played = () => hears.map((h) => Number(/playing recording at (\d+\.\d) s/.exec(h)?.[1] ?? 0));
       await expect.poll(() => Math.max(0, ...played()), { timeout: 60_000 }).toBeGreaterThan(1.5);
       await expect.poll(() => hears.at(-1), { timeout: 30_000 }).toMatch(/paused on recording at [1-9]\.\d s$/);
@@ -110,9 +110,9 @@ test.describe("files chosen in the browser", () => {
 
   test("a song chosen opens, and a file that is no song says so", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     // the song to open, saved; then another one
-    const folder = join(c.home, "Music", "claudius", "first");
+    const folder = join(c.home, "Music", "ludwie", "first");
     expect((await (await c.api("/api/command", { cmd: "save", path: folder })).json()).ok).toBe(true);
     const title = (await state(c)).song.title;
     expect((await (await c.api("/api/command", { cmd: "new_song", genre: "techno", seed: 11 })).json()).ok).toBe(true);
@@ -126,7 +126,7 @@ test.describe("files chosen in the browser", () => {
       await expect.poll(async () => (await state(c)).song.title, { timeout: 30_000 }).toBe(title);
       await choose(page, "song", cover);
       await expect.poll(() => toasts.join("\n"), { timeout: 30_000 }).toMatch(
-        /cover\.png is not a song: choose a blueprint\.json or a claudius script/,
+        /cover\.png is not a song: choose a blueprint\.json or a ludwie script/,
       );
     } finally {
       await close();
@@ -136,7 +136,7 @@ test.describe("files chosen in the browser", () => {
 
   test("a picture chosen becomes the release's cover", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       await page.goto(`${c.base}/?plan=${encodeURIComponent("wait:3;publish;wait:2;pick:cover;wait:6")}`);

@@ -1,4 +1,4 @@
-/* The claudius website: the palette, type and parts of the studio (crates/claudius-ui/src/theme.rs) on a web page */
+/* The ludwie website: the palette, type and parts of the studio (crates/ludwie-ui/src/theme.rs) on a web page */
 
 @font-face {
   font-family: "Hack";
@@ -267,7 +267,7 @@ button {
   color: var(--text, #f2f3f5);
 }
 
-/* the line that says claudius is now ludwie */
+/* the line that says ludwie is now ludwie */
 .renamed {
   margin: 0 0 12px;
   font-size: 15px;

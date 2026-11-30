@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ludwie
+GenericName=Music Producer
+Comment=Make songs the way a producer does, with a critic that listens to them
+Exec=ludwie studio %f
+Icon=ludwie
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=music;beat;beatmaker;producer;daw;
+MimeType=application/x-ludwie-project;
+StartupWMClass=ludwie-studio

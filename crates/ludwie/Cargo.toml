@@ -1,0 +1,67 @@
+[package]
+name = "ludwie"
+description = "An automatic music producer that composes, arranges, mixes and masters songs as a producer does in a DAW: real samples and loops, procedural synthesis, effects, music theory and evolution"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[features]
+default = ["ears", "native"]
+# earshot's listening models through ONNX Runtime; leave it out where ORT has no build (Intel Macs)
+ears = ["dep:earshot"]
+# what only a computer of one's own has: downloading packs, the Apple Loops database and Ogg Vorbis (C libraries).
+# Without it the engine also builds for the browser (wasm32-unknown-unknown), which stretches as the app does.
+native = ["ludwie-packs/net", "ludwie-encode/vorbis", "dep:rusqlite"]
+
+[dependencies]
+anyhow = "1"
+blake3 = "1"
+dirs = "7"
+hound = "3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+png = "0.18"
+rayon = "1"
+realfft = "3"
+# the stretcher's complex FFT (`dsp::stretch`), the same rustfft realfft builds on
+rustfft = "6"
+rusqlite = { version = "0.41", features = ["bundled"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+earshot = { path = "../earshot", optional = true }
+ludwie-packs = { path = "../ludwie-packs", default-features = false }
+# without its default runtime-seeded hashing, which needs a random source a browser build lacks
+rhai = { version = "1.26", default-features = false, features = ["std"] }
+ludwie-decode = { version = "0.16.0", path = "../ludwie-decode" }
+ludwie-encode = { version = "0.16.0", path = "../ludwie-encode", default-features = false }
+# a project's zip stores its files as they are: its audio is compressed already
+zip = { version = "9", default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# std's clock panics in a browser: the page's instead
+web-time = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# a project zipped again by hand (Finder, Explorer) is deflated, and ludwie opens it; a browser only writes them
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# how much room a disk has, so that a save that would fill it is refused before it writes anything
+fs4 = { version = "1", default-features = false }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# the C++ Signalsmith Stretch, only for the test that holds the Rust port (`dsp::stretch`) to it
+signalsmith-stretch = "0.1"
+
+[dev-dependencies]
+criterion = "0.8"
+insta = "1"
+proptest = "1"
+# eval_genres: the order in which the genre benchmark takes songs from the shards it tops up from
+sha2 = "0.11"
+
+[[bench]]
+name = "engine"
+harness = false

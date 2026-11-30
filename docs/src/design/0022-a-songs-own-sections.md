@@ -59,14 +59,14 @@ the separation left in the vocals.
   section starts. **A cut** is where a piece of a section is best taken from the recording: its first bar's line, or
   the quiet before its first phrase when that is sung before the bar.
 - `analyze` says all of it, the phrases sung to the beat as a DAW writes positions (`27.2-31.4`), and a section's
-  label maps to the kinds a song of claudius's plays (a chorus as its hook, a pre-chorus as a build), so the blueprint
+  label maps to the kinds a song of ludwie's plays (a chorus as its hook, a pre-chorus as a build), so the blueprint
   does not change.
 
 ## Evaluation
 
-`examples/eval_structure.rs` measures any version, from its analyses (`claudius analyze --json`) or making them, on two
+`examples/eval_structure.rs` measures any version, from its analyses (`ludwie analyze --json`) or making them, on two
 sets of songs downloaded to the computer and never into the repository. The 4-bar blocks this replaces were measured
-from claudius 0.10.0's analyses, on the bar grid of their first downbeat and tempo, as the new one was for a like
+from ludwie 0.10.0's analyses, on the bar grid of their first downbeat and tempo, as the new one was for a like
 comparison.
 
 **JamendoLyrics**: 78 songs under Creative Commons licences, their lyrics in stanzas and each line timed by hand. A
@@ -118,13 +118,13 @@ and an outro; against its lyrics as LRCLIB times them, its second verse starts a
 chorus at bar 65 (heard at 65). Without the tune, the loop had read as 28 sections of four bars, all one music and
 nearly all named chorus, and a flip's build would have landed in the middle of its first verse.
 
-On claudius's own house song of the cookbook (intro 8, groove 16, break 8, build 8, drop 16, outro 8), it hears all
+On ludwie's own house song of the cookbook (intro 8, groove 16, break 8, build 8, drop 16, outro 8), it hears all
 six sections to the bar, the intro and the build as one music and the groove, the drop and the outro as another, and
 names them intro, drop, break, build, drop, drop; the blocks heard a drop of 24 bars, the break, and a drop of 32.
 
 ## Consequences
 
-- A remake's hook is taken from the choruses (the kind a song of claudius's plays as its hook), and a rework's and a
+- A remake's hook is taken from the choruses (the kind a song of ludwie's plays as its hook), and a rework's and a
   rebuild's sections are named for what they are (`verse2`, `pre_chorus`, `chorus3`).
 - A flip's build plays the recording's bars that end where one of its choruses or drops starts, first those the
   recording's own builds lead into, and its drop plays on from there (`remix::landings`): the song's drop comes where
@@ -135,6 +135,6 @@ names them intro, drop, break, build, drop, drop; the blocks heard a drop of 24 
   (structural features and spectral clustering: 0.26 to 0.28 of the hits, F-measure), and name no function, only
   letters. All-In-One (Kim and Nam 2023; code, weights and the annotations it learnt from all MIT) finds them 0.60 to
   0.66 of the time and names intro, verse, chorus, bridge, instrumental and outro, from 0.3 million parameters a fold;
-  it learnt from HTDemucs stems, and claudius separates with Spleeter. Ported to Rust, it is the reader to use with
-  the ears, once measured on claudius's stems; these rules stay for a song without them, the browser's included, and
+  it learnt from HTDemucs stems, and ludwie separates with Spleeter. Ported to Rust, it is the reader to use with
+  the ears, once measured on ludwie's stems; these rules stay for a song without them, the browser's included, and
   for what the model does not say: the sung phrases, the cuts, the builds and the pre-chorus.

@@ -6,7 +6,7 @@ sections is the song's **structure** (or form).
 
 ## Sections in dance music
 
-Listen to the song you made on the first page again (`claudius make --genre house --seed 9`) and follow its
+Listen to the song you made on the first page again (`ludwie make --genre house --seed 9`) and follow its
 sections:
 
 | section | what happens | typical layers |
@@ -50,7 +50,7 @@ pad to the groove. Taking things away does as much as adding them.
 
 ## Energy
 
-Every section has an **energy**, from 0 (silent) to 1 (as intense as the song gets). claudius gives each kind a
+Every section has an **energy**, from 0 (silent) to 1 (as intense as the song gets). ludwie gives each kind a
 default (an intro 0.4, a break 0.35, a drop 0.95) and the critic checks that the song really gets louder where the
 energy rises. You can set it with `.energy(0.3)` when a section is quieter than its kind suggests.
 

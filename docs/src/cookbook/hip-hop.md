@@ -2,7 +2,7 @@
 
 Two descendants of hip-hop at opposite ends: trap is fast hi-hats, a booming 808 and dark minor melodies at
 140 BPM in half time; lofi is a dusty, swung loop of jazz chords at 84 BPM that sounds like a worn record. Both
-recipes need the default sample packs (`claudius setup`).
+recipes need the default sample packs (`ludwie setup`).
 
 ## Trap: "Paper Satellite"
 

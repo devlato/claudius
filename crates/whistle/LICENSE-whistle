@@ -1,6 +1,6 @@
 src/ ports Cactus Compute's Whistle (https://github.com/cactus-compute/cactus, cactus/model/whistle.py,
 architecture.py, export.py and quantize.py at commit bafcf73, and the engine's behaviour Cactus documents in "Porting
-Whistle") to Rust, and runs its weights (https://huggingface.co/Cactus-Compute/whistle), which claudius downloads at
+Whistle") to Rust, and runs its weights (https://huggingface.co/Cactus-Compute/whistle), which ludwie downloads at
 runtime and does not ship. Whistle's licence follows.
 
 LICENSE

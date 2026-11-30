@@ -1,6 +1,6 @@
 # Rhythm and groove
 
-Rhythm in claudius has three layers: where notes sit (patterns and step strings), how hard they are played
+Rhythm in ludwie has three layers: where notes sit (patterns and step strings), how hard they are played
 (velocity), and how the grid is bent when the song renders (swing and humanize). This page gives the exact behaviour
 of each and the idioms that come out of them.
 

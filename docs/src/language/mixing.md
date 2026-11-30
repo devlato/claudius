@@ -1,6 +1,6 @@
 # Mixing functions
 
-claudius mixes the way an engineer starts a mix: every track has a **role**, every role has a target loudness, and
+ludwie mixes the way an engineer starts a mix: every track has a **role**, every role has a target loudness, and
 each track is brought to its target while it plays. Your settings are offsets from that starting point. This page
 covers roles, levels, panning, sends, sidechain, buses, effect chains and the master, and the functions that set them.
 [Mixing and mastering](../learn/producers/mix-and-master.md) explains how to use them.

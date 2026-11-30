@@ -21,11 +21,11 @@ usage: cargo xtask <command>
                           studio window), the tests (with cargo-nextest when it is installed) and the examples
                           in the docs
   web [--public-url URL] [--plan]
-                          build the web studio with trunk into crates/claudius-ui/dist; --plan builds one
+                          build the web studio with trunk into crates/ludwie-ui/dist; --plan builds one
                           that runs the scripted plan in its page's ?plan= (for tests only) into
                           target/studio-plan, which site/tests/record.spec.mjs drives
   docs                    build the book with mdbook into target/book, first writing its list of every library
-                          claudius is built of (docs/src/credits/libraries.md) from Cargo.lock
+                          ludwie is built of (docs/src/credits/libraries.md) from Cargo.lock
   site [--out DIR] [--site-url URL] [--sounds]
                           assemble the website in DIR (target/site): site/ with its placeholders filled in,
                           the book at /docs/, the studio at /studio/, and /install.sh and /install.ps1;
@@ -40,9 +40,9 @@ usage: cargo xtask <command>
                           is already built
   perf [--base REV] [--threshold PCT]
                           count the instructions each of the engine's main steps takes (the workloads of
-                          crates/claudius/examples/perf.rs) with Valgrind's cachegrind; --base counts REV's too
+                          crates/ludwie/examples/perf.rs) with Valgrind's cachegrind; --base counts REV's too
                           and fails a workload that takes more than PCT percent (10) more, unless the pull
-                          request's description (CLAUDIUS_PERF_ACCEPT) has a line `perf: <workload> +N%`.
+                          request's description (LUDWIE_PERF_ACCEPT) has a line `perf: <workload> +N%`.
                           Without Valgrind (on a Mac) it prints each workload's wall time instead
   bench compare BASE NEW [--report]
                           compare an experiment's results on a benchmark (NEW) with the baseline's (BASE), item
@@ -51,7 +51,7 @@ usage: cargo xtask <command>
                           correction among slices. Prints Markdown for the pull request and fails unless every
                           metric is better overall and no slice worse (--report only prints). The files are JSON
                           lines; docs/src/contributing/benchmarks.md says what they hold
-  icons [--out DIR]       write claudius's logo and every file that shows it (the app's, the installers', the
+  icons [--out DIR]       write ludwie's logo and every file that shows it (the app's, the installers', the
                           site's and the book's icons and favicons, the disk image's window) into the repository,
                           or into DIR to compare them
   release prepare <patch|minor|major|X.Y.Z>
@@ -63,8 +63,8 @@ usage: cargo xtask <command>
 Paths are relative to the root of the repository.
 ";
 
-/// where `cargo xtask web` puts the studio, which is also where `claudius serve` in a checkout looks for it
-const WEB_DIST: &str = "crates/claudius-ui/dist";
+/// where `cargo xtask web` puts the studio, which is also where `ludwie serve` in a checkout looks for it
+const WEB_DIST: &str = "crates/ludwie-ui/dist";
 
 /// and where `cargo xtask web --plan` puts the studio a test drives (`site/tests/record.spec.mjs`)
 const PLAN_DIST: &str = "target/studio-plan";
@@ -168,39 +168,39 @@ fn ci(sh: &Shell) -> Result<()> {
         // the builds that leave features out, so that code behind cfg(feature = ...) keeps compiling
         (
             "clippy, studio without the ears",
-            cmd!(sh, "cargo clippy --locked -p claudius-cli --no-default-features --features studio -- -D warnings"),
+            cmd!(sh, "cargo clippy --locked -p ludwie-cli --no-default-features --features studio -- -D warnings"),
         ),
         (
             "clippy, engine without the ears",
-            cmd!(sh, "cargo clippy --locked -p claudius -p claudius-server --no-default-features -- -D warnings"),
+            cmd!(sh, "cargo clippy --locked -p ludwie -p ludwie-server --no-default-features -- -D warnings"),
         ),
-        ("check, headless", cmd!(sh, "cargo check --locked -p claudius-cli --no-default-features --features ears")),
+        ("check, headless", cmd!(sh, "cargo check --locked -p ludwie-cli --no-default-features --features ears")),
         (
             "clippy, engine for the browser",
             cmd!(
                 sh,
-                "cargo clippy --locked -p claudius -p claudius-web --no-default-features --target wasm32-unknown-unknown -- -D warnings"
+                "cargo clippy --locked -p ludwie -p ludwie-web --no-default-features --target wasm32-unknown-unknown -- -D warnings"
             ),
         ),
     ];
     // the tests' renders and caches go in target/, which `cargo clean` empties, not in the cache of the person running
     // them, where each run would leave its sessions' renders
-    let home = root().join("target/claudius-home");
+    let home = root().join("target/ludwie-home");
     if cmd!(sh, "cargo nextest --version").quiet().ignore_stdout().ignore_stderr().run().is_ok() {
         let not_docs_examples = "not binary(docs_examples)";
         steps.push((
             "tests",
             cmd!(sh, "cargo nextest run --workspace --locked --no-fail-fast -E {not_docs_examples}")
-                .env("CLAUDIUS_HOME", &home),
+                .env("LUDWIE_HOME", &home),
         ));
-        steps.push(("doctests", cmd!(sh, "cargo test --workspace --locked --doc").env("CLAUDIUS_HOME", &home)));
+        steps.push(("doctests", cmd!(sh, "cargo test --workspace --locked --doc").env("LUDWIE_HOME", &home)));
         steps.push((
             "docs examples",
-            cmd!(sh, "cargo test -p claudius --locked --test docs_examples").env("CLAUDIUS_HOME", &home),
+            cmd!(sh, "cargo test -p ludwie --locked --test docs_examples").env("LUDWIE_HOME", &home),
         ));
     } else {
         eprintln!("cargo-nextest is not installed, so the tests (the docs examples too) run with cargo test");
-        steps.push(("tests", cmd!(sh, "cargo test --workspace --locked --no-fail-fast").env("CLAUDIUS_HOME", &home)));
+        steps.push(("tests", cmd!(sh, "cargo test --workspace --locked --no-fail-fast").env("LUDWIE_HOME", &home)));
     }
 
     let mut failed = Vec::new();
@@ -239,7 +239,7 @@ fn transient(said: &str, windows: bool) -> Option<&'static str> {
 /// `web`, with more of trunk's arguments (`--features plan`)
 fn web_with(sh: &Shell, public_url: &str, out: &Path, more: &[&str]) -> Result<()> {
     need(sh, "trunk")?;
-    let _dir = sh.push_dir("crates/claudius-ui");
+    let _dir = sh.push_dir("crates/ludwie-ui");
     // trunk reads NO_COLOR as a boolean, so the usual NO_COLOR=1 is an error
     let _no_color = std::env::var_os("NO_COLOR").map(|_| sh.push_env("NO_COLOR", "true"));
     let build = || -> Result<(bool, String)> {
@@ -262,7 +262,7 @@ fn web_with(sh: &Shell, public_url: &str, out: &Path, more: &[&str]) -> Result<(
     );
     let page = out.join("index.html");
     let html = std::fs::read_to_string(&page).with_context(|| format!("reading {}", page.display()))?;
-    let program = program(&html).with_context(|| format!("{} loads no claudius-ui-*_bg.wasm", page.display()))?;
+    let program = program(&html).with_context(|| format!("{} loads no ludwie-ui-*_bg.wasm", page.display()))?;
     let bytes =
         std::fs::metadata(out.join(program)).with_context(|| format!("{program} is not beside its page"))?.len();
     std::fs::write(&page, sized(&html, bytes)?)?;
@@ -301,11 +301,11 @@ const UNMEASURED: &str = "data-bytes=\"0\"";
 
 /// the file name of the studio's program that the page loads
 fn program(html: &str) -> Option<&str> {
-    html.split(['"', '\'', '/']).find(|s| s.starts_with("claudius-ui-") && s.ends_with("_bg.wasm"))
+    html.split(['"', '\'', '/']).find(|s| s.starts_with("ludwie-ui-") && s.ends_with("_bg.wasm"))
 }
 
 /// The page with how large the studio's program is (`bytes`, unpacked) on its outline, which the meter of how much of
-/// it has arrived goes by: a server that compresses the program, as the site and claudius both do, does not say how
+/// it has arrived goes by: a server that compresses the program, as the site and ludwie both do, does not say how
 /// large it is.
 fn sized(html: &str, bytes: u64) -> Result<String> {
     ensure!(html.contains(UNMEASURED), "the page has no {UNMEASURED} for the size of the studio's program");
@@ -479,12 +479,12 @@ mod tests {
         // as trunk writes the page, at /studio/ and at ./
         for at in ["/studio/", "./"] {
             let html = format!(
-                "<script type=\"module\">\nimport init from '{at}claudius-ui-cf6aed7f.js';\nawait init({{ \
-                 module_or_path: '{at}claudius-ui-cf6aed7f_bg.wasm' }});\n</script>\n<link rel=\"preload\" \
-                 href=\"{at}claudius-ui-cf6aed7f_bg.wasm\" as=\"fetch\">\n<div id=\"loading\" data-bytes=\"0\" \
+                "<script type=\"module\">\nimport init from '{at}ludwie-ui-cf6aed7f.js';\nawait init({{ \
+                 module_or_path: '{at}ludwie-ui-cf6aed7f_bg.wasm' }});\n</script>\n<link rel=\"preload\" \
+                 href=\"{at}ludwie-ui-cf6aed7f_bg.wasm\" as=\"fetch\">\n<div id=\"loading\" data-bytes=\"0\" \
                  aria-busy=\"true\">"
             );
-            assert_eq!(program(&html), Some("claudius-ui-cf6aed7f_bg.wasm"), "{at}");
+            assert_eq!(program(&html), Some("ludwie-ui-cf6aed7f_bg.wasm"), "{at}");
             let page = sized(&html, 10_185_294).unwrap();
             assert!(page.contains("<div id=\"loading\" data-bytes=\"10185294\" aria-busy"), "{page}");
         }

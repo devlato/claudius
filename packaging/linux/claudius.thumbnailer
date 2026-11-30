@@ -1,4 +1,0 @@
-[Thumbnailer Entry]
-TryExec=claudius
-Exec=claudius thumbnail %i %o %s
-MimeType=application/x-claudius-project;

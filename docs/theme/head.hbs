@@ -8,10 +8,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!title || title.querySelector("a")) return;
     var link = document.createElement("a");
     link.href = "/";
-    link.className = "claudius-home";
+    link.className = "ludwie-home";
     link.textContent = title.textContent;
     var note = document.createElement("span");
-    note.className = "claudius-home-note";
+    note.className = "ludwie-home-note";
     note.textContent = "docs";
     link.appendChild(note);
     link.title = "The " + title.textContent + " home page";

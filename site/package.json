@@ -1,7 +1,7 @@
 {
   "name": "claudius-site",
   "private": true,
-  "description": "Browser smoke test for the claudius website (the site itself has no dependencies)",
+  "description": "Browser smoke test for the ludwie website (the site itself has no dependencies)",
   "type": "module",
   "scripts": {
     "test": "playwright test"

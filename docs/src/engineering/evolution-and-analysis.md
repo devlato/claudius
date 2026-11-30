@@ -139,7 +139,7 @@ on the second, from the drum hits heard ([below](#hearing-drums)). A kick on one
 at twice the tempo the snare falls with the kick, at half of it between the beats. With the drums apart (the ears'
 stems), the backbeat counts for much (`e^(3·backbeat)`), and it is what keeps a slow song from being heard at twice its
 tempo; in a whole mix, where a chord or a bass note is heard as a hit as often as a drum, for little (`e^(0.5·backbeat)`).
-On claudius's own renders of 14 genres from R&B at 62 BPM to drum and bass at 175, three songs each, the whole mix is
+On ludwie's own renders of 14 genres from R&B at 62 BPM to drum and bass at 175, three songs each, the whole mix is
 heard at its tempo 34 times in 42 where it was 21, and the drums apart 38 times; on 20 other genres, two songs each,
 31 in 40 against 26 for the mix, with three tempos a third or more off rather than seven, and 31 for the drums apart
 as before. What it still hears at twice or half are the songs listeners differ on too: R&B and reggae under 80 BPM at
@@ -312,7 +312,7 @@ what was heard (the kick when there was a kick, hat-like lanes with hats, bass a
 and breaks). Intros filter in, sections before a drop build with a gap, drops after something else get an impact,
 quiet sections use the sparse drum variant. The kick, snare, clap and hat lanes get new patterns drawn from the
 analysed templates, and the bass takes the analysed style when the genre has it. The sounds and the mix come from the
-genre. `claudius remake --skeleton` and the `remake` command with `sampled: false` do exactly this, and the song's
+genre. `ludwie remake --skeleton` and the `remake` command with `sampled: false` do exactly this, and the song's
 history begins with `remade from <file>: <tempo> BPM, <key>, <n> sections, progression <numerals>`.
 
 ### Its stems
@@ -385,7 +385,7 @@ says what came from where: `remixed from '<file>': its hook (bars 33-36) without
 
 ### Rebuilding it
 
-With `rebuild`, a remake is the song itself made again on claudius's sounds (`rebuild::rebuild`), so that each note
+With `rebuild`, a remake is the song itself made again on ludwie's sounds (`rebuild::rebuild`), so that each note
 can be changed. What it heard comes first (`rebuild::played`), and the song is written from that alone
 (`rebuild_with`, which the tests feed with what they say was heard):
 
@@ -425,7 +425,7 @@ thirds of its claps; the bass notes are 87 % right (pitch and sixteenth) and 93 
 
 ### Where it goes wrong
 
-Analysis is best on steady electronic music with a clear kick, and approximate everywhere. Reading claudius' own D
+Analysis is best on steady electronic music with a clear kick, and approximate everywhere. Reading ludwie's own D
 minor deep house song back:
 
 ```text
@@ -438,7 +438,7 @@ B♭maj7, Gm7, Am7) in the right order, named in B♭ major, the key of the song
 last one missed. Progression `B`, read from a 12-bar break, came out as two bars of B♭maj7, the first of the song's
 four chords. The usual failures are these: half or double tempo (a genre's tempo range fixes most), a relative or
 neighbouring key, a progression rotated when the first downbeat lands a beat or a bar off, and sections merged when
-their energy is close. `CLAUDIUS_DEBUG=1` prints the downbeat cues per phase.
+their energy is close. `LUDWIE_DEBUG=1` prints the downbeat cues per phase.
 
 ## Hearing a melody
 
@@ -504,7 +504,7 @@ none 0.8. It tries the phrase two octaves down to one up and keeps the octave th
 
 ### Tuning a voice
 
-`voice::tune::tune` moves a voice onto the notes it means, as the `tune` effect, `claudius tune` and the `tune`
+`voice::tune::tune` moves a voice onto the notes it means, as the `tune` effect, `ludwie tune` and the `tune`
 command do. It reads the notes (`intent::decode` with the singer given, or `voice::learn` from the voice itself) and
 works out a move for every frame, in semitones:
 

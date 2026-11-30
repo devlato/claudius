@@ -1,4 +1,4 @@
-// The claudius website: demo players, the hero's step grid, install tabs, copy buttons and code colours.
+// The ludwie website: demo players, the hero's step grid, install tabs, copy buttons and code colours.
 // No dependencies; everything works without this file except the custom players (the page falls back to <audio>).
 (function () {
   "use strict";
@@ -142,7 +142,7 @@
     if (on && "mediaSession" in navigator && window.MediaMetadata) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: p.title,
-        artist: "claudius",
+        artist: "ludwie",
         album: "Demos",
         artwork: [{ src: "/icon-512.png", sizes: "512x512", type: "image/png" }],
       });
@@ -592,7 +592,7 @@
   }
 
   // ---------------------------------------------------------------------------------------------------------------
-  // code colours: the tokenizer of the studio's script editor (crates/claudius-ui/src/panels/script.rs)
+  // code colours: the tokenizer of the studio's script editor (crates/ludwie-ui/src/panels/script.rs)
 
   const KEYWORDS = new Set(["let", "const", "fn", "if", "else", "for", "in", "while", "loop", "return", "true", "false", "switch", "break", "continue", "this"]);
   const PUNCT = "()[]{}<>,.;:=+*|!?&%^~";

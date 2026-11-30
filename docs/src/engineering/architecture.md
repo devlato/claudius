@@ -1,57 +1,57 @@
 # Architecture
 
-claudius is a Cargo workspace of twelve crates. One of them, `claudius`, is the engine and does all the music; the
+ludwie is a Cargo workspace of twelve crates. One of them, `ludwie`, is the engine and does all the music; the
 others decode and encode audio, manage sample packs, listen, find the studio's actions, edit, serve, draw and parse
 command lines around it.
 
 ## The crates
 
 ```text
-                       claudius-cli  (the `claudius` binary)
+                       ludwie-cli  (the `ludwie` binary)
                       /      |      \___________________________
                      /       |                                  \
-          claudius-server    |                     claudius-ui (feature "studio")
+          ludwie-server    |                     ludwie-ui (feature "studio")
            /     |     \     |                                  |
-          /      |   claudius-session                           |
+          /      |   ludwie-session                           |
          /       |      /    |                                  |
- claudius-api  claudius (the engine)                      claudius-api
+ ludwie-api  ludwie (the engine)                      ludwie-api
                /      |       \
               /       |        \
-   claudius-packs   earshot   claudius-decode
+   ludwie-packs   earshot   ludwie-decode
           \           |
            \          |
-          claudius-decode
+          ludwie-decode
 ```
 
 | crate | what it is | depends on |
 |---|---|---|
-| `claudius` | the engine: theory, composition, patterns and scripts, synthesis, effects, rendering, the critic, evolution, analysis, the Apple Loops library | `claudius-packs`, `earshot`, `claudius-decode` |
-| `claudius-decode` | audio files to samples: symphonia in pure Rust, and opus-pure for the Opus symphonia finds, so every format `claudius-encode` writes reads back; ffmpeg as a fallback, limited to the one file and to 30 minutes; trims the encoder priming of AAC in CAF | symphonia, opus-pure |
-| `claudius-encode` | samples to audio files: WAV, AIFF, FLAC, MP3 and Opus in Rust, Ogg Vorbis through libvorbis, AAC and Apple Lossless through the system's encoder | `claudius-decode` |
-| `claudius-packs` | the sample packs: registry, installer, SFZ and Strudel-map readers, name resolution, the multi-sample player, credits; also the `claudius-packs` binary | `claudius-decode` |
-| `earshot` | a Rust port of the Python earshot: CLAP and the AudioSet tagger through ONNX Runtime, the calibrated vocabulary, realness, measurements | `claudius-decode`, `ort` |
-| `claudius-api` | the wire types of the HTTP API: plain serde structs, so they build for WebAssembly | serde |
-| `claudius-intent` | the command palette's catalogue of the studio's actions, found by name and by meaning: static word embeddings (Model2Vec's, each number a byte), a flat vector index, the ranking ([0011](../design/0011-meaning-on-device.md)) | serde |
-| `claudius-session` | what a session does to a song: the edits the API's commands make (as scripts, or in place), its history (every change as an operation in a log that only grows, and the undo and redo steps), and the views of the song, its render and its verdict as API types; the palette's model, held once | `claudius`, `claudius-api`, `claudius-packs`, `claudius-intent` |
-| `claudius-server` | the session (`App`), the HTTP routes, the MCP tools | `claudius`, `claudius-api`, `claudius-packs`, `claudius-session`, `claudius-intent` |
-| `claudius-ui` | the studio, in egui: a native window and a WebAssembly app, both clients of the HTTP API, with a demo that runs the engine itself | `claudius-api`, `claudius-intent`; in the app, `claudius-session` for the demo |
-| `claudius-web` | the demo's engine in a browser's Web Worker (`claudius-engine`, which trunk builds beside the web studio) | `claudius-session` |
-| `claudius-macos` | what a Mac asks of the app that winit does not pass on: the files to open (a project double-clicked in the Finder), taken as the Apple Event "open documents" by a handler that answers it in place of AppKit's. The one crate with `unsafe` code, the calls into the Objective-C runtime; empty on other systems | objc2 |
-| `claudius-cli` | the `claudius` binary: one subcommand per task, `setup`, `doctor`, `connect` | all of the above |
+| `ludwie` | the engine: theory, composition, patterns and scripts, synthesis, effects, rendering, the critic, evolution, analysis, the Apple Loops library | `ludwie-packs`, `earshot`, `ludwie-decode` |
+| `ludwie-decode` | audio files to samples: symphonia in pure Rust, and opus-pure for the Opus symphonia finds, so every format `ludwie-encode` writes reads back; ffmpeg as a fallback, limited to the one file and to 30 minutes; trims the encoder priming of AAC in CAF | symphonia, opus-pure |
+| `ludwie-encode` | samples to audio files: WAV, AIFF, FLAC, MP3 and Opus in Rust, Ogg Vorbis through libvorbis, AAC and Apple Lossless through the system's encoder | `ludwie-decode` |
+| `ludwie-packs` | the sample packs: registry, installer, SFZ and Strudel-map readers, name resolution, the multi-sample player, credits; also the `ludwie-packs` binary | `ludwie-decode` |
+| `earshot` | a Rust port of the Python earshot: CLAP and the AudioSet tagger through ONNX Runtime, the calibrated vocabulary, realness, measurements | `ludwie-decode`, `ort` |
+| `ludwie-api` | the wire types of the HTTP API: plain serde structs, so they build for WebAssembly | serde |
+| `ludwie-intent` | the command palette's catalogue of the studio's actions, found by name and by meaning: static word embeddings (Model2Vec's, each number a byte), a flat vector index, the ranking ([0011](../design/0011-meaning-on-device.md)) | serde |
+| `ludwie-session` | what a session does to a song: the edits the API's commands make (as scripts, or in place), its history (every change as an operation in a log that only grows, and the undo and redo steps), and the views of the song, its render and its verdict as API types; the palette's model, held once | `ludwie`, `ludwie-api`, `ludwie-packs`, `ludwie-intent` |
+| `ludwie-server` | the session (`App`), the HTTP routes, the MCP tools | `ludwie`, `ludwie-api`, `ludwie-packs`, `ludwie-session`, `ludwie-intent` |
+| `ludwie-ui` | the studio, in egui: a native window and a WebAssembly app, both clients of the HTTP API, with a demo that runs the engine itself | `ludwie-api`, `ludwie-intent`; in the app, `ludwie-session` for the demo |
+| `ludwie-web` | the demo's engine in a browser's Web Worker (`ludwie-engine`, which trunk builds beside the web studio) | `ludwie-session` |
+| `ludwie-macos` | what a Mac asks of the app that winit does not pass on: the files to open (a project double-clicked in the Finder), taken as the Apple Event "open documents" by a handler that answers it in place of AppKit's. The one crate with `unsafe` code, the calls into the Objective-C runtime; empty on other systems | objc2 |
+| `ludwie-cli` | the `ludwie` binary: one subcommand per task, `setup`, `doctor`, `connect` | all of the above |
 
 Two dependency rules hold the shape together. The engine knows nothing about HTTP, sessions or windows: it takes a
 blueprint and returns audio and a verdict. And the UI knows nothing about the engine: everything the studio does, it
 does through the API's commands and states, which keeps the API complete. Its demo answers them with the engine
-itself, the server's own session code run in memory (`claudius_session::host`): in a page, in a Web Worker of its own
-(`claudius-web`), so the studio's WebAssembly still depends only on `claudius-api`; in the app, on a thread.
+itself, the server's own session code run in memory (`ludwie_session::host`): in a page, in a Web Worker of its own
+(`ludwie-web`), so the studio's WebAssembly still depends only on `ludwie-api`; in the app, on a thread.
 
 The engine builds for the browser too (`wasm32-unknown-unknown`), without its `native` feature: what a computer of
 one's own has, and the C and C++ libraries a browser's build cannot compile. Downloading packs is left out
-(`claudius-packs` without `net`), and so are the Apple Loops database (SQLite) and Ogg Vorbis (`claudius-encode`
+(`ludwie-packs` without `net`), and so are the Apple Loops database (SQLite) and Ogg Vorbis (`ludwie-encode`
 without `vorbis`; MP3, FLAC and Opus are Rust and stay). The time-stretch stays: it is Signalsmith Stretch ported to
 Rust (`dsp::stretch`). It composes, runs scripts and renders there on one thread, about 1.5 s for 8 bars of
 house. std's clock and temporary folder exist in a browser only to panic, so the engine reads them through
-`claudius::clock` and `config::temp_dir`; `tests/browser.rs` keeps it so.
+`ludwie::clock` and `config::temp_dir`; `tests/browser.rs` keeps it so.
 
 Outside `crates/` are `xtask/` (the repository's build and release chores, run as `cargo xtask`) and `fuzz/` (two
 cargo-fuzz targets, in a workspace of their own because they need nightly).
@@ -104,15 +104,15 @@ engine](patterns.md#printing-a-song) explains how that round trip is kept.
   browser tab ────┤ HTTP /api ──┐
   curl ───────────┘             │
   assistant (HTTP) ─── /mcp ────┼──▶  App: one Session behind a Mutex
-  Claude Desktop ─ stdio ─ claudius mcp ─(HTTP)─┘       │
+  Claude Desktop ─ stdio ─ ludwie mcp ─(HTTP)─┘       │
                                                         ├─ version on a watch channel → long polls
                                                         └─ one job thread at a time
 ```
 
-`claudius-server` holds one `App` per process. Its `Session` is the song with its undo and redo stacks, the latest
+`ludwie-server` holds one `App` per process. Its `Session` is the song with its undo and redo stacks, the latest
 render and verdict, a log, and the running job. Every client is a view of it: the native window and the browser
 long-poll `GET /api/state?since=N`; the MCP tools call the same `App` methods in process, or the same HTTP routes when
-`claudius mcp` drives a studio in another process. Because there is one copy of the song, a person in the studio and
+`ludwie mcp` drives a studio in another process. Because there is one copy of the song, a person in the studio and
 an assistant over MCP see each other's edits within one long poll. [0005 One session, many
 clients](../design/0005-one-session.md) records why, and [Server, sessions and MCP](server.md) how.
 
@@ -120,7 +120,7 @@ clients](../design/0005-one-session.md) records why, and [Server, sessions and M
 
 | what | where it runs |
 |---|---|
-| the HTTP server and the MCP transport | a multi-threaded tokio runtime; in `claudius studio`, on its own thread, since the window needs the main thread |
+| the HTTP server and the MCP transport | a multi-threaded tokio runtime; in `ludwie studio`, on its own thread, since the window needs the main thread |
 | a command (`POST /api/command`) | `tokio::task::spawn_blocking`, because scripts and analysis take milliseconds to seconds |
 | edits | one at a time, serialised by the session's `edit` mutex |
 | long jobs (render, mutate, evolve, save) | a plain `std::thread`, one job at a time; panics are caught and logged |

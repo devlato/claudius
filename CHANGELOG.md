@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to claudius are listed here. The format follows [Keep a Changelog](https://keepachangelog.com),
-and claudius uses [semantic versioning](https://semver.org): until 1.0, a minor version may change the script
+All notable changes to ludwie are listed here. The format follows [Keep a Changelog](https://keepachangelog.com),
+and ludwie uses [semantic versioning](https://semver.org): until 1.0, a minor version may change the script
 language or the API, and the changelog says how.
 
 ## [Unreleased]

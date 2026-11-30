@@ -21,7 +21,7 @@ what you need to act.
 - **Keep the skills in step.** `skills/` teaches assistants the MCP tools, the commands and the script language. A
   change to a tool, a command, a message or a function they quote changes the skill in the same pull request; their
   examples run with the docs examples.
-- **Keep the credits in step.** A model, a port, a font, a source of sounds or a paper claudius newly draws on goes
+- **Keep the credits in step.** A model, a port, a font, a source of sounds or a paper ludwie newly draws on goes
   into `docs/src/credits.md` in the same pull request. The list of libraries writes itself from Cargo.lock.
 - **Keep the two features apart.** Code that needs earshot goes behind `#[cfg(feature = "ears")]`, code that needs
   the native window behind `studio`. The Intel Mac and Windows builds have no ears, and the headless Linux build
@@ -40,8 +40,8 @@ generator's choices) and every change that might not be an improvement is an exp
 `docs/src/contributing/benchmarks.md` (Benchmarks in the contributor guide) explains why and how.
 
 - **Measure against real music.** The yardstick is a large, varied corpus of real songs people listen to: many in
-  each genre, across decades, languages and cultures, instruments, and ways of mixing and producing. Never claudius's
-  own songs: claudius's songs before and after a change, judged by claudius's own critic, show breakage and nothing
+  each genre, across decades, languages and cultures, instruments, and ways of mixing and producing. Never ludwie's
+  own songs: ludwie's songs before and after a change, judged by ludwie's own critic, show breakage and nothing
   more.
 - **Keep a baseline.** Every accepted change keeps its benchmark results, item by item, as the baseline the next
   experiment is compared with.
@@ -96,9 +96,9 @@ Then check what was published:
 ```sh
 gh run list --workflow release.yml --limit 1       # `gh run watch <id>` until it finishes
 gh release view v0.4.0
-gh release download v0.4.0 --pattern 'claudius-0.4.0-aarch64-apple-darwin.tar.gz' --pattern SHA256SUMS
+gh release download v0.4.0 --pattern 'ludwie-0.4.0-aarch64-apple-darwin.tar.gz' --pattern SHA256SUMS
 shasum -a 256 --check --ignore-missing SHA256SUMS
-gh attestation verify claudius-0.4.0-aarch64-apple-darwin.tar.gz --repo devlato/claudius \
+gh attestation verify ludwie-0.4.0-aarch64-apple-darwin.tar.gz --repo devlato/claudius \
   --signer-workflow devlato/claudius/.github/workflows/release.yml --source-ref refs/heads/main
 gh release download v0.4.0 --pattern install.sh --pattern SHA256SUMS --clobber && shasum -a 256 --check --ignore-missing SHA256SUMS
 ```

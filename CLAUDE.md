@@ -1,4 +1,4 @@
-# Claude Code in claudius
+# Claude Code in ludwie
 
 @AGENTS.md
 

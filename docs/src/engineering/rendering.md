@@ -4,7 +4,7 @@
 engineer does in a DAW, in a fixed order, and everything it does is decided by the project: there is no hidden state
 and no randomness that is not seeded from the project's seed and the track's name.
 
-Everything inside claudius runs at 48 kHz (earshot's rate) on planar stereo `f32` buffers (`audio::Stereo`).
+Everything inside ludwie runs at 48 kHz (earshot's rate) on planar stereo `f32` buffers (`audio::Stereo`).
 A file at another rate is converted as it is decoded, through a windowed sinc (16 taps a side under a Hann window,
 cutting below the lower Nyquist). A conversion between two rates comes back to the same positions between input
 samples (160 of them from 44.1 kHz), so `audio::resample_rate` works out each one's weights once and counts the
@@ -69,7 +69,7 @@ Details that make it sound played rather than printed:
 
 ## The auto-mixer
 
-A producer balances by ear: the kick here, the bass a little under it, the pad well back. claudius does the same with a
+A producer balances by ear: the kick here, the bass a little under it, the pad well back. ludwie does the same with a
 meter. First the gain is staged, as an engineer stages it into a chain of plug-ins: a track with inserts or a drive
 whose sound is more than 6 dB from its role's target (below) is brought to 6 dB from it before them (`Song::finish`;
 at most 30 dB up, and a recording's residue, under −45 LUFS, not up at all, so that the mix still hears it as residue
@@ -248,7 +248,7 @@ Every hit is rendered at −1 dBFS peak.
 climbing two octaves), a downlifter (the reverse), an impact (a sub boom and a noise burst), a reverse crash that ends
 exactly on the downbeat, and noise sweeps up or down.
 
-`claudius sounds` renders all of them, and every preset playing a phrase, into `out/sounds/`.
+`ludwie sounds` renders all of them, and every preset playing a phrase, into `out/sounds/`.
 
 ## Stems
 
@@ -264,7 +264,7 @@ them at `/api/stems/{version}/{track}.wav` and keeps the latest render's only.
 
 A render's cost is mostly the synthesized and sampled melodic tracks, the reverb convolution, and the master's
 search, which runs the master stage up to seven times. On the machine these docs were written on, a full four-minute
-house song renders in about 11 s. `CLAUDIUS_DEBUG=1` prints the time of every track and stage; this is a 64-bar
+house song renders in about 11 s. `LUDWIE_DEBUG=1` prints the time of every track and stage; this is a 64-bar
 house sketch made of synthesis:
 
 ```text
@@ -335,5 +335,5 @@ against what plays beneath it, one window after another up to four seconds ahead
 
 The demo's engine makes windows too (`Host::live_window`): the studio says where its playhead is and whether it plays with each command, and while it plays, a change to the mix is heard by windows and the whole render waits until the studio stops asking for them, since a page's worker is one thread and that render takes about 10 s for a song of four minutes. Otherwise it uses `render_window` to preview an edit where the person is listening: an edit to a song heard whole is first the last render with the twelve seconds from the playhead on rendered again and crossfaded in. That arrives in about 0.6 s in the browser, and the whole song follows. A song whose length an edit changed (its tempo, its form) gets its first bars first instead, as a new song does.
 
-`cargo bench -p claudius` measures generating, arranging and rendering 8 bars, and records results in
+`cargo bench -p ludwie` measures generating, arranging and rendering 8 bars, and records results in
 `target/criterion`.

@@ -1,6 +1,6 @@
 # Server, sessions and MCP
 
-`crates/claudius-server` wraps the engine in a session that many clients share: the studio window, browser tabs,
+`crates/ludwie-server` wraps the engine in a session that many clients share: the studio window, browser tabs,
 assistants over MCP and anything that speaks HTTP. [0005 One session, many clients](../design/0005-one-session.md)
 records why there is exactly one.
 
@@ -8,11 +8,11 @@ records why there is exactly one.
 |---|---|
 | `lib.rs` | `serve` (on the caller's runtime) and `spawn` (on a thread with its own runtime, for the native window), and what a taken port says |
 | `app/mod.rs` | `App` and its `Session`: state, versions, waiting for changes |
-| `app/commands.rs` | every `Command`: the edits (made by `claudius-session`), undo and redo, load and save, analysis |
+| `app/commands.rs` | every `Command`: the edits (made by `ludwie-session`), undo and redo, load and save, analysis |
 | `app/jobs.rs` | the long jobs: render and judge, mutate, evolve, save, install packs |
 | `http.rs` | the routes, the guard (host names, token), CORS, security headers |
 | `mcp.rs` | the MCP tools, the backends they run on, the stdio and HTTP transports |
-| `mcp/raw.rs` | the `command` tool's check: a raw command against `Command`'s JSON schema (`claudius-api`'s `schema` feature), so that a field written wrong is answered with what the command takes rather than dropped |
+| `mcp/raw.rs` | the `command` tool's check: a raw command against `Command`'s JSON schema (`ludwie-api`'s `schema` feature), so that a field written wrong is answered with what the command takes rather than dropped |
 
 ## The session
 
@@ -23,7 +23,7 @@ An `App` holds one `Session` behind a mutex:
 | `version` | bumped by every change to anything below |
 | `song_version` | the `version` at which the song last changed |
 | `bp`, `view` | the blueprint, and its `SongView` (built once per change, not per request) |
-| `history` | every change made to the song, as a log that only grows, and the undo and redo steps: whole blueprints with labels, at most 200 (`claudius_session::history`) |
+| `history` | every change made to the song, as a log that only grows, and the undo and redo steps: whole blueprints with labels, at most 200 (`ludwie_session::history`) |
 | `render` | the latest finished render's `RenderView` and the paths of its stems |
 | `verdict`, `loudness` | its verdict, and each track's loudness in the master |
 | `busy`, `progress`, `job`, `rerender` | the running job, and whether a render was asked for meanwhile |
@@ -49,7 +49,7 @@ Every edit works on a copy and commits only on success:
 - `run_script(code)` runs the script on a copy of the blueprint. If the copy did not change, the reply is the
   script's log (or `ran; nothing changed`) and no undo step is made. If it changed, it is committed with a label for
   undo: the caller's (`tempo 124`, `mix bass: level: -2, duck: 0.6`), or one made from the script's first line.
-- The edits themselves live in `claudius-session` (`edit.rs`), which the browser's demo shares. `set_tempo`,
+- The edits themselves live in `ludwie-session` (`edit.rs`), which the browser's demo shares. `set_tempo`,
   `set_key`, `set_swing`, `set_progression`, `set_drum_pattern`, `set_part`, `add_track` (`drum()` and `drum_sound()`
   for a lane, `part()` with a `role` for a part, after checking the name is one word and new), `remove_track`
   (`remove()`), `set_notes` (`notes()`, or `clear_notes()` without notes), `set_mix`, `set_lane` and `set_trig` are the
@@ -67,7 +67,7 @@ never fail to restore exactly what was there.
 
 ### The history
 
-`claudius_session::history`, which the browser's demo shares, keeps every change made to the song as an operation in a
+`ludwie_session::history`, which the browser's demo shares, keeps every change made to the song as an operation in a
 log that only grows ([0012](../design/0012-history.md)): its id (the session's own random id and its Lamport time), the
 operation it was made on, when, what kind it is (an edit with the command that made it, an undo or a redo of an edit, or
 going back to before one, `go_back`), what undo calls it, what it changed in words (`describe`: "added the whistle track
@@ -93,7 +93,7 @@ none is made and nothing is recorded. The state lists the last 200 (`State::hist
 whether `go_back` can still take the song to before it: an edit among the undo steps. Saving writes the song's own log
 into its folder (`history.jsonl`, one operation a line). Loading the folder
 replays it (`History::open`), so undo and redo carry on as they were. When `blueprint.json` was edited by hand since,
-the difference is an edit of its own ("changed outside claudius"), and a log that does not read or apply is a
+the difference is an edit of its own ("changed outside ludwie"), and a log that does not read or apply is a
 history begun anew.
 
 ### Versions and waiting
@@ -111,7 +111,7 @@ audio, until the session prunes it.
 ### Jobs
 
 Renders, mutations, evolutions, saves and pack downloads are jobs. A pack download that ends passes its outcome to
-`claudius_server::REPORT`, the hook through which `claudius-cli` counts it in its usage statistics, which send nothing
+`ludwie_server::REPORT`, the hook through which `ludwie-cli` counts it in its usage statistics, which send nothing
 unless the person turned them on ([privacy](../guide/privacy.md)). `start_job` (and, for `install_packs`, which needs
 no song, `take_slot` alone) takes the job slot through `try_update`, so a refusal
 (`busy (rendering); try again when it is done, or cancel it`) changes nothing, not even the version; it marks the
@@ -158,8 +158,8 @@ undoable change. `cancel` sets a flag those two check between candidates and gen
 
 ### Files
 
-`Settings::file_roots` is the [file policy](../guide/samples.md#what-a-shared-claudius-may-read-and-write): `None`
-for a claudius only you can reach, `config::shared_roots()` plus the `--files` folders for one started with
+`Settings::file_roots` is the [file policy](../guide/samples.md#what-a-shared-ludwie-may-read-and-write): `None`
+for a ludwie only you can reach, `config::shared_roots()` plus the `--files` folders for one started with
 `--public`, `--host` beyond loopback, or `--files`. `readable(path)` guards `load`, `analyze`, `remake`, `add_take` and `sample_song` with `config::read_error`, which
 scripts use for `.s(path)` too, so both refuse a path outside the roots with the same words whether or not it
 exists. `config::write_allowed` guards `save` and the folder a take is kept in (`app/takes.rs`), and opening a
@@ -172,7 +172,7 @@ model](security.md#files) discusses its limits.
 opens the Apple Loops library and the user library (unless `--synth-only` or `--no-library`), and, unless
 `--no-ears`, loads earshot's models on a background thread, logging `ears ready (<seconds> s): verdicts now include
 earshot's listening` or why not. `--synth-only` also turns the sample packs off for the whole process
-(`claudius_packs::set_disabled`), before the session starts, so nothing resolves to a sampled instrument.
+(`ludwie_packs::set_disabled`), before the session starts, so nothing resolves to a sampled instrument.
 The session answers from the first moment; verdicts made before the ears are ready have none.
 
 ## HTTP
@@ -188,20 +188,20 @@ request ─▶ CORS ─▶ security headers ─▶ guard ─▶ routes: /api/...
 - **Security headers** go on every response, including the guard's refusals: `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`.
 - **The guard** refuses a `Host` that is not a loopback name unless the server is `--public`, then, with a token,
-  accepts a matching `Authorization: Bearer`, `claudius_token` cookie or `?token=` (which also sets the cookie, with
+  accepts a matching `Authorization: Bearer`, `ludwie_token` cookie or `?token=` (which also sets the cookie, with
   `Secure` when `X-Forwarded-Proto` says https), comparing in constant time.
 - **Commands** must be `application/json` and at most 1 MiB, and run on `spawn_blocking`, since an edit can take
   seconds.
 - **Audio and stems** are served with `tower-http`'s `ServeFile`, which handles `Range`; an MP3 is encoded
-  (`claudius-encode`) on the first request and kept.
+  (`ludwie-encode`) on the first request and kept.
 - **The web studio** is served from its `dist` folder with `index.html` as the fallback for any other path; without
   one, a short page says how to build it.
 
 `serve` binds the listener, records the address it got as the session's base URL, which the MCP tools put in front
-of audio links, and only then calls back with the address, so `claudius serve` never prints an address it did not
-get. `spawn` does the same on a thread with its own multi-threaded runtime, because `claudius studio` must give the
-main thread to the window. Both turn a taken port into `port <port> is taken, by another claudius or another program
-(--port picks another)`. The server takes its token from `Options`; for `claudius serve --public` without
+of audio links, and only then calls back with the address, so `ludwie serve` never prints an address it did not
+get. `spawn` does the same on a thread with its own multi-threaded runtime, because `ludwie studio` must give the
+main thread to the window. Both turn a taken port into `port <port> is taken, by another ludwie or another program
+(--port picks another)`. The server takes its token from `Options`; for `ludwie serve --public` without
 `--token`, the CLI makes one first (`new_token`: 16 bytes from `getrandom`, in hex) and prints it with the address.
 
 [HTTP API](../guide/http-api.md) documents the routes and types for clients.
@@ -216,9 +216,9 @@ the key:
 
 | route | what it gives the page |
 | --- | --- |
-| `GET /api/song?after=V` | what the page shows and plays of the song: its sections (with the tracks that play in each), drum lanes, tracks, the records the turntable can cut (`claudius_api::records`), and the sounds the keys can play; with `after`, once the song's version is past `V` |
+| `GET /api/song?after=V` | what the page shows and plays of the song: its sections (with the tracks that play in each), drum lanes, tracks, the records the turntable can cut (`ludwie_api::records`), and the sounds the keys can play; with `after`, once the song's version is past `V` |
 | `GET /api/clock` | the server's time in milliseconds and the studio's transport (`POST /api/transport`), for the page to keep its clock (the offset of the quickest of its last twelve round trips) and place what is played in the song |
-| `GET /api/hits/{lane}` | a drum lane's hit (`claudius::pads::hits`: every lane struck in turn and rendered through the song's mix and master, once for each version of the song) |
+| `GET /api/hits/{lane}` | a drum lane's hit (`ludwie::pads::hits`: every lane struck in turn and rendered through the song's mix and master, once for each version of the song) |
 | `GET /api/keys?sound=&low=&high=&step=` | notes of a sound, a slot of 1.5 seconds each, in one WAV (`pads::notes`) |
 | `GET /api/record?track=&bar=&bars=` | the record a scratch moves (`scratch::record`): one track, or the whole mix for `track=*`; a sample from the library for `track=lib:...` (`scratch::sample_record`), its first `bars` bars |
 | `GET /api/library` | the samples of the library the turntable can put on, for the song as it is (`scratch::samples`): each `{track, label, kind, bpm, bars, speed}`, `track` the `lib:...` a record and a scratch of it go by, and `speed` what plays it in time with the song (`scratch::matched_speed`); none without a library |
@@ -240,18 +240,18 @@ that a person is listening.
 The tools run on a `Backend`:
 
 - **`Local`**: the `App` in this process. Commands run on `spawn_blocking`; state and waiting call the `App` directly.
-- **`Remote`**: a claudius in another process, reached through its HTTP API with `ureq`: `POST /api/command` (600 s
+- **`Remote`**: a ludwie in another process, reached through its HTTP API with `ureq`: `POST /api/command` (600 s
   timeout, for jobs that start slowly), `GET /api/state`, `GET /api/state?settled=1&timeout=N`,
   `GET /api/state?since=V&timeout=N` (for `wait_for_take`, which sleeps until the state changes), `/api/script` and
   `/api/sounds`, with the token as a bearer header.
 
-`mcp::probe(base, token)` asks `/api/hello` with an 800 ms timeout and returns a `Probe`: `Claudius` for a success
-whose body names `"claudius"`, `NeedsToken` for a `401` whose body is claudius' token refusal, `Nothing` for anything
-else. `claudius mcp` picks `Remote` on `Claudius`, fails on `NeedsToken` (`the claudius at <url> asks for a token:
-pass --token or set CLAUDIUS_TOKEN (a wrong one is refused too)`), and on `Nothing` fails when `--url` was given or
-runs `Local` with a web server of its own. `claudius studio` uses the same probe to open the window on a running
-claudius or to explain that it cannot send a token, and `claudius doctor` reports anything but `Nothing` as a
-claudius running on the port. The HTTP endpoint at `/mcp` always uses `Local` on its server's `App`.
+`mcp::probe(base, token)` asks `/api/hello` with an 800 ms timeout and returns a `Probe`: `ludwie` for a success
+whose body names `"ludwie"`, `NeedsToken` for a `401` whose body is ludwie's token refusal, `Nothing` for anything
+else. `ludwie mcp` picks `Remote` on `ludwie`, fails on `NeedsToken` (`the ludwie at <url> asks for a token:
+pass --token or set LUDWIE_TOKEN (a wrong one is refused too)`), and on `Nothing` fails when `--url` was given or
+runs `Local` with a web server of its own. `ludwie studio` uses the same probe to open the window on a running
+ludwie or to explain that it cannot send a token, and `ludwie doctor` reports anything but `Nothing` as a
+ludwie running on the port. The HTTP endpoint at `/mcp` always uses `Local` on its server's `App`.
 
 Two helpers shape every tool:
 
@@ -264,21 +264,21 @@ Two helpers shape every tool:
 
 `request_pitch_check` and `wait_for_pitch_check` work the same way, with the session's `pitch_check`; the answers
 arrive at `POST /api/pitch-check`, and the voice heard in them is the session's from then on (kept in the file
-`Settings.voice` names, which `claudius studio` and `serve` set to `voice.json` in the settings folder), which a
+`Settings.voice` names, which `ludwie studio` and `serve` set to `voice.json` in the settings folder), which a
 `tune` without a voice of its own sings as.
 
 `request_take` and `wait_for_take` are the exception: the person records the take, which can take minutes. The first
 sets the session's `take_request` and answers at once; the second waits on the state's version, a change at a time,
 until the request is taken or cancelled, or for `seconds`, then says the person is still at it. A take sent with
-`request=<id>` (or notes with `request`) marks the request taken only when claudius keeps it (`App::answer`).
+`request=<id>` (or notes with `request`) marks the request taken only when ludwie keeps it (`App::answer`).
 
-The transports: `serve_stdio(backend)` for `claudius mcp`, where stdout carries the protocol and everything else goes
+The transports: `serve_stdio(backend)` for `ludwie mcp`, where stdout carries the protocol and everything else goes
 to stderr; and `http_service(app, public)`, rmcp's Streamable HTTP service with a local session manager, nested at
 `/mcp`. rmcp's own allowed-hosts check is turned off for `--public` servers, since the outer guard has already decided.
 
 ## Views
 
-`claudius-session`'s `views.rs` turns the engine's documents into the wire types. Most of it is direct, with two places that encode
+`ludwie-session`'s `views.rs` turns the engine's documents into the wire types. Most of it is direct, with two places that encode
 decisions:
 
 - A part's `presets` (what the studio offers to switch to) are the genre's entries, every alternative of an `a|b`
@@ -291,7 +291,7 @@ decisions:
 
 ## The wire contract
 
-`claudius-api` holds every type that crosses HTTP: `State`, `SongView`, `RenderView`, `VerdictView`, `Command`,
+`ludwie-api` holds every type that crosses HTTP: `State`, `SongView`, `RenderView`, `VerdictView`, `Command`,
 `Reply` and the rest. It depends only on serde, so the web studio compiles it to WebAssembly. New fields get
 `#[serde(default)]`, so an older studio still reads a newer server's state and the other way round, and `Command` is a
 tagged enum (`{"cmd": "set_tempo", ...}`), so a client sending an unknown command gets a clear `400` instead of a
@@ -299,5 +299,5 @@ silent no-op.
 
 `tests/session.rs` runs a session through new songs, renders, scripts, solo, undo and redo, the file policy (with
 probes for files outside it), the HTTP guards, MCP over HTTP, and a save made during a render; it also pins
-`claudius_api::{ACCENT, GHOST}`, the studio's accent and ghost marks, to the engine's step-string thresholds
-`claudius::script::{STEP_ACCENT, STEP_GHOST}`. See [Testing](testing.md).
+`ludwie_api::{ACCENT, GHOST}`, the studio's accent and ghost marks, to the engine's step-string thresholds
+`ludwie::script::{STEP_ACCENT, STEP_GHOST}`. See [Testing](testing.md).

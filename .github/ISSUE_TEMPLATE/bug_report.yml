@@ -1,5 +1,5 @@
 name: Bug report
-description: Something claudius does wrong, or does not do although the docs say it does.
+description: Something ludwie does wrong, or does not do although the docs say it does.
 labels: [bug]
 body:
   - type: textarea
@@ -15,13 +15,13 @@ body:
       label: How to make it happen again
       description: The command, the script, or the clicks in the studio. A seed (`--seed 7`) makes songs repeatable.
       placeholder: |
-        claudius make --genre trap --seed 7
+        ludwie make --genre trap --seed 7
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: Output of `claudius doctor`
+      label: Output of `ludwie doctor`
       description: It shows the version, the OS, and what is installed (packs, models, the web studio).
       render: text
     validations:
@@ -29,7 +29,7 @@ body:
   - type: dropdown
     id: install
     attributes:
-      label: How you installed claudius
+      label: How you installed ludwie
       options:
         - install.sh or install.ps1
         - Homebrew

@@ -163,7 +163,7 @@ test.describe("the radio", () => {
       const page = await b.newPage({ baseURL });
       // the engine's first start fails, as on a dropped connection; the next is let through
       let asked = 0;
-      await page.route("**/studio/claudius-engine_loader.js", (r) => (asked++ === 0 ? r.abort() : r.continue()));
+      await page.route("**/studio/ludwie-engine_loader.js", (r) => (asked++ === 0 ? r.abort() : r.continue()));
       await page.goto("/radio/?soon");
       await page.locator("#genres summary").click();
       await expect(page.locator("#status")).toContainText("could not be had", { timeout: 60_000 });

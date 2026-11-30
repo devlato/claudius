@@ -1,12 +1,12 @@
 # build output
 target/
-crates/claudius-ui/dist/
+crates/ludwie-ui/dist/
 fuzz/target/
 fuzz/artifacts/
 fuzz/corpus/
 fuzz/coverage/
 
-# songs rendered while working on claudius
+# songs rendered while working on ludwie
 out/
 
 # the book's list of libraries, which `cargo xtask docs` writes from Cargo.lock

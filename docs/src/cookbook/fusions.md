@@ -1,6 +1,6 @@
 # Fusions
 
-Genres joined by `+` make one, as many as you like: `song("art_rock+idm", 4)`, `claudius make --genre
+Genres joined by `+` make one, as many as you like: `song("art_rock+idm", 4)`, `ludwie make --genre
 trip_hop+neo_soul+idm`, or **Fused with** in the studio's New song dialog (and in its remakes of a recording, and in
 Change the genre). The first genre leads: its tempo, keys and harmony, its form, its parts and its mix, and what the
 ears listen for. The last plays the drums, with its kits and its drums bus, where the first genre's drums played.

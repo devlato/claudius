@@ -1,6 +1,6 @@
 # Working with AI agents
 
-AI coding agents work on claudius the way people do: on a branch, through a pull request with a Conventional
+AI coding agents work on ludwie the way people do: on a branch, through a pull request with a Conventional
 Commit title, with `cargo xtask ci` run before every push. Everything after that runs on GitHub and is driven with
 `gh`, so an agent can take a change from a branch to a published release, and a person can follow every step in
 the web interface.
@@ -22,7 +22,7 @@ rules above that a script can check:
 - `git push` and `gh pr create` wait until `cargo xtask ci` has passed on the commit, with nothing left uncommitted.
 
 The checks run through `.claude/hooks/ci.sh`, which you can also start yourself. It runs `cargo xtask ci` the way
-GitHub's runners see a machine: with `CLAUDIUS_PACKS` pointing at nothing and a home of its own, so the packs and
+GitHub's runners see a machine: with `LUDWIE_PACKS` pointing at nothing and a home of its own, so the packs and
 models on your computer do not change what the tests do, and with the settings CI builds with (no incremental
 builds, and debug information only for line tables) unless your environment sets its own. It writes its log to
 `target/claude-ci.log` and remembers each tree it passed on, in any worktree of the repository, so a push of that tree

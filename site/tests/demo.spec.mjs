@@ -1,17 +1,17 @@
-// The studio demo in the browser: what its engine makes in its Web Worker as a claudius would. It needs what
-// claudius.mjs says:
+// The studio demo in the browser: what its engine makes in its Web Worker as a ludwie would. It needs what
+// ludwie.mjs says:
 //
-//   cargo build --bin claudius && cargo xtask web --plan
+//   cargo build --bin ludwie && cargo xtask web --plan
 //   npx playwright test tests/demo.spec.mjs      (in site/)
 import { test, expect, chromium } from "@playwright/test";
-import { claudius, heard, ready, why } from "./claudius.mjs";
+import { ludwie, heard, ready, why } from "./ludwie.mjs";
 
 test.describe("the demo", () => {
   test.skip(!ready, why);
 
   test("mutates a song a variation at a time, and keeps the best when it beats the song", async () => {
     test.setTimeout(300_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
       const page = await b.newPage();

@@ -437,7 +437,7 @@ mod tests {
 
     /// a run's results file in the system's temporary folder, an item a line with its score
     fn results(name: &str, header: &str, scores: &[f64]) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!("claudius-bench-{}-{name}.jsonl", std::process::id()));
+        let path = std::env::temp_dir().join(format!("ludwie-bench-{}-{name}.jsonl", std::process::id()));
         let mut text = format!("{header}\n");
         for (i, s) in scores.iter().enumerate() {
             text += &format!(
@@ -490,7 +490,7 @@ mod tests {
     fn a_shown_metric_is_compared_and_never_judged() {
         // 30 items: right in 10 more of them, and every total 20 lower, which only shows
         let run = |name: &str, right: usize, total: f64| {
-            let path = std::env::temp_dir().join(format!("claudius-bench-{}-{name}.jsonl", std::process::id()));
+            let path = std::env::temp_dir().join(format!("ludwie-bench-{}-{name}.jsonl", std::process::id()));
             let mut text = String::from("{\"primary\": [\"right\"], \"shown\": [\"total\"]}\n");
             for i in 0..30 {
                 text +=
@@ -502,7 +502,7 @@ mod tests {
         let (base, new) = (run("shown-base", 15, 80.0), run("shown-new", 25, 60.0));
         compare(&base, &new, false).unwrap();
         // a metric is judged or shown, not both
-        let both = std::env::temp_dir().join(format!("claudius-bench-{}-shown-both.jsonl", std::process::id()));
+        let both = std::env::temp_dir().join(format!("ludwie-bench-{}-shown-both.jsonl", std::process::id()));
         std::fs::write(
             &both,
             "{\"primary\": [\"total\"], \"shown\": [\"total\"]}\n{\"item\": \"a\", \"metrics\": {\"total\": 1}}\n",
@@ -516,7 +516,7 @@ mod tests {
         // the songs as they are measure their total, and their flawed copies how they rank: each metric is compared
         // on the items that measure it
         let run = |name: &str, extra: &str| {
-            let path = std::env::temp_dir().join(format!("claudius-bench-{}-{name}.jsonl", std::process::id()));
+            let path = std::env::temp_dir().join(format!("ludwie-bench-{}-{name}.jsonl", std::process::id()));
             let mut text = String::from("{\"primary\": [\"ranked\"], \"shown\": [\"total\"]}\n");
             for i in 0..12 {
                 text += &format!("{{\"item\": \"s{i}\", \"metrics\": {{\"total\": {}{extra}}}}}\n", 50 + i);

@@ -1,12 +1,12 @@
-// Playing from a phone, end to end: a claudius serves the studio and the phone's page, the studio (a scripted plan)
+// Playing from a phone, end to end: a ludwie serves the studio and the phone's page, the studio (a scripted plan)
 // opens Play from a phone and plays the song, and a phone-sized page follows it, plays two bars on its pads in time and
-// sends them, which become the song's drums. It needs what claudius.mjs says:
+// sends them, which become the song's drums. It needs what ludwie.mjs says:
 //
-//   cargo build --bin claudius && cargo xtask web --plan
+//   cargo build --bin ludwie && cargo xtask web --plan
 //   npx playwright test tests/phone.spec.mjs      (in site/)
 import { test, expect, chromium, devices } from "@playwright/test";
 import { join } from "node:path";
-import { claudius, playTwoBars, ready, tone, why } from "./claudius.mjs";
+import { ludwie, playTwoBars, ready, tone, why } from "./ludwie.mjs";
 
 /** a MIDI controller, before the page's own scripts: `window.sendMidi(...bytes)` plays a message on it */
 function fakeController() {
@@ -21,7 +21,7 @@ test.describe("playing from a phone", () => {
 
   test("pads played along with the studio become the song's drums", async () => {
     test.setTimeout(240_000);
-    const c = await claudius();
+    const c = await ludwie();
     const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
       const studio = await browser.newPage();
@@ -60,7 +60,7 @@ test.describe("playing from a phone", () => {
 
   test("the phone plays and stops the song in the studio, and a take started there starts it", async () => {
     test.setTimeout(240_000);
-    const c = await claudius();
+    const c = await ludwie();
     const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
       // the studio serves the phone's page and does not play
@@ -117,7 +117,7 @@ test.describe("playing from a phone", () => {
 
   test("the turntable's record spins in time, and a finger brakes it, grabs it and swipes it as a DJ's does", async () => {
     test.setTimeout(240_000);
-    const c = await claudius();
+    const c = await ludwie();
     const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
       const studio = await browser.newPage();
@@ -331,7 +331,7 @@ test.describe("playing from a phone", () => {
 
   test("a sample from the library goes on the turntable, at the speed that plays it in time with the song", async () => {
     test.setTimeout(240_000);
-    const c = await claudius({ samples: [{ name: "break", role: "break", bpm: 100, beats: 8, title: "Funky Break" }] });
+    const c = await ludwie({ samples: [{ name: "break", role: "break", bpm: 100, beats: 8, title: "Funky Break" }] });
     const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
       const studio = await browser.newPage();
@@ -378,7 +378,7 @@ test.describe("playing from a phone", () => {
 
   test("a record recorded off the microphone goes on the turntable, and a scratch on it is a take", async () => {
     test.setTimeout(240_000);
-    const c = await claudius();
+    const c = await ludwie();
     const microphone = join(c.home, "microphone.wav");
     tone(microphone, 3);
     const args = ["--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream"];
@@ -449,7 +449,7 @@ test.describe("playing from a phone", () => {
 
   test("a MIDI controller plays the pads by its notes and scratches with its jog wheel", async () => {
     test.setTimeout(240_000);
-    const c = await claudius();
+    const c = await ludwie();
     const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
       const studio = await browser.newPage();
@@ -500,7 +500,7 @@ test.describe("playing from a phone", () => {
       // sixteen ticks of 8 a turn of 128: a turn, 1.8 s of the record
       await expect.poll(() => phone.evaluate(() => deck.pos)).toBeGreaterThan(before + 1.5);
       expect(await phone.inputValue("#fader")).toBe("0");
-      expect(await phone.evaluate(() => JSON.parse(localStorage.getItem("claudius-phone-midi")).jog.cc)).toBe(33);
+      expect(await phone.evaluate(() => JSON.parse(localStorage.getItem("ludwie-phone-midi")).jog.cc)).toBe(33);
     } finally {
       await browser.close();
       c.stop();

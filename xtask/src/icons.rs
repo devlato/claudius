@@ -1,16 +1,16 @@
-//! `cargo xtask icons`: claudius's logo, a C cut out of colourful ripples, and every file that shows it. It was
+//! `cargo xtask icons`: ludwie's logo, a C cut out of colourful ripples, and every file that shows it. It was
 //! scripts/icons.py, which needed librsvg and fontTools; here the SVGs are written as text and the PNG files drawn from
 //! the same shapes with tiny-skia, the wordmark outlined from Ubuntu Light (the studio's font, as egui carries it) with
 //! skrifa, and the .ico and .icns packed from the PNG files. It writes:
 //!
-//! - packaging/icons: claudius.svg (Linux), claudius-512.png (Linux, the AppImage), claudius.ico (Windows) and
-//!   claudius.icns (macOS, on Apple's icon grid: a smaller body with a shadow)
-//! - crates/claudius-ui/assets: the studio window's icon, icon.png and icon-macos.png
+//! - packaging/icons: ludwie.svg (Linux), ludwie-512.png (Linux, the AppImage), ludwie.ico (Windows) and
+//!   ludwie.icns (macOS, on Apple's icon grid: a smaller body with a shadow)
+//! - crates/ludwie-ui/assets: the studio window's icon, icon.png and icon-macos.png
 //! - packaging/macos: dmg-background.png and @2x, the disk image's window (dmg-settings.py lays it out)
 //! - site and docs/theme: the favicons and the touch icon; site/assets: mark-ripples.svg, and logo-ripples.svg with the
 //!   name outlined, so the SVG needs no font
 //!
-//! crates/claudius-ui/src/mark.rs draws the same mark in the studio, from the same numbers.
+//! crates/ludwie-ui/src/mark.rs draws the same mark in the studio, from the same numbers.
 
 use std::path::Path;
 
@@ -42,7 +42,7 @@ const SPECTRUM: [(f64, [u8; 3]); 6] = [
     (0.8, [82, 110, 255]),
     (1.0, [40, 210, 230]),
 ];
-const WORDMARK: (&str, &str) = ("Claudius", "#dde1e8");
+const WORDMARK: (&str, &str) = ("ludwie", "#dde1e8");
 
 /// the spectrum at `t`, rounded as Python rounds (half to even), so the colours are the ones the logo always had
 fn colour(t: f64) -> [u8; 3] {
@@ -484,7 +484,7 @@ fn face(font: &[u8], want: &str) -> u32 {
         .unwrap_or(0)
 }
 
-/// The disk image's window, 640 by 400 (at `scale`): Claudius.app at (170, 190) and Applications at (470, 190), as
+/// The disk image's window, 640 by 400 (at `scale`): ludwie.app at (170, 190) and Applications at (470, 190), as
 /// packaging/macos/dmg-settings.py places them, with an arrow from one to the other. Light, since Finder draws the
 /// icons' names in black over any background picture, whatever the system's appearance.
 fn dmg_background(scale: u32) -> Result<Vec<u8>> {
@@ -523,10 +523,10 @@ fn dmg_background(scale: u32) -> Result<Vec<u8>> {
     );
     let font = system_font();
     let (bold, plain) = (face(&font, "Medium"), face(&font, "Regular"));
-    if let Some(w) = words(&font, bold, "Drag Claudius into Applications", 21.0, 320.0, 66.0) {
+    if let Some(w) = words(&font, bold, "Drag ludwie into Applications", 21.0, 320.0, 66.0) {
         p.fill_path(&w, &solid(Color::from_rgba8(0x1d, 0x1f, 0x2b, 255)), FillRule::Winding, t, None);
     }
-    if let Some(w) = words(&font, plain, "Then open Claudius from your Applications folder.", 13.0, 320.0, 352.0) {
+    if let Some(w) = words(&font, plain, "Then open ludwie from your Applications folder.", 13.0, 320.0, 352.0) {
         p.fill_path(&w, &solid(Color::from_rgba8(0x6b, 0x6f, 0x7a, 255)), FillRule::Winding, t, None);
     }
     // the arrow, through the spectrum from the app to Applications
@@ -641,16 +641,16 @@ fn write(root: &Path, file: &str, bytes: impl AsRef<[u8]>) -> Result<()> {
 
 /// Every file that shows the logo, written into `root` (the repository's, unless given another to compare).
 pub fn icons(root: &Path) -> Result<()> {
-    write(root, "packaging/icons/claudius.svg", icon_svg(Kind::Full))?;
-    write(root, "packaging/icons/claudius-512.png", icon_png(Kind::Full, 512)?)?;
+    write(root, "packaging/icons/ludwie.svg", icon_svg(Kind::Full))?;
+    write(root, "packaging/icons/ludwie-512.png", icon_png(Kind::Full, 512)?)?;
     let ico_pngs: Vec<(u32, Vec<u8>)> =
         [16, 24, 32, 48, 64, 128, 256].into_iter().map(|s| Ok((s, icon_png(Kind::Full, s)?))).collect::<Result<_>>()?;
-    write(root, "packaging/icons/claudius.ico", ico(&ico_pngs))?;
+    write(root, "packaging/icons/ludwie.ico", ico(&ico_pngs))?;
     let icns_pngs: Vec<(&[u8; 4], Vec<u8>)> =
         ICNS.iter().map(|&(k, s)| Ok((k, icon_png(Kind::Macos, s)?))).collect::<Result<_>>()?;
-    write(root, "packaging/icons/claudius.icns", icns(&icns_pngs))?;
-    write(root, "crates/claudius-ui/assets/icon.png", icon_png(Kind::Full, 256)?)?;
-    write(root, "crates/claudius-ui/assets/icon-macos.png", icon_png(Kind::Macos, 512)?)?;
+    write(root, "packaging/icons/ludwie.icns", icns(&icns_pngs))?;
+    write(root, "crates/ludwie-ui/assets/icon.png", icon_png(Kind::Full, 256)?)?;
+    write(root, "crates/ludwie-ui/assets/icon-macos.png", icon_png(Kind::Macos, 512)?)?;
     write(root, "packaging/macos/dmg-background.png", dmg_background(1)?)?;
     write(root, "packaging/macos/dmg-background@2x.png", dmg_background(2)?)?;
     for folder in ["site", "docs/theme"] {
@@ -708,6 +708,6 @@ mod tests {
         let icns = icns(&[(b"ic07", vec![9; 10])]);
         assert_eq!((&icns[0..4], u32::from_be_bytes(icns[4..8].try_into().unwrap())), (&b"icns"[..], 26));
         let svg = logo_svg().unwrap();
-        assert!(svg.contains(r#"aria-label="Claudius""#) && svg.contains("<path fill=\"#dde1e8\" d=\"M"), "{svg}");
+        assert!(svg.contains(r#"aria-label="ludwie""#) && svg.contains("<path fill=\"#dde1e8\" d=\"M"), "{svg}");
     }
 }

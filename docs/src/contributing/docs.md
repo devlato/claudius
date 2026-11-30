@@ -5,7 +5,7 @@ The docs have three audiences, and each page is written for one of them:
 - **People who have never made music.** The "Learn to make music" chapters. Every musical word is explained the
   first time it appears, with something to listen to.
 - **Producers and musicians.** The "For producers" chapters and the cookbook. They know what a ii–V–I or a
-  sidechain is; tell them how claudius does it and where it differs from their DAW.
+  sidechain is; tell them how ludwie does it and where it differs from their DAW.
 - **Engineers.** The engineering chapters, the design records and the contributor guide. They want to know how the
   code works and why it is built that way.
 
@@ -36,7 +36,7 @@ emoji. Do not open a page by restating its title, and do not end it by restating
 ## Formatting
 
 - Headings in sentence case: "Song structure", not "Song Structure".
-- Code, function names, file names and commands in backticks: `track()`, `song.rhai`, `claudius serve`.
+- Code, function names, file names and commands in backticks: `track()`, `song.rhai`, `ludwie serve`.
 - Units with a space: 124 BPM, −6 dB, −9 LUFS, 8 kHz. Bars and beats are counted from 1 in prose ("the snare on
   beats 2 and 4"), steps from 1 too ("a hit on step 5").
 - Tables are for reference material (function lists, parameters). Explanations go in prose.
@@ -44,7 +44,7 @@ emoji. Do not open a page by restating its title, and do not end it by restating
 
 ## Examples are tested
 
-Every fenced block marked `js` is run by `cargo test -p claudius --test docs_examples`, so an example that stops
+Every fenced block marked `js` is run by `cargo test -p ludwie --test docs_examples`, so an example that stops
 working fails the build. The fence's info string says how:
 
 | fence | what the test does |
@@ -84,6 +84,6 @@ program has a bug and gets an issue. Do not describe features that do not exist 
 ## Checking your work
 
 ```sh
-cargo test -p claudius --test docs_examples   # every example runs
+cargo test -p ludwie --test docs_examples   # every example runs
 cargo xtask docs                               # builds the book into target/book
 ```

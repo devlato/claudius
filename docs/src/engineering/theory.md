@@ -290,7 +290,7 @@ and conditions count its own times round. A lane's own `swing` goes on its track
 for that track's notes, its chokes and the duck curves it drives, in place of the song's.
 
 **Grooves.** A `Groove` is a timing in beats and a velocity factor for each of the sixteen sixteenths of a bar
-(`rhythm::groove` names claudius' own; the song keeps others in `Blueprint.grooves`). `Groove::apply` moves a stroke
+(`rhythm::groove` names ludwie's own; the song keeps others in `Blueprint.grooves`). `Groove::apply` moves a stroke
 exactly on a sixteenth of the song by `groove_amount` of its position's timing, and scales its velocity by
 `groove_amount` of the way to its accent; strokes off the grid (32nds, triplets, a ratchet's inner strokes, a flam's
 grace stroke) keep their place. A lane in a groove plays straight unless it has a swing of its own, so the song's

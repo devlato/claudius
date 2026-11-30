@@ -6,8 +6,8 @@ studio comes with two looks, **Dark** and **Light**, and wears any theme you add
 ## Wearing one
 
 **?** > **Look** > **Add a theme…** chooses a theme file (a `.json`). The studio wears it at once and keeps it: in the app,
-as a file in the `themes` folder of claudius's settings (`~/Library/Application Support/claudius/themes` on a Mac,
-`~/.config/claudius/themes` on Linux, `%APPDATA%\claudius\themes` on Windows); in a browser, in the page's storage. The
+as a file in the `themes` folder of ludwie's settings (`~/Library/Application Support/ludwie/themes` on a Mac,
+`~/.config/ludwie/themes` on Linux, `%APPDATA%\ludwie\themes` on Windows); in a browser, in the page's storage. The
 themes you added are listed under **Look**, and in the look's menu at the right end of the transport bar, beside
 Dark, Light and As the system is. The studio wears the theme you chose the next time it opens, too. A theme of the same
 name as one already added takes its place.
@@ -20,14 +20,14 @@ and add it. A theme need not name every colour: those it leaves out are its base
 
 ```json
 {
-  "claudius_theme": 1,
+  "ludwie_theme": 1,
   "name": "Ember",
   "base": "dark",
   "colors": { "accent": "#ff5500", "playhead": "#ffd0a0" }
 }
 ```
 
-- **`claudius_theme`** is the theme format, 1 today. Every later studio reads every earlier format.
+- **`ludwie_theme`** is the theme format, 1 today. Every later studio reads every earlier format.
 - **`name`** is how the theme is listed (up to 60 characters).
 - **`base`** is the look it is drawn on, `dark` or `light`: the colours it leaves out are that look's, and it decides
   how the tracks' and the sections' colours are shaded (at a clean middle shade on a light theme, as the light look
@@ -65,7 +65,7 @@ The studio's dark look, as a theme file, every colour named:
 
 ```json
 {
-  "claudius_theme": 1,
+  "ludwie_theme": 1,
   "name": "Dark",
   "base": "dark",
   "colors": {

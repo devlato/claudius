@@ -13,7 +13,7 @@ same goes for Ubuntu: the workflows run on `ubuntu-24.04`, the image the Linux r
 `ubuntu-latest`, which GitHub moves to each new release.
 
 `rust-version` in `Cargo.toml` is the oldest Rust the workspace builds with: 1.96 too, because 1.95 cannot infer
-some of the types in `claudius`. The `msrv` job in CI checks it.
+some of the types in `ludwie`. The `msrv` job in CI checks it.
 
 ## System packages
 
@@ -40,13 +40,13 @@ bindgen). Build without the ears there (below).
 
 ## Features
 
-`claudius` has two cargo features, both on by default:
+`ludwie` has two cargo features, both on by default:
 
 - `ears`: earshot's listening models, through ONNX Runtime. Without it the verdicts use meters and music theory,
-  `claudius setup` skips the models, and `claudius doctor` says "ears: not in this build". ONNX Runtime has no
+  `ludwie setup` skips the models, and `ludwie doctor` says "ears: not in this build". ONNX Runtime has no
   build for Intel Macs, so they never get the ears, and the Windows build leaves them out until someone has run it
   there with them.
-- `studio`: the native studio window (egui). Without it `claudius studio` points you at `claudius serve`, which
+- `studio`: the native studio window (egui). Without it `ludwie studio` points you at `ludwie serve`, which
   still serves the web studio, and the binary links no ALSA, X11 or OpenGL. That is the headless build for Linux
   servers.
 
@@ -99,12 +99,12 @@ push to `main`, which changes only through pull requests.
 | command | builds | into |
 |---|---|---|
 | `cargo build` | every crate (the dev profile is optimized, so songs render at a usable speed) | `target/debug` |
-| `cargo build -p claudius-cli --no-default-features --features studio` | `claudius` without the ears, as on Intel Macs and Windows | `target/debug` |
-| `cargo build -p claudius-cli --no-default-features --features ears` | `claudius` without the studio window: the headless build | `target/debug` |
-| `cargo xtask web` | the web studio, with trunk | `crates/claudius-ui/dist` |
+| `cargo build -p ludwie-cli --no-default-features --features studio` | `ludwie` without the ears, as on Intel Macs and Windows | `target/debug` |
+| `cargo build -p ludwie-cli --no-default-features --features ears` | `ludwie` without the studio window: the headless build | `target/debug` |
+| `cargo xtask web` | the web studio, with trunk | `crates/ludwie-ui/dist` |
 | `cargo xtask web --plan` | a web studio that runs the scripted plan in its page's `?plan=`, for the site's end-to-end tests only (the ones that drive the studio, such as `record.spec.mjs`, `download.spec.mjs` and `phone.spec.mjs`; a link could otherwise drive it, the microphone included) | `target/studio-plan` |
 | `cargo xtask docs` | this book | `target/book` |
-| `cargo xtask site` | the website: the landing page, the book at `/docs/`, the studio at `/studio/` and the install scripts; `--sounds` also makes the instruments the studio's demo plays into `/studio/packs/`, as the deploy does (web editions of the packs' pianos, strings, guitars, basses and drum machines, `claudius-packs web`), downloading the notes they keep into `target/demo-sounds` | `target/site` |
+| `cargo xtask site` | the website: the landing page, the book at `/docs/`, the studio at `/studio/` and the install scripts; `--sounds` also makes the instruments the studio's demo plays into `/studio/packs/`, as the deploy does (web editions of the packs' pianos, strings, guitars, basses and drum machines, `ludwie-packs web`), downloading the notes they keep into `target/demo-sounds` | `target/site` |
 | `cargo xtask dist` | a release archive for this machine, as the release workflow builds it (`--headless` for the Linux server build, `--no-ears` without the ears) | `target/dist` |
 
 The first build downloads ONNX Runtime (about 120 MB) for earshot, into `~/Library/Caches/ort.pyke.io` on macOS and
@@ -119,15 +119,15 @@ serves `target/site` the way Cloudflare does (headers, redirects, the 404 page) 
 
 ```sh
 cargo xtask web                                  # the web studio, once and after changes to the UI
-cargo run --release -p claudius-cli -- setup     # the sample packs and the listening models, once (about 4 GB)
-cargo run --release -p claudius-cli -- studio    # the native window, with the engine inside
-cargo run --release -p claudius-cli -- serve     # or the studio in the browser at http://127.0.0.1:7878
+cargo run --release -p ludwie-cli -- setup     # the sample packs and the listening models, once (about 4 GB)
+cargo run --release -p ludwie-cli -- studio    # the native window, with the engine inside
+cargo run --release -p ludwie-cli -- serve     # or the studio in the browser at http://127.0.0.1:7878
 ```
 
-A `claudius` built in a checkout serves the web studio from `crates/claudius-ui/dist` of that checkout.
+A `ludwie` built in a checkout serves the web studio from `crates/ludwie-ui/dist` of that checkout.
 
-When you work on the UI, `NO_COLOR=true trunk serve` in `crates/claudius-ui` rebuilds it on every save and serves it
-at `http://127.0.0.1:8090`. Open `http://127.0.0.1:8090/?server=http://127.0.0.1:7878` to drive a `claudius serve`
+When you work on the UI, `NO_COLOR=true trunk serve` in `crates/ludwie-ui` rebuilds it on every save and serves it
+at `http://127.0.0.1:8090`. Open `http://127.0.0.1:8090/?server=http://127.0.0.1:7878` to drive a `ludwie serve`
 running next to it, or `http://127.0.0.1:8090/?mock` for the demo that needs no server. (`NO_COLOR=true` because
 trunk rejects the common `NO_COLOR=1`; `cargo xtask web` sets it for you.)
 
@@ -140,15 +140,15 @@ and the examples in the docs. CI runs more; when you changed the matching part, 
 | you changed | run |
 |---|---|
 | the docs or the site | `cargo xtask site`, then `lychee --offline --include-fragments --root-dir "$PWD/target/site" 'target/site/**/*.html'` for the links, and `npm ci && npx playwright test` in `site/` |
-| recording or choosing files in the browser (`audio/web_record.rs`, `audio/take.rs`, `record-worklet.js`, `pick.rs`, the Record window) | `cargo clippy -p claudius-ui --target wasm32-unknown-unknown --features plan -- -D warnings`, then `cargo build --bin claudius && cargo xtask web --plan` and `npx playwright test tests/record.spec.mjs tests/files.spec.mjs` in `site/`, which record in Chromium with a file for a microphone and a MIDI keyboard they play themselves, and choose files as a person would (they skip without those builds) |
-| saying what to do to the palette (`claudius_session::hearing`, `claudius_intent::spoken`, the palette's microphone) | `CLAUDIUS_WHISTLE_CLIPS=DIR cargo test --release -p claudius-session --test hearing -- --nocapture`, with a folder of clips each beside its words; then, with those builds, `CLAUDIUS_SPEECH=clip.wav CLAUDIUS_SPEECH_WORDS="turn the bass down by three decibels" CLAUDIUS_WHISTLE_MODEL=whistle.cact npx playwright test tests/palette.spec.mjs` in `site/`, which says the clip to the palette's microphone in Chromium and waits for its words in the field (it skips without them) |
-| the web studio, the demo or the phone's page | `cargo build --bin claudius && cargo xtask web --plan`, then `npx playwright test` in `site/`: with those two builds the end-to-end tests that drive the studio run too (without them they skip), as CI's *studio in a browser* job runs them |
-| the demo (`crates/claudius-ui/src/mock/`, its engine's worker in `crates/claudius-web`) | `cargo xtask site`, then `node site/tests/serve.mjs` and listen to `http://127.0.0.1:4321/studio/?mock`; `cargo clippy -p claudius-web --target wasm32-unknown-unknown -- -D warnings` |
+| recording or choosing files in the browser (`audio/web_record.rs`, `audio/take.rs`, `record-worklet.js`, `pick.rs`, the Record window) | `cargo clippy -p ludwie-ui --target wasm32-unknown-unknown --features plan -- -D warnings`, then `cargo build --bin ludwie && cargo xtask web --plan` and `npx playwright test tests/record.spec.mjs tests/files.spec.mjs` in `site/`, which record in Chromium with a file for a microphone and a MIDI keyboard they play themselves, and choose files as a person would (they skip without those builds) |
+| saying what to do to the palette (`ludwie_session::hearing`, `ludwie_intent::spoken`, the palette's microphone) | `LUDWIE_WHISTLE_CLIPS=DIR cargo test --release -p ludwie-session --test hearing -- --nocapture`, with a folder of clips each beside its words; then, with those builds, `LUDWIE_SPEECH=clip.wav LUDWIE_SPEECH_WORDS="turn the bass down by three decibels" LUDWIE_WHISTLE_MODEL=whistle.cact npx playwright test tests/palette.spec.mjs` in `site/`, which says the clip to the palette's microphone in Chromium and waits for its words in the field (it skips without them) |
+| the web studio, the demo or the phone's page | `cargo build --bin ludwie && cargo xtask web --plan`, then `npx playwright test` in `site/`: with those two builds the end-to-end tests that drive the studio run too (without them they skip), as CI's *studio in a browser* job runs them |
+| the demo (`crates/ludwie-ui/src/mock/`, its engine's worker in `crates/ludwie-web`) | `cargo xtask site`, then `node site/tests/serve.mjs` and listen to `http://127.0.0.1:4321/studio/?mock`; `cargo clippy -p ludwie-web --target wasm32-unknown-unknown -- -D warnings` |
 | dependencies | `cargo deny check` |
 | anything with words in it | `typos` |
 | workflows or scripts | `actionlint` and `shellcheck scripts/*.sh scripts/ci/*.sh scripts/package/*.sh .githooks/* .claude/hooks/*.sh` |
 | a lockfile | `osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock --lockfile site/package-lock.json` |
 | benchmarks | `cargo bench --no-run` |
 | the engine's main steps (composing, rendering, scripts, judging, encoding, decoding, scratches) | CI's `performance` job counts their instructions against the base's and fails one that takes more than 10 % more ([Performance tests](../engineering/testing.md#performance-tests)); `cargo xtask perf` on Linux with Valgrind counts them as it does. A change that slows one on purpose says so in the description: `perf: render +20% (why)` |
-| code that the Intel Mac build compiles | `rustup target add x86_64-apple-darwin`, then `cargo check --target x86_64-apple-darwin -p claudius-cli --no-default-features --features studio` (CI's `intel mac build` job) |
-| the engine, as a browser builds it | `cargo clippy -p claudius --no-default-features --target wasm32-unknown-unknown -- -D warnings` (`cargo xtask ci` runs it) |
+| code that the Intel Mac build compiles | `rustup target add x86_64-apple-darwin`, then `cargo check --target x86_64-apple-darwin -p ludwie-cli --no-default-features --features studio` (CI's `intel mac build` job) |
+| the engine, as a browser builds it | `cargo clippy -p ludwie --no-default-features --target wasm32-unknown-unknown -- -D warnings` (`cargo xtask ci` runs it) |

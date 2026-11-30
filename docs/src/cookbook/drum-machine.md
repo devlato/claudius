@@ -164,7 +164,7 @@ ahead for a while, as a drummer's does (see [`humanize()`](../language/song-func
 
 A break, a loop or a whole song has a feel of its own: how late its off-beats come, whether its backbeat sits behind
 the beat, which sixteenths are hit hardest. [`groove()`](../language/song-functions.md#groove) measures that in a
-recording's drums and keeps it with the song, and the lanes play in it as in one of claudius' own. In the studio,
+recording's drums and keeps it with the song, and the lanes play in it as in one of ludwie's own. In the studio,
 choose the file under **New song**, **From a recording**, then **Put the song's drums in its groove** and **Take
 its groove**. An assistant calls `extract_groove`.
 
@@ -175,7 +175,7 @@ lane("hat", #{ groove: "break" });
 lane("snare", #{ groove: "break", groove_amount: 0.8 });
 ```
 
-The tempo matters most. claudius hears it from the drums when it isn't given, but a loop's tempo heard can come out
+The tempo matters most. ludwie hears it from the drums when it isn't given, but a loop's tempo heard can come out
 twice or half what it is, and then the groove is measured against the wrong sixteenths. A tempo in the file's name or
 a third argument (`groove("break", "loops/break.wav", 96)`) is used as it is, and `extract_groove` and the studio
 also take an Apple Loop's from GarageBand's catalogue.
@@ -184,7 +184,7 @@ also take an Apple Loop's from GarageBand's catalogue.
 
 The quickest way to a beat of your own is to make it with your mouth. Record a take over a section with the studio's
 **Record** button: a kick ("b"), a snare ("k" or "pf") and hats ("ts"), a bar or two round and round. Then right-click
-the take in the arrangement, choose **Turn it into drums** and a length. claudius names each hit, puts it on the song's
+the take in the arrangement, choose **Turn it into drums** and a length. ludwie names each hit, puts it on the song's
 grid, folds the times round into the pattern, writes it into the kick, snare (or clap) and hat lanes, and mutes the
 take. A hat you did only every other time round plays half the time.
 

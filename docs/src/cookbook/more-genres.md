@@ -2,7 +2,7 @@
 
 Three styles that lean on synthesizers: liquid drum and bass with a rolling breakbeat under pads, synthwave's
 eighties arpeggios and gated drums, and future bass's pumping supersaw chords. All three use sampled drums, so they
-need the default sample packs (`claudius setup`).
+need the default sample packs (`ludwie setup`).
 
 ## Drum and bass: "Liquid Orbit"
 

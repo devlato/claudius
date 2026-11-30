@@ -1,16 +1,16 @@
-// Recording in the browser studio, end to end: a claudius serves the studio, the browser's microphone is a file
+// Recording in the browser studio, end to end: a ludwie serves the studio, the browser's microphone is a file
 // Chrome plays as one, and a scripted plan (`?plan=`, in a studio built with its `plan` feature only) presses the
-// Record window's buttons. It needs a claudius and that studio:
+// Record window's buttons. It needs a ludwie and that studio:
 //
-//   cargo build --bin claudius && cargo xtask web --plan
+//   cargo build --bin ludwie && cargo xtask web --plan
 //   npx playwright test tests/record.spec.mjs      (in site/)
 //
-// CLAUDIUS_BIN and CLAUDIUS_PLAN_STUDIO name others. Each test's claudius has a home of its own, which goes after.
+// LUDWIE_BIN and LUDWIE_PLAN_STUDIO name others. Each test's ludwie has a home of its own, which goes after.
 import { test, expect, chromium } from "@playwright/test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudius, heard, ready, tone, why } from "./claudius.mjs";
+import { ludwie, heard, ready, tone, why } from "./ludwie.mjs";
 
 /** what the Record window says, as the plan reports it, and when */
 const said = (page) => heard(page, "record");
@@ -63,9 +63,9 @@ function fakeMidi({ state, stamped = true, slow = 0, gate = false, pitch = 60, l
   }, 20);
 }
 
-/** the take files in a claudius' home: where a song that is not saved yet keeps its takes */
+/** the take files in a ludwie's home: where a song that is not saved yet keeps its takes */
 const takes = (home) => {
-  const dir = join(home, "Music", "claudius", "takes");
+  const dir = join(home, "Music", "ludwie", "takes");
   return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".flac")).map((f) => join(dir, f)) : [];
 };
 
@@ -79,7 +79,7 @@ function flacInfo(path) {
   return { rate, secs: frames / rate, bytes: b.length };
 }
 
-const microphone = join(mkdtempSync(join(tmpdir(), "claudius-microphone-")), "tone.wav");
+const microphone = join(mkdtempSync(join(tmpdir(), "ludwie-microphone-")), "tone.wav");
 tone(microphone);
 
 /** a browser whose microphone is the tone, and which lets `origin` use it; or, `allowed` false, one blocked for it */
@@ -101,9 +101,9 @@ async function browser(origin, allowed = true) {
 test.describe("recording in the browser", () => {
   test.skip(!ready, why);
 
-  test("a take kept goes to claudius, plays in the song, and holds what the microphone heard", async () => {
+  test("a take kept goes to ludwie, plays in the song, and holds what the microphone heard", async () => {
     test.setTimeout(330_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       const lines = said(page);
@@ -142,7 +142,7 @@ test.describe("recording in the browser", () => {
       expect(stopped.length, "the plan said where the take was told to stop").toBeGreaterThan(0);
       const into = parseFloat(stopped.at(-1));
       expect(Math.abs(info.secs - into), `a take of ${info.secs} s, told to stop ${into} s in`).toBeLessThan(0.5);
-      // and claudius keeps all the window held
+      // and ludwie keeps all the window held
       expect(Math.abs(info.secs - parseFloat(held)), `a take of ${info.secs} s, held as "${held}"`).toBeLessThan(0.15);
     } finally {
       await close();
@@ -152,7 +152,7 @@ test.describe("recording in the browser", () => {
 
   test("New song from the microphone records what it hears and listens to it as to a recording chosen", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       const mic = heard(page, "mic");
@@ -168,7 +168,7 @@ test.describe("recording in the browser", () => {
       expect(bytes).toBeGreaterThan(200_000);
       await expect.poll(() => analysis.join("\n"), { timeout: 90_000 }).toMatch(/\d+\.\d BPM \(pulse clarity/);
       const log = (await (await c.api("/api/state")).json()).log.join("\n");
-      expect(log, "claudius named the recording as New song calls it").toMatch(/analyzed from the microphone\.wav/);
+      expect(log, "ludwie named the recording as New song calls it").toMatch(/analyzed from the microphone\.wav/);
     } finally {
       await close();
       c.stop();
@@ -177,7 +177,7 @@ test.describe("recording in the browser", () => {
 
   test("in the demo, a take kept joins the song in the page, recorded over the engine's render", async () => {
     test.setTimeout(330_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       const lines = said(page);
@@ -185,8 +185,8 @@ test.describe("recording in the browser", () => {
       const plan = "await:audio;wait:1;record;wait:2;rec:start;wait:7;rec:stop;wait:2;rec:keep;wait:8";
       await page.goto(`${c.base}/?mock&plan=${encodeURIComponent(plan)}`);
       await expect.poll(() => lines.join("\n"), { timeout: 180_000 }).toMatch(/take1: a take of [\d.]+ bars from the start of /);
-      expect(lines.join("\n")).not.toMatch(/dropped audio|went silent|claudius serve|render the song first/);
-      // the claudius serving the page keeps nothing: the demo's engine holds the take
+      expect(lines.join("\n")).not.toMatch(/dropped audio|went silent|ludwie serve|render the song first/);
+      // the ludwie serving the page keeps nothing: the demo's engine holds the take
       expect(takes(c.home)).toHaveLength(0);
     } finally {
       await close();
@@ -196,7 +196,7 @@ test.describe("recording in the browser", () => {
 
   test("in the demo, a pitch check sung back is heard in the page", async () => {
     test.setTimeout(240_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       const lines = said(page);
@@ -210,7 +210,7 @@ test.describe("recording in the browser", () => {
       await expect.poll(() => lines.join("\n"), { timeout: 150_000 }).toMatch(/^the pitch check is in/m);
       // the microphone's one tone is some of the notes
       expect(answer.join("\n")).toMatch(/^\d+ of 24 notes sung back/m);
-      expect(lines.join("\n")).not.toMatch(/hears no singing|claudius serve/);
+      expect(lines.join("\n")).not.toMatch(/hears no singing|ludwie serve/);
     } finally {
       await close();
       c.stop();
@@ -219,7 +219,7 @@ test.describe("recording in the browser", () => {
 
   test("a take an assistant asks for opens the window for it, plays back in the song, and goes to the assistant", async () => {
     test.setTimeout(330_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       const ask = { cmd: "request_take", from: "intro", role: "vocal", name: "hook", note: "the hook, softly" };
@@ -245,7 +245,7 @@ test.describe("recording in the browser", () => {
 
   test("a take an assistant asks for, turned down, says so to the assistant", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       expect((await (await c.api("/api/command", { cmd: "request_take", from: "intro" })).json()).ok).toBe(true);
@@ -262,12 +262,12 @@ test.describe("recording in the browser", () => {
 
   test("measuring with an input that cannot hear the clicks says so", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       const lines = said(page);
       await page.goto(`${c.base}/?plan=${encodeURIComponent("wait:3;record;wait:2;rec:measure;wait:8")}`);
-      await expect.poll(() => lines.join("\n"), { timeout: 45_000 }).toMatch(/claudius did not hear its clicks/);
+      await expect.poll(() => lines.join("\n"), { timeout: 45_000 }).toMatch(/ludwie did not hear its clicks/);
     } finally {
       await close();
       c.stop();
@@ -276,7 +276,7 @@ test.describe("recording in the browser", () => {
 
   test("notes played on a MIDI keyboard become a part, a note on every beat", async () => {
     test.setTimeout(330_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       // the keyboard is chosen as the window opens, 1.5 s before the browser has listed it: it must stay chosen. The
@@ -298,7 +298,7 @@ test.describe("recording in the browser", () => {
       const state = await (await c.api("/api/state")).json();
       expect(state.song.tracks.find((t) => t.name === "played"), "the notes are a part of the song").toBeTruthy();
       // as played: a key every half second, held a fifth of one, is a note a beat at 120 BPM, held 0.4 of a beat
-      const folder = join(c.home, "Music", "claudius", "played");
+      const folder = join(c.home, "Music", "ludwie", "played");
       expect((await (await c.api("/api/command", { cmd: "save", path: folder })).json()).ok).toBe(true);
       const bp = JSON.parse(readFileSync(join(folder, "blueprint.json"), "utf8"));
       const part = bp.parts.find((p) => p.name === "played");
@@ -323,7 +323,7 @@ test.describe("recording in the browser", () => {
 
   test("drum pads on MIDI play the song's lanes, by the General MIDI drum map", async () => {
     test.setTimeout(330_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       // a pad struck every half second, the General MIDI kick: a kick on every beat at 120 BPM
@@ -345,7 +345,7 @@ test.describe("recording in the browser", () => {
 
   test("a keyboard the page has to ask for, stamped as Chromium stamps a real one, still makes a part", async () => {
     test.setTimeout(330_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base);
     try {
       await page.addInitScript(fakeMidi, { state: "prompt", stamped: false });
@@ -371,7 +371,7 @@ test.describe("recording in the browser", () => {
       ["absent", /this browser has none \(Chrome, Edge and Firefox have\)/],
       ["denied", /blocked for this page: allow them in the site settings/],
     ]) {
-      const c = await claudius();
+      const c = await ludwie();
       const { page, close } = await browser(c.base);
       try {
         await page.addInitScript(fakeMidi, { state });
@@ -387,7 +387,7 @@ test.describe("recording in the browser", () => {
 
   test("a page that may not use the microphone is told what to do", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser(c.base, false);
     try {
       const lines = said(page);

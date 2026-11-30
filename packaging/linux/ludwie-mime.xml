@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A ludwie project (.ludwie): a song and its files in a zip by a name of its own. Installed as
+     /usr/share/mime/packages/ludwie.xml, so that the desktop knows the type and opens it with the studio
+     (ludwie-studio.desktop names it). Not a kind of zip here either: a project opens in ludwie. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ludwie-project">
+    <comment>ludwie project</comment>
+    <icon name="ludwie"/>
+    <glob pattern="*.ludwie"/>
+  </mime-type>
+</mime-info>

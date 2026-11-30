@@ -4,12 +4,12 @@ Status: accepted
 
 ## Context
 
-claudius revises songs: evolution tries dozens of variations, and assistants edit a song, listen and edit again. Both
+ludwie revises songs: evolution tries dozens of variations, and assistants edit a song, listen and edit again. Both
 need feedback after every render, faster than a person can listen and in a form they can act on.
 
 Measurements alone (loudness, spectrum, width) say whether a master is technically sound, not whether a house track
 sounds like house. A learned judge can say the latter, but every model can be pleased without the music getting
-better: optimise against it and you get songs that score well with it. earshot, the library claudius listens with,
+better: optimise against it and you get songs that score well with it. earshot, the library ludwie listens with,
 warns about exactly this. No model exists that rates music quality with clear licences and data behind it.
 
 ## Decision

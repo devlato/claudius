@@ -1,6 +1,6 @@
 # A tour of the repository
 
-claudius is about 45,000 lines of Rust in eight crates, and most of what makes it interesting is in one of them. This
+ludwie is about 45,000 lines of Rust in eight crates, and most of what makes it interesting is in one of them. This
 page gives you the map, follows one song through the code from the command line to the speakers, and suggests an order
 to read things in, with what to look for in each. Set up your machine first with [Development setup](setup.md); the
 commands below assume a built checkout.
@@ -9,7 +9,7 @@ commands below assume a built checkout.
 
 ```text
 crates/
-  claudius/                the engine: everything that makes or judges music
+  ludwie/                the engine: everything that makes or judges music
     src/model.rs             Blueprint (a song's decisions) and Project (the arranged timeline)
     src/compose.rs           generate: decisions from a genre and a seed (parts, sounds, kits, flipped samples)
     src/compose/arrange.rs   arrange: decisions into notes, sections and automation
@@ -28,14 +28,14 @@ crates/
     src/song.rs              one song end to end, and write_folder, which writes every song folder
     data/genres/             the sixty-six genres, as data
     tests/ benches/          the engine's tests and benchmarks
-  claudius-packs/          sample packs: registry, installer, SFZ and Strudel maps, the player
-  claudius-decode/         audio files to samples (symphonia and opus-pure, ffmpeg as fallback)
+  ludwie-packs/          sample packs: registry, installer, SFZ and Strudel maps, the player
+  ludwie-decode/         audio files to samples (symphonia and opus-pure, ffmpeg as fallback)
   earshot/                 the ears: earshot ported to Rust, CLAP and AudioSet on ONNX Runtime
-  claudius-api/            the HTTP API's types, shared with the web studio
-  claudius-intent/         the command palette's actions, found by name and by meaning (static word embeddings)
-  claudius-server/         the session, HTTP routes, MCP tools
-  claudius-ui/             the studio, native and WebAssembly
-  claudius-cli/            the claudius program: main.rs (the commands), args.rs (flags), report.rs (printing)
+  ludwie-api/            the HTTP API's types, shared with the web studio
+  ludwie-intent/         the command palette's actions, found by name and by meaning (static word embeddings)
+  ludwie-server/         the session, HTTP routes, MCP tools
+  ludwie-ui/             the studio, native and WebAssembly
+  ludwie-cli/            the ludwie program: main.rs (the commands), args.rs (flags), report.rs (printing)
 docs/                      this book
 fuzz/                      cargo-fuzz targets (their own workspace)
 xtask/                     cargo xtask: ci, web, docs, site, dist, release
@@ -49,9 +49,9 @@ the engine, only the API. [Architecture](../engineering/architecture.md) draws t
 
 ## One song through the code
 
-Follow `claudius make --genre house --seed 9` from start to finish. Keep the files open as you go.
+Follow `ludwie make --genre house --seed 9` from start to finish. Keep the files open as you go.
 
-**The command** (`crates/claudius-cli/src/main.rs`, `Cmd::Make`). clap parses the flags, which are defined in
+**The command** (`crates/ludwie-cli/src/main.rs`, `Cmd::Make`). clap parses the flags, which are defined in
 `args.rs`. `genres::get("house")`
 deserialises `data/genres/house.json`, plus any genre files of your own, into a `GenreProfile`. `Library::open`
 reads the Apple Loops database if GarageBand content is installed. `listen()` loads earshot's models unless
@@ -71,7 +71,7 @@ progression by the writers in `theory/` (`bass::bassline`, `melody::chord_part`,
 tiled across its sections; transitions are placed; bus automation is added.
 
 **The sound** (`render::render`). Every track is rendered in parallel: notes through a drum voice
-(`synth/drums.rs`), the synth engine (`synth/voice.rs`), a sample-pack instrument (`claudius_packs::Instrument`) or a
+(`synth/drums.rs`), the synth engine (`synth/voice.rs`), a sample-pack instrument (`ludwie_packs::Instrument`) or a
 loop (`warp.rs`); then its inserts, the auto-mixer's gain to its role's target loudness, the sidechain, the pan. The
 buses and the two returns are summed, and `finalize` searches for the input gain that lands the master on the genre's
 LUFS target under the true-peak ceiling.
@@ -83,20 +83,20 @@ and earshot's calibrated CLAP scores become a `Verdict` with scores and issues.
 `blueprint.json`, `song.rhai`, `project.json`, `report.json`, `verdict.json` and `credits.txt` (and `stems/` with
 `--stems`), and `report.rs` prints the summary. A save from the studio goes through the same `write_folder`.
 
-Now the same song in the studio, after `claudius studio`:
+Now the same song in the studio, after `ludwie studio`:
 
-1. `claudius_server::App::new` creates the session; `claudius_server::spawn` serves it on a thread; `claudius_ui::run_native`
+1. `ludwie_server::App::new` creates the session; `ludwie_server::spawn` serves it on a thread; `ludwie_ui::run_native`
    opens the window on the main thread.
-2. The studio long-polls `GET /api/state?since=N` (`claudius-ui/src/net.rs`). You click a step in the sequencer
+2. The studio long-polls `GET /api/state?since=N` (`ludwie-ui/src/net.rs`). You click a step in the sequencer
    (`panels/sequencer.rs`): it pushes `Command::SetDrumStep`, shows the step at once (`edits.rs`), and posts it.
 3. `http.rs` checks the host name, parses the JSON, and calls `App::command` on a blocking thread
-   (`claudius-server/src/app/commands.rs`), which has `claudius-session` make the edit: `edit_with` changes a copy
+   (`ludwie-server/src/app/commands.rs`), which has `ludwie-session` make the edit: `edit_with` changes a copy
    of the blueprint, `commit` pushes the old one
    for undo, and `after_change` starts a render job (`app/jobs.rs`).
 4. The job arranges, renders and judges as above, writes `<cache>/renders/<pid>-<session>/<version>.wav`, and bumps the version.
    The long poll returns, the studio sees a new `render.version`, fetches the WAV and plays it from where you were.
 
-And an assistant, through `claudius mcp`: `mcp.rs` finds the studio on the port, picks `Backend::Remote`, and turns a
+And an assistant, through `ludwie mcp`: `mcp.rs` finds the studio on the port, picks `Backend::Remote`, and turns a
 `run_script` tool call into `POST /api/command`, which lands in `App::run_script` and `script::run_with`, the same path
 as the studio's script tab. That is the whole architecture: one session, every client a view of it.
 
@@ -104,9 +104,9 @@ as the studio's script tab. That is the whole architecture: one session, every c
 
 A first pass takes a few evenings. Each step says what to look for.
 
-1. **`crates/claudius/src/model.rs`.** The two documents. Notice what a `Part` stores (a style and a seed, not notes),
+1. **`crates/ludwie/src/model.rs`.** The two documents. Notice what a `Part` stores (a style and a seed, not notes),
    that every `Sound` variant is audio, and `TrackMix.level_db` being relative to a role, not a fader.
-2. **`crates/claudius/data/genres/house.json`.** What a genre knows: weighted choices, step probabilities, forms with
+2. **`crates/ludwie/data/genres/house.json`.** What a genre knows: weighted choices, step probabilities, forms with
    flags, presets with `a|b` alternatives, the mix. Most musical changes are edits to files like this one.
 3. **`compose.rs`, `generate_inner`, then `compose/arrange.rs`, `arrange`.** The creative step and the layout step.
    Notice the `rng.fork(...)` calls, the tempo and tonic drawn even when they are given, and why both matter
@@ -122,21 +122,21 @@ A first pass takes a few evenings. Each step says what to look for.
 8. **`script/print.rs` and `songs_print_as_scripts_that_change_nothing` in `tests/script.rs`.** The round trip, and the
    small concessions on the reading side that keep it exact ([Printing a song](../engineering/patterns.md#printing-a-song)).
 9. **`evolve.rs`.** The 25 operators, how issues weight them, the (μ + λ) loop with previews.
-10. **`crates/claudius-server/src/app/`, then `http.rs` and `mcp.rs`.** The session, its versions and jobs; the guard;
+10. **`crates/ludwie-server/src/app/`, then `http.rs` and `mcp.rs`.** The session, its versions and jobs; the guard;
     the tools and their two backends.
-11. **`crates/claudius-ui/src/app.rs` and `net.rs`.** How the studio holds back server state while you drag, and applies
+11. **`crates/ludwie-ui/src/app.rs` and `net.rs`.** How the studio holds back server state while you drag, and applies
     edits optimistically.
-12. **`crates/claudius-packs/src/resolve.rs` and `player.rs`, and earshot's README.** Names to instruments, zones to
+12. **`crates/ludwie-packs/src/resolve.rs` and `player.rs`, and earshot's README.** Names to instruments, zones to
     sound; how the ears were ported and checked.
 
-Read with claudius running. These make the code concrete:
+Read with ludwie running. These make the code concrete:
 
 ```sh
-echo 'song("house", 9);' | claudius script - --print          # a song's decisions, as a script
-claudius make --genre house --seed 9 --short --no-ears          # the whole pipeline in ~10 s
-CLAUDIUS_DEBUG=1 claudius make --genre house --short --no-ears  # with render timings
-claudius serve --no-ears                                        # then: curl -s localhost:7878/api/state
-cargo test -p claudius --test script                            # the language, end to end
+echo 'song("house", 9);' | ludwie script - --print          # a song's decisions, as a script
+ludwie make --genre house --seed 9 --short --no-ears          # the whole pipeline in ~10 s
+LUDWIE_DEBUG=1 ludwie make --genre house --short --no-ears  # with render timings
+ludwie serve --no-ears                                        # then: curl -s localhost:7878/api/state
+cargo test -p ludwie --test script                            # the language, end to end
 ```
 
 ## Conventions you will meet
@@ -164,7 +164,7 @@ Good first changes, roughly from least to most code:
 - **A genre tweak.** Change a weight, a template or a form in `data/genres/*.json`, look at the generator snapshot diff,
   and listen ([Making a change](first-change.md#a-genre-tweak)).
 - **A progression style** in `theory/progression.rs`, or a bass or chord rhythm in `theory/`.
-- **A script function**, such as a pattern method Strudel has and claudius lacks
+- **A script function**, such as a pattern method Strudel has and ludwie lacks
   ([Making a change](first-change.md) walks through one).
 - **A mutation operator** in `evolve.rs`.
 - **A sample pack**, if you find a well-mapped, clearly licensed library ([Sample packs](../engineering/packs.md#adding-a-pack)).

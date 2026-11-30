@@ -1,6 +1,6 @@
 src/notes.rs ports the windowing and the note creation of Spotify's Basic Pitch (basic_pitch/inference.py and
 basic_pitch/note_creation.py, commit fa5997af0a8210982619003269994a1be25eddf3) to Rust, and runs the ONNX export of
-its model, which claudius downloads at runtime and does not ship. Basic Pitch's licence and the notice it asks to be
+its model, which ludwie downloads at runtime and does not ship. Basic Pitch's licence and the notice it asks to be
 kept follow.
 
 NOTICE

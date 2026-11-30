@@ -1,5 +1,5 @@
 # cargo-deny (`cargo deny check`): security advisories, licences, banned crates and where crates come from, for
-# everything Cargo.lock resolves on the platforms claudius ships for.
+# everything Cargo.lock resolves on the platforms ludwie ships for.
 
 [graph]
 targets = [

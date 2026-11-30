@@ -63,13 +63,13 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           release=true
           if gh release view "v$version" --json isDraft --jq 'select(.isDraft | not)' | grep -q .; then
-            echo "::notice title=release::claudius $version is already released."
+            echo "::notice title=release::ludwie $version is already released."
             release=false
           elif ! grep -qF "## [$version]" CHANGELOG.md; then
             echo "::notice title=release::CHANGELOG.md has no section for $version, so this commit is not a release."
             release=false
           elif [ "$GITHUB_EVENT_NAME" = push ] && [[ "$HEAD_MESSAGE" != "release: v$version"* ]]; then
-            echo "::error title=release::claudius $version is not released, and this commit is not the merge of its" \
+            echo "::error title=release::ludwie $version is not released, and this commit is not the merge of its" \
               "release PR. Versions change only through release-pr.yml; if its release failed, run release.yml by hand."
             exit 1
           else
@@ -106,7 +106,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web
-          path: crates/claudius-ui/dist
+          path: crates/ludwie-ui/dist
           if-no-files-found: error
 
   build:
@@ -152,13 +152,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sh scripts/ci/apt-get.sh install rpm desktop-file-utils
-          sh scripts/package/linux.sh "target/dist/claudius-$VERSION-$TARGET.tar.gz" target/dist
+          sh scripts/package/linux.sh "target/dist/ludwie-$VERSION-$TARGET.tar.gz" target/dist
       - name: Windows installer
         if: runner.os == 'Windows'
         run: |
           dotnet tool install --global wix --version 5.0.2
           export PATH="$HOME/.dotnet/tools:$PATH"
-          pwsh scripts/package/windows.ps1 "target/dist/claudius-$VERSION-$TARGET.zip" target/dist
+          pwsh scripts/package/windows.ps1 "target/dist/ludwie-$VERSION-$TARGET.zip" target/dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.target }}
@@ -200,7 +200,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/dmgbuild"
           "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet --require-hashes -r packaging/macos/requirements.txt
           echo "$RUNNER_TEMP/dmgbuild/bin" >> "$GITHUB_PATH"
-      - name: Claudius.app and its disk images, one for each chip
+      - name: ludwie.app and its disk images, one for each chip
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -232,7 +232,7 @@ jobs:
             unset MACOS_NOTARY_KEY
           fi
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            sh scripts/package/macos.sh "$RUNNER_TEMP/$target/claudius-$VERSION-$target.tar.gz" "$RUNNER_TEMP/out/$target"
+            sh scripts/package/macos.sh "$RUNNER_TEMP/$target/ludwie-$VERSION-$target.tar.gz" "$RUNNER_TEMP/out/$target"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -271,13 +271,13 @@ jobs:
             echo
             echo "## Install"
             echo
-            echo "- **Mac**: \`claudius-$VERSION-aarch64-apple-darwin.dmg\` for Apple silicon, \`claudius-$VERSION-x86_64-apple-darwin.dmg\`"
-            echo "  for Intel. Open it and drag Claudius into Applications: it is signed and notarized, so it opens like any"
+            echo "- **Mac**: \`ludwie-$VERSION-aarch64-apple-darwin.dmg\` for Apple silicon, \`ludwie-$VERSION-x86_64-apple-darwin.dmg\`"
+            echo "  for Intel. Open it and drag ludwie into Applications: it is signed and notarized, so it opens like any"
             echo "  other app."
-            echo "- **Windows**: the installer, \`claudius-$VERSION-x86_64-pc-windows-msvc.msi\`."
+            echo "- **Windows**: the installer, \`ludwie-$VERSION-x86_64-pc-windows-msvc.msi\`."
             echo "- **Linux**: the \`.deb\`, the \`.rpm\` or the AppImage."
-            echo "- **Claude Desktop** on a Mac: open \`claudius-$VERSION.mcpb\`, after installing the app."
-            echo "- **Claude Code**: \`claude plugin marketplace add $GITHUB_REPOSITORY\`, then \`claude plugin install claudius@claudius\`."
+            echo "- **Claude Desktop** on a Mac: open \`ludwie-$VERSION.mcpb\`, after installing the app."
+            echo "- **Claude Code**: \`claude plugin marketplace add $GITHUB_REPOSITORY\`, then \`claude plugin install ludwie@ludwie\`."
             echo
             echo "From a terminal, which installs the Mac app too:"
             echo
@@ -342,7 +342,7 @@ jobs:
           for build in "$RUNNER_TEMP"/builds/dist-* "$RUNNER_TEMP"/builds/app-*; do
             target=${build##*/}
             target=${target#*-}
-            archive=claudius-$VERSION-$target
+            archive=ludwie-$VERSION-$target
             for file in "$build"/*; do
               name=${file##*/}
               case $name in
@@ -382,9 +382,9 @@ jobs:
           prerelease=()
           if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" "${prerelease[@]}" \
-            --title "claudius $VERSION" --notes-file "$RUNNER_TEMP/notes/notes.md" dist/*
+            --title "ludwie $VERSION" --notes-file "$RUNNER_TEMP/notes/notes.md" dist/*
           gh release edit "v$VERSION" --draft=false
-          echo "### [claudius $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### [ludwie $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION)" >> "$GITHUB_STEP_SUMMARY"
 
   homebrew:
     name: homebrew tap
@@ -407,32 +407,32 @@ jobs:
         if: env.HOMEBREW_TAP_TOKEN != ''
         with:
           persist-credentials: false
-      - name: Update Formula/claudius.rb
+      - name: Update Formula/ludwie.rb
         if: env.HOMEBREW_TAP_TOKEN != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "v$VERSION" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
-          sum() { awk -v file="claudius-$VERSION-$1.tar.gz" '$2 == file { print $1 }' "$RUNNER_TEMP/SHA256SUMS"; }
+          sum() { awk -v file="ludwie-$VERSION-$1.tar.gz" '$2 == file { print $1 }' "$RUNNER_TEMP/SHA256SUMS"; }
           sed -e "s/{{version}}/$VERSION/g" \
             -e "s/{{sha256_aarch64_apple_darwin}}/$(sum aarch64-apple-darwin)/" \
             -e "s/{{sha256_x86_64_apple_darwin}}/$(sum x86_64-apple-darwin)/" \
             -e "s/{{sha256_x86_64_unknown_linux_gnu}}/$(sum x86_64-unknown-linux-gnu)/" \
             -e "s/{{sha256_aarch64_unknown_linux_gnu}}/$(sum aarch64-unknown-linux-gnu)/" \
-            scripts/homebrew/claudius.rb.tmpl > "$RUNNER_TEMP/claudius.rb"
-          if grep -q '{{' "$RUNNER_TEMP/claudius.rb"; then
-            echo "::error title=homebrew::the formula still has placeholders"; grep -n '{{' "$RUNNER_TEMP/claudius.rb"; exit 1
+            scripts/homebrew/ludwie.rb.tmpl > "$RUNNER_TEMP/ludwie.rb"
+          if grep -q '{{' "$RUNNER_TEMP/ludwie.rb"; then
+            echo "::error title=homebrew::the formula still has placeholders"; grep -n '{{' "$RUNNER_TEMP/ludwie.rb"; exit 1
           fi
 
           git clone --depth 1 "https://x-access-token:$HOMEBREW_TAP_TOKEN@github.com/$HOMEBREW_TAP.git" "$RUNNER_TEMP/tap"
           mkdir -p "$RUNNER_TEMP/tap/Formula"
-          cp "$RUNNER_TEMP/claudius.rb" "$RUNNER_TEMP/tap/Formula/claudius.rb"
+          cp "$RUNNER_TEMP/ludwie.rb" "$RUNNER_TEMP/tap/Formula/ludwie.rb"
           cd "$RUNNER_TEMP/tap"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/claudius.rb
+          git add Formula/ludwie.rb
           if git diff --cached --quiet; then echo "the formula is already up to date"; exit 0; fi
-          git commit -m "claudius $VERSION"
+          git commit -m "ludwie $VERSION"
           git push origin HEAD
 
   site:

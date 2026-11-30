@@ -72,7 +72,7 @@ person or their assistant can ask for any kind and any number, and read why each
 ## Steps
 
 1. Built: hook and passage loops, breaks and bass lines with their scores in `sample_pieces`, each piece with its kind
-   and what it scored for (`claudius_api::PieceView`), `kinds` to ask for some, and a piece kept placed as its kind
+   and what it scored for (`ludwie_api::PieceView`), `kinds` to ask for some, and a piece kept placed as its kind
    plays (`keep_pieces`). The best of each kind on the first take, a seeded draw among the near-best on any other.
 2. Built: the Sample window offers them, each saying what it is.
 3. Built: variety, the DPP over the pieces of every kind but a phrase (`kinds::varied`), the seeded draws away from

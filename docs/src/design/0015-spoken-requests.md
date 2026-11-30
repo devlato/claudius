@@ -22,14 +22,14 @@ transcripts.
 
 - **Listening**: the palette's microphone records the default input until a pause of 1.2 s after speech, or for 15 s
   at most, and sends the WAV file of it to be heard (`POST /api/hear`).
-- **Hearing** (`claudius_session::hearing`): the recording is decoded, mixed to mono and resampled to 16 kHz.
+- **Hearing** (`ludwie_session::hearing`): the recording is decoded, mixed to mono and resampled to 16 kHz.
   Nothing as loud as speech at its loudest (-40 dBFS) is heard as nothing, before the model sees it: a speech model
   raises the level of what it hears, and hears words in the hiss of a quiet room ("Thank you."). What is said is cut
   out of the silence around it, from a tenth of a second before it to a quarter after: a person pauses after clicking,
   and after a pause of a fifth of a second Whistle heard "mute the drums" as "Mew the drums". Whistle hears English,
   the language the readings read, with a beam search of five. It downloads the first time (from Hugging Face, at a
   pinned revision, checked by its size and SHA-256).
-- **Putting it right** (`claudius_intent::spoken`): a word heard that claudius does not know, one letter from one word
+- **Putting it right** (`ludwie_intent::spoken`): a word heard that ludwie does not know, one letter from one word
   it does and from no other, is taken as that word, the song's tracks first, then the words of the studio's actions
   and of the example requests ("undu" as undo, "base" as bass when the song has a bass). The readings read times as
   they are said ("one minute two seconds") and numbers in words up to 99, for typed requests too.
@@ -47,10 +47,10 @@ field with the row it finds.
 ## Consequences
 
 - Saying a request costs 17 MB downloaded once and half a second.
-- A word the model mishears that claudius cannot put right stays wrong in the field, where the person sees it and can
-  type over it. Biasing the model's search towards claudius's words (the song's tracks, the actions, the requests'
+- A word the model mishears that ludwie cannot put right stays wrong in the field, where the person sees it and can
+  type over it. Biasing the model's search towards ludwie's words (the song's tracks, the actions, the requests'
   words) is the next step.
 - The demo on the website has no microphone: Whistle runs in a page, but half a second on its one thread would hold the
   studio up, and needs a worker, as Needle does.
-- The clips are said by macOS's voices, which claudius does not ship, so the eval runs where a folder of clips is
+- The clips are said by macOS's voices, which ludwie does not ship, so the eval runs where a folder of clips is
   given; requests people record of themselves are the clips to gather next.

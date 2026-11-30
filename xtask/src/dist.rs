@@ -1,15 +1,15 @@
-//! `cargo xtask dist`: the release archive for one target, laid out the way `claudius` looks for its files:
+//! `cargo xtask dist`: the release archive for one target, laid out the way `ludwie` looks for its files:
 //!
 //! ```text
-//! claudius-<version>-<target>/
-//!   bin/claudius, bin/claudius-packs
-//!   share/claudius/web/        the web studio (found at <exe dir>/../share/claudius/web)
+//! ludwie-<version>-<target>/
+//!   bin/ludwie, bin/ludwie-packs
+//!   share/ludwie/web/        the web studio (found at <exe dir>/../share/ludwie/web)
 //!   README.md, LICENSE, NOTICE, CHANGELOG.md
 //! ```
 //!
-//! What goes into `claudius` are the two features of claudius-cli, both on by default: `studio`, the native window,
+//! What goes into `ludwie` are the two features of ludwie-cli, both on by default: `studio`, the native window,
 //! and `ears`, earshot's models through ONNX Runtime. A `--headless` archive leaves the window out, so the binary
-//! links no ALSA, X11 or GL, and is named `claudius-<version>-<target>-headless`. The ears are left out with
+//! links no ALSA, X11 or GL, and is named `ludwie-<version>-<target>-headless`. The ears are left out with
 //! `--no-ears`, and always on the targets in `NO_EARS`; those archives keep their usual names.
 
 use std::path::{Path, PathBuf};
@@ -20,9 +20,9 @@ use xshell::{Shell, cmd};
 
 use crate::{WEB_DIST, copy_tree, fresh_dir, root};
 
-const BINARIES: &[&str] = &["claudius", "claudius-packs"];
+const BINARIES: &[&str] = &["ludwie", "ludwie-packs"];
 /// on Windows also the studio's Start menu program, which opens no console window
-const WINDOWS_BINARIES: &[&str] = &["claudius-studio"];
+const WINDOWS_BINARIES: &[&str] = &["ludwie-studio"];
 const DOCS: &[&str] = &["README.md", "LICENSE", "NOTICE", "CHANGELOG.md"];
 
 /// Targets built without the ears. ort has no ONNX Runtime for Intel Macs. On Windows its ONNX Runtime always
@@ -44,7 +44,7 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
 
     let mut features = Vec::new();
     if headless || !ears {
-        let wanted: Vec<&str> = [(!headless).then_some("claudius-cli/studio"), ears.then_some("claudius-cli/ears")]
+        let wanted: Vec<&str> = [(!headless).then_some("ludwie-cli/studio"), ears.then_some("ludwie-cli/ears")]
             .into_iter()
             .flatten()
             .collect();
@@ -58,11 +58,11 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
         if headless { "no studio window" } else { "with the studio window" },
         if ears { "with the ears" } else { "no ears" }
     );
-    cmd!(sh, "cargo build --release --locked --target {target} --package claudius-cli --package claudius-packs --bins {features...}")
+    cmd!(sh, "cargo build --release --locked --target {target} --package ludwie-cli --package ludwie-packs --bins {features...}")
         .run()?;
     let built = crate::target_dir().join(target).join("release");
 
-    let name = format!("claudius-{version}-{target}{}", if headless { "-headless" } else { "" });
+    let name = format!("ludwie-{version}-{target}{}", if headless { "-headless" } else { "" });
     let dist = root().join("target/dist");
     let stage = dist.join(&name);
     fresh_dir(&stage)?;
@@ -82,7 +82,7 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
             }
         }
     }
-    copy_tree(&web, &stage.join("share/claudius/web"), &|_| false, &|bytes| bytes)?;
+    copy_tree(&web, &stage.join("share/ludwie/web"), &|_| false, &|bytes| bytes)?;
     for doc in DOCS {
         let path = root().join(doc);
         if path.exists() {

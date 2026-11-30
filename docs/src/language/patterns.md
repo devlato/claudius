@@ -1,6 +1,6 @@
 # Patterns and time
 
-A pattern is a description of events in time that claudius can ask questions of: "what happens in bar 3?" This page
+A pattern is a description of events in time that ludwie can ask questions of: "what happens in bar 3?" This page
 says exactly how those questions are asked and answered, because everything else (alternation, `every`, `prog`,
 randomness) follows from it.
 
@@ -32,7 +32,7 @@ bar 1 has two events: `bd` from 0 to 0.5 and `sd` from 0.5 to 1.
 
 ## Queries
 
-When claudius needs a pattern's events, it asks for a span of cycles, from *b* up to (not including) *e*, and gets
+When ludwie needs a pattern's events, it asks for a span of cycles, from *b* up to (not including) *e*, and gets
 **the events whose start falls inside the span**. An event that started earlier and is still sounding is not
 returned, and events are never cut into fragments.
 
@@ -44,7 +44,7 @@ each event look further back, so they still find it (see
 
 ## Sections restart their patterns
 
-A pattern track plays in the sections that list it (see [Form](form.md)). For a section of *N* bars, claudius asks
+A pattern track plays in the sections that list it (see [Form](form.md)). For a section of *N* bars, ludwie asks
 the pattern for cycles 0 to *N* and places the result at the start of the section. Every section therefore starts
 the pattern from its first cycle:
 

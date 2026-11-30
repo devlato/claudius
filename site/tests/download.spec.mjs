@@ -1,13 +1,13 @@
 // The download button, in the browser studio: the demo hands over its render as a FLAC file, in the format its
-// export menu asks for, or the song itself as a project that claudius opens, and a claudius the song as an MP3,
-// saving the song's folder as well. It needs what claudius.mjs says:
+// export menu asks for, or the song itself as a project that ludwie opens, and a ludwie the song as an MP3,
+// saving the song's folder as well. It needs what ludwie.mjs says:
 //
-//   cargo build --bin claudius && cargo xtask web --plan
+//   cargo build --bin ludwie && cargo xtask web --plan
 //   npx playwright test tests/download.spec.mjs      (in site/)
 import { test, expect, chromium } from "@playwright/test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { claudius, heard, ready, why } from "./claudius.mjs";
+import { ludwie, heard, ready, why } from "./ludwie.mjs";
 
 async function browser() {
   const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -19,7 +19,7 @@ test.describe("the download button", () => {
 
   test("the demo hands over its song as a FLAC file", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       const toasts = heard(page, "toast");
@@ -42,7 +42,7 @@ test.describe("the download button", () => {
 
   test("the demo hands over its song in the format asked for", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       const download = page.waitForEvent("download", { timeout: 150_000 });
@@ -62,9 +62,9 @@ test.describe("the download button", () => {
     }
   });
 
-  test("the demo hands over its song as a project that claudius opens", async () => {
+  test("the demo hands over its song as a project that ludwie opens", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       const download = page.waitForEvent("download", { timeout: 150_000 });
@@ -73,11 +73,11 @@ test.describe("the download button", () => {
       const file = await download;
       const name = file.suggestedFilename();
       // a project file of its own, which a browser keeps whole (Safari unpacks a .zip), and inside it a zip
-      expect(name).toMatch(/^[a-z0-9-]+\.claudius$/);
+      expect(name).toMatch(/^[a-z0-9-]+\.ludwie$/);
       const zip = readFileSync(await file.path());
       expect(zip.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
       for (const inside of ["blueprint.json", "song.rhai"]) expect(zip.includes(inside), inside).toBe(true);
-      // the project file as the studio sends a chosen one to claudius, which unpacks it into a song folder and opens it
+      // the project file as the studio sends a chosen one to ludwie, which unpacks it into a song folder and opens it
       const opened = await fetch(`${c.base}/api/project?name=${encodeURIComponent(name)}`, {
         method: "POST",
         headers: { "content-type": "application/zip" },
@@ -87,8 +87,8 @@ test.describe("the download button", () => {
       expect(reply.ok, reply.message).toBe(true);
       const state = await (await fetch(`${c.base}/api/state`)).json();
       const slug = state.song.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-      expect(`${slug}.claudius`, "the demo's song").toBe(name);
-      const folder = join(c.home, "Music", "claudius", name.replace(/\.claudius$/, ""));
+      expect(`${slug}.ludwie`, "the demo's song").toBe(name);
+      const folder = join(c.home, "Music", "ludwie", name.replace(/\.ludwie$/, ""));
       expect(existsSync(join(folder, "blueprint.json")), folder).toBe(true);
       // the same project as earlier demos saved it, a .zip, opens as well, into a folder of its own beside the first
       const old = `${slug}.zip`;
@@ -108,7 +108,7 @@ test.describe("the download button", () => {
 
   test("the demo opens the project it saved, with the recordings it plays", async () => {
     test.setTimeout(300_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       const download = page.waitForEvent("download", { timeout: 150_000 });
@@ -120,19 +120,19 @@ test.describe("the download button", () => {
       // dialog
       const toasts = heard(page, "toast");
       await page.goto(`${c.base}/?mock&plan=${encodeURIComponent("wait:3;pick:song;wait:120")}`);
-      const input = page.locator('input[data-claudius-pick="song"]');
+      const input = page.locator('input[data-ludwie-pick="song"]');
       await input.waitFor({ state: "attached", timeout: 60_000 });
       await input.setInputFiles(zip);
-      await expect.poll(() => toasts.join("\n"), { timeout: 120_000 }).toMatch(/opened [a-z0-9-]+\.claudius: /);
+      await expect.poll(() => toasts.join("\n"), { timeout: 120_000 }).toMatch(/opened [a-z0-9-]+\.ludwie: /);
     } finally {
       await close();
       c.stop();
     }
   });
 
-  test("a claudius saves the song's folder and hands over its MP3", async () => {
+  test("a ludwie saves the song's folder and hands over its MP3", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const { page, close } = await browser();
     try {
       const download = page.waitForEvent("download", { timeout: 150_000 });
@@ -144,7 +144,7 @@ test.describe("the download button", () => {
       const framed = mp3[0] === 0xff && (mp3[1] & 0xe0) === 0xe0;
       expect(tagged || framed, "an ID3 tag or an MPEG frame first").toBe(true);
       expect(mp3.length).toBeGreaterThan(500_000);
-      const songs = join(c.home, "Music", "claudius");
+      const songs = join(c.home, "Music", "ludwie");
       await expect.poll(() => (existsSync(songs) ? readdirSync(songs).length : 0), { timeout: 60_000 }).toBe(1);
       expect(existsSync(join(songs, readdirSync(songs)[0], "blueprint.json"))).toBe(true);
     } finally {

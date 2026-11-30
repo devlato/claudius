@@ -7,7 +7,7 @@ website. A person can do all of it in the GitHub web interface, and an agent wit
 
 ## Versions
 
-claudius follows [semantic versioning](https://semver.org). The version lives in one place, `version` under
+ludwie follows [semantic versioning](https://semver.org). The version lives in one place, `version` under
 `[workspace.package]` in the root `Cargo.toml`, and every crate that says `version.workspace = true` has it.
 (earshot keeps a version of its own, and `xtask` is never released.)
 
@@ -20,7 +20,7 @@ Before 1.0, the minor version is the one that may break things:
 | `major` | 1.0.0 | the promise that none of that breaks again without a major version; a decision, not a routine bump |
 
 An exact version works too: `0.5.0-rc.1` makes a pre-release, which GitHub does not mark as the latest, so the
-install scripts keep installing the last full release (`CLAUDIUS_VERSION=0.5.0-rc.1` installs the pre-release).
+install scripts keep installing the last full release (`LUDWIE_VERSION=0.5.0-rc.1` installs the pre-release).
 Homebrew and the website stay on the last full release as well.
 
 ## Commit messages are the changelog
@@ -48,7 +48,7 @@ its section and adds the generated entries under the headings of the same name.
 
 ## Every day
 
-claudius releases itself every day that `main` has something to release. At 16:17 UTC (03:17 in Sydney in summer),
+ludwie releases itself every day that `main` has something to release. At 16:17 UTC (03:17 in Sydney in summer),
 `daily-release.yml` asks `cargo xtask release next` what the commits since the last release tag call for, from their
 titles, by the rules of [Versions](#versions):
 
@@ -91,7 +91,7 @@ them again. Releasing by hand, below, works the same with or without them.
    the `version = "..."` of path dependencies between workspace crates, which `cargo add --path` writes), the
    workspace entries in `Cargo.lock`, `CHANGELOG.md`, where Unreleased becomes `## [0.5.0] - <today>` with the notes
    from git-cliff, the version of the Claude Code plugin in `skills/.claude-plugin/plugin.json`, and the songs 0.5.0
-   saves with a song's folder and its history, in `crates/claudius/tests/compat/v0.5.0/`, which every later release
+   saves with a song's folder and its history, in `crates/ludwie/tests/compat/v0.5.0/`, which every later release
    has to open
    ([saved songs keep opening](../engineering/song-model.md#saved-songs-keep-opening)). It commits that to the branch
    `release/v0.5.0` through GitHub's API, so that GitHub signs the commit (`main` accepts only signed commits), and
@@ -115,13 +115,13 @@ them again. Releasing by hand, below, works the same with or without them.
    - *build* runs `cargo xtask dist --target <target>` on one runner per target (below), on Linux
      `cargo xtask dist --target <target> --headless` and `scripts/package/linux.sh` too, which makes the `.deb`,
      `.rpm` and AppImage, and on Windows `scripts/package/windows.ps1`, which makes the installer with WiX;
-   - *macOS app* puts each Mac build into Claudius.app and a disk image of its own, one for Apple silicon and one for
+   - *macOS app* puts each Mac build into ludwie.app and a disk image of its own, one for Apple silicon and one for
      Intel, with `scripts/package/macos.sh`, signing and notarizing them when the Apple secrets below are set;
    - *release notes* writes the notes: `cargo xtask release notes 0.5.0` and install instructions;
    - *publish* checks that each build uploaded only its own archives and that they match their `.sha256`, writes
      `SHA256SUMS` for the archives and the install scripts, signs a build provenance attestation for them, creates
      the release as a draft, uploads the files, and publishes it, which creates the tag `v0.5.0` on the merge commit;
-   - *homebrew tap* updates `Formula/claudius.rb` in `devlato/homebrew-tap`;
+   - *homebrew tap* updates `Formula/ludwie.rb` in `devlato/homebrew-tap`;
    - *site* deploys the website with the new version, changelog and docs.
 
    No job in `release.yml` restores a cache: everything a release links is built or downloaded (and checked) in
@@ -139,21 +139,21 @@ away: `cargo xtask release prepare minor && git diff`, then `git checkout -- .`.
 
 | file | what |
 |---|---|
-| `claudius-0.5.0-<target>.tar.gz` (`.zip` on Windows) | the programs, the web studio and the docs that go with them |
-| `claudius-0.5.0-<target>-headless.tar.gz` (Linux) | the same without the studio window, for servers |
-| `claudius-0.5.0-aarch64-apple-darwin.dmg`, `claudius-0.5.0-x86_64-apple-darwin.dmg` | Claudius.app for Apple silicon and for Intel Macs, to drag to Applications |
-| `claudius-0.5.0-x86_64-pc-windows-msvc.msi` | the Windows installer: the programs on the user's `PATH` and the studio in the Start menu |
-| `claudius-0.5.0-<target>.deb`, `.rpm`, `.AppImage` (Linux) | packages for Debian and Ubuntu, Fedora and its relatives, and any distribution, with the studio in the app menu |
+| `ludwie-0.5.0-<target>.tar.gz` (`.zip` on Windows) | the programs, the web studio and the docs that go with them |
+| `ludwie-0.5.0-<target>-headless.tar.gz` (Linux) | the same without the studio window, for servers |
+| `ludwie-0.5.0-aarch64-apple-darwin.dmg`, `ludwie-0.5.0-x86_64-apple-darwin.dmg` | ludwie.app for Apple silicon and for Intel Macs, to drag to Applications |
+| `ludwie-0.5.0-x86_64-pc-windows-msvc.msi` | the Windows installer: the programs on the user's `PATH` and the studio in the Start menu |
+| `ludwie-0.5.0-<target>.deb`, `.rpm`, `.AppImage` (Linux) | packages for Debian and Ubuntu, Fedora and its relatives, and any distribution, with the studio in the app menu |
 | `install.sh`, `install.ps1` | the install scripts, which `releases/latest/download/install.sh` points at |
 | `SHA256SUMS` | the SHA-256 of every archive and both install scripts; the install scripts check downloads against it |
 
-Each archive unpacks into a directory of the same name, laid out the way `claudius` looks for its files:
+Each archive unpacks into a directory of the same name, laid out the way `ludwie` looks for its files:
 
 ```text
-claudius-0.5.0-aarch64-apple-darwin/
-  bin/claudius
-  bin/claudius-packs
-  share/claudius/web/        the web studio; claudius finds it at <its own directory>/../share/claudius/web
+ludwie-0.5.0-aarch64-apple-darwin/
+  bin/ludwie
+  bin/ludwie-packs
+  share/ludwie/web/        the web studio; ludwie finds it at <its own directory>/../share/ludwie/web
   README.md  LICENSE  CHANGELOG.md
 ```
 
@@ -167,25 +167,25 @@ claudius-0.5.0-aarch64-apple-darwin/
 
 Without the ears, verdicts use meters and music theory. `xtask/src/dist.rs` says which targets leave them out
 (`NO_EARS`): ort has no ONNX Runtime for Intel Macs, and its Windows ONNX Runtime always links DirectML and
-DirectX 12, which nobody has run yet. The `-headless` Linux archives, `claudius-0.5.0-<target>-headless.tar.gz`,
+DirectX 12, which nobody has run yet. The `-headless` Linux archives, `ludwie-0.5.0-<target>-headless.tar.gz`,
 leave out the studio window, so they need neither ALSA nor a display; they still contain the web studio, which
-`claudius serve` serves. `install.sh` picks the headless archive when ALSA's `libasound.so.2` is missing, or with
+`ludwie serve` serves. `install.sh` picks the headless archive when ALSA's `libasound.so.2` is missing, or with
 `--headless`.
 
 The Windows build is experimental: when it fails, the release goes out without it, and the install script tells
 people on Windows that there is no build for them. The Linux builds cannot target an older glibc: the ONNX Runtime
 library they link was itself built against glibc 2.38.
 
-The archives do not include ffmpeg, the sample packs or the listening models. `claudius setup` downloads the packs
+The archives do not include ffmpeg, the sample packs or the listening models. `ludwie setup` downloads the packs
 and models; ffmpeg is optional.
 
 ## Verifying a release
 
 ```sh
 gh release view v0.5.0
-gh release download v0.5.0 --pattern 'claudius-0.5.0-aarch64-apple-darwin.tar.gz' --pattern SHA256SUMS
+gh release download v0.5.0 --pattern 'ludwie-0.5.0-aarch64-apple-darwin.tar.gz' --pattern SHA256SUMS
 shasum -a 256 --check --ignore-missing SHA256SUMS
-gh attestation verify claudius-0.5.0-aarch64-apple-darwin.tar.gz --repo devlato/claudius \
+gh attestation verify ludwie-0.5.0-aarch64-apple-darwin.tar.gz --repo devlato/claudius \
   --signer-workflow devlato/claudius/.github/workflows/release.yml --source-ref refs/heads/main
 ```
 
@@ -205,11 +205,11 @@ shasum -a 256 --check --ignore-missing SHA256SUMS
 
 ## The website
 
-The site is on [claudius.devlato.com](https://claudius.devlato.com). `site.yml` builds it with `cargo xtask site`,
+The site is on [ludwie.com](https://ludwie.com). `site.yml` builds it with `cargo xtask site`,
 without a cache or secrets, and hands it to a deploy job that does nothing but upload it to Cloudflare, in the
 environment `site`, as the static assets of the Worker that `site/wrangler.toml` describes, with its custom domain.
 It deploys once the repository variable `SITE_URL` gives the address
-(`gh variable set SITE_URL --body https://claudius.devlato.com`) and the Cloudflare secrets below are set. Until then
+(`gh variable set SITE_URL --body https://ludwie.com`) and the Cloudflare secrets below are set. Until then
 it builds and checks the site and deploys nothing. It deploys `main`:
 
 - after a release, in a run `release.yml` starts once the release is out (a run of its own, as a workflow it called
@@ -248,7 +248,7 @@ the *Workers & Pages* overview. The domain in `site/wrangler.toml` has to be a z
 deploy creates its DNS record and certificate. That first deploy can be made by hand, after `npx wrangler login`:
 
 ```sh
-cargo xtask site --site-url https://claudius.devlato.com
+cargo xtask site --site-url https://ludwie.com
 npx wrangler deploy --config site/wrangler.toml
 ```
 
@@ -293,11 +293,11 @@ the maintainer's own `gh` login can approve as the maintainer; give agents a tok
 ## Homebrew
 
 ```sh
-brew install devlato/tap/claudius
+brew install devlato/tap/ludwie
 ```
 
-The formula is rendered from `scripts/homebrew/claudius.rb.tmpl`: the release workflow fills in the version and the
-checksums from `SHA256SUMS` and pushes `Formula/claudius.rb` to the tap. It installs the archive with the studio
+The formula is rendered from `scripts/homebrew/ludwie.rb.tmpl`: the release workflow fills in the version and the
+checksums from `SHA256SUMS` and pushes `Formula/ludwie.rb` to the tap. It installs the archive with the studio
 window on macOS (Apple silicon and Intel) and Linux; on Intel Macs its caveats say that the build has no ears.
 
 ## When a release fails

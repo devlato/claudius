@@ -14,7 +14,7 @@ png = "0.18"
 skrifa = "0.44"
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 anyhow = "1"
-claudius-intent = { path = "../crates/claudius-intent" }
+ludwie-intent = { path = "../crates/ludwie-intent" }
 serde_json = "1"
 sha2 = "0.11"
 xshell = "0.2"

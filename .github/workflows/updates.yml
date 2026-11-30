@@ -1,6 +1,6 @@
-# Installs this branch's claudius the ways people do, then lets its updater (crates/claudius-cli/src/update.rs)
-# replace the install with the latest release, as `claudius update` does for them: the folder install.sh makes and
-# the AppImage on Linux, and the installer on Windows. CLAUDIUS_UPDATE_SINCE makes this build act as 0.1.0, older
+# Installs this branch's ludwie the ways people do, then lets its updater (crates/ludwie-cli/src/update.rs)
+# replace the install with the latest release, as `ludwie update` does for them: the folder install.sh makes and
+# the AppImage on Linux, and the installer on Windows. LUDWIE_UPDATE_SINCE makes this build act as 0.1.0, older
 # than every release, and each job then checks that the files in place are the release's own. The Mac app's update
 # is the same swap as install.sh's, of the app from the release's disk image.
 name: updates
@@ -8,7 +8,7 @@ name: updates
 on:
   pull_request:
     paths:
-      - crates/claudius-cli/src/update.rs
+      - crates/ludwie-cli/src/update.rs
       - scripts/package/**
       - packaging/windows/**
       - .github/workflows/updates.yml
@@ -28,7 +28,7 @@ defaults:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
-  CLAUDIUS_UPDATE_SINCE: "0.1.0"
+  LUDWIE_UPDATE_SINCE: "0.1.0"
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -47,48 +47,48 @@ jobs:
         with:
           tool: trunk@0.21.14
       - run: cargo xtask web
-      - run: cargo xtask dist --target x86_64-unknown-linux-gnu --web crates/claudius-ui/dist
+      - run: cargo xtask dist --target x86_64-unknown-linux-gnu --web crates/ludwie-ui/dist
       - name: The AppImage
         run: |
           sh scripts/ci/apt-get.sh install rpm desktop-file-utils
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          sh scripts/package/linux.sh "target/dist/claudius-$version-x86_64-unknown-linux-gnu.tar.gz" target/packages
+          sh scripts/package/linux.sh "target/dist/ludwie-$version-x86_64-unknown-linux-gnu.tar.gz" target/packages
       - name: The latest release
         run: |
           tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           echo "LATEST=${tag#v}" >> "$GITHUB_ENV"
           mkdir "$RUNNER_TEMP/latest"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/latest" \
-            --pattern SHA256SUMS --pattern "claudius-${tag#v}-x86_64-unknown-linux-gnu.tar.gz"
+            --pattern SHA256SUMS --pattern "ludwie-${tag#v}-x86_64-unknown-linux-gnu.tar.gz"
           (cd "$RUNNER_TEMP/latest" && sha256sum --check --ignore-missing --strict SHA256SUMS)
-          tar -xzf "$RUNNER_TEMP/latest/claudius-${tag#v}-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/latest"
+          tar -xzf "$RUNNER_TEMP/latest/ludwie-${tag#v}-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/latest"
       - name: install.sh's folder updates to the latest release
         run: |
           # laid out as install.sh lays it out: the programs in ~/.local/bin, the web studio beside them
           prefix=$HOME/.local
-          mkdir -p "$prefix/bin" "$prefix/share/claudius" "$RUNNER_TEMP/built"
-          tar -xzf "target/dist/claudius-$VERSION-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/built" --strip-components 1
+          mkdir -p "$prefix/bin" "$prefix/share/ludwie" "$RUNNER_TEMP/built"
+          tar -xzf "target/dist/ludwie-$VERSION-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/built" --strip-components 1
           cp "$RUNNER_TEMP/built/bin/"* "$prefix/bin/"
-          cp -R "$RUNNER_TEMP/built/share/claudius/web" "$prefix/share/claudius/web"
-          "$prefix/bin/claudius" update --yes
-          release=$RUNNER_TEMP/latest/claudius-$LATEST-x86_64-unknown-linux-gnu
-          for program in claudius claudius-packs; do
+          cp -R "$RUNNER_TEMP/built/share/ludwie/web" "$prefix/share/ludwie/web"
+          "$prefix/bin/ludwie" update --yes
+          release=$RUNNER_TEMP/latest/ludwie-$LATEST-x86_64-unknown-linux-gnu
+          for program in ludwie ludwie-packs; do
             cmp "$prefix/bin/$program" "$release/bin/$program"
           done
-          diff -r "$prefix/share/claudius/web" "$release/share/claudius/web"
-          "$prefix/bin/claudius" --version
+          diff -r "$prefix/share/ludwie/web" "$release/share/ludwie/web"
+          "$prefix/bin/ludwie" --version
       - name: The AppImage replaces itself with the latest release's
         env:
           # the runner has no FUSE: the AppImage runs extracted, and still names itself in $APPIMAGE
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           mkdir -p "$HOME/Applications"
-          app=$HOME/Applications/claudius.AppImage
-          cp "target/packages/claudius-$VERSION-x86_64-unknown-linux-gnu.AppImage" "$app"
+          app=$HOME/Applications/ludwie.AppImage
+          cp "target/packages/ludwie-$VERSION-x86_64-unknown-linux-gnu.AppImage" "$app"
           chmod +x "$app"
           "$app" update --yes
-          expected=$(awk -v file="claudius-$LATEST-x86_64-unknown-linux-gnu.AppImage" '$2 == file { print $1 }' \
+          expected=$(awk -v file="ludwie-$LATEST-x86_64-unknown-linux-gnu.AppImage" '$2 == file { print $1 }' \
             "$RUNNER_TEMP/latest/SHA256SUMS")
           test -n "$expected"
           test "$(sha256sum "$app" | cut -d ' ' -f 1)" = "$expected"
@@ -110,15 +110,15 @@ jobs:
         with:
           tool: trunk@0.21.14
       - run: cargo xtask web
-      - run: cargo xtask dist --target x86_64-pc-windows-msvc --web crates/claudius-ui/dist
+      - run: cargo xtask dist --target x86_64-pc-windows-msvc --web crates/ludwie-ui/dist
       - name: An installer of this build that says it is 0.1.99, so that a release's installer upgrades it
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.0.2
           $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
           # the archive's folder carries its name too, which windows.ps1 reads the files from
-          $older = 'claudius-0.1.99-x86_64-pc-windows-msvc'
-          $built = Get-ChildItem target/dist/claudius-*-x86_64-pc-windows-msvc.zip | Select-Object -First 1
+          $older = 'ludwie-0.1.99-x86_64-pc-windows-msvc'
+          $built = Get-ChildItem target/dist/ludwie-*-x86_64-pc-windows-msvc.zip | Select-Object -First 1
           $unpacked = Join-Path $env:RUNNER_TEMP 'built'
           Expand-Archive $built.FullName -DestinationPath $unpacked
           Rename-Item (Get-ChildItem $unpacked -Directory | Select-Object -First 1).FullName $older
@@ -131,21 +131,21 @@ jobs:
           $msi = (Get-ChildItem target/older/*.msi).FullName
           $p = Start-Process msiexec -Wait -PassThru -ArgumentList '/i', "`"$msi`"", '/qn'
           if ($p.ExitCode -ne 0) { throw "msiexec /i exited with $($p.ExitCode)" }
-          $bin = Join-Path $env:LOCALAPPDATA 'Programs\claudius\bin'
-          $exe = Join-Path $bin 'claudius.exe'
-          # the release's claudius.exe, which the update has to leave in place
+          $bin = Join-Path $env:LOCALAPPDATA 'Programs\ludwie\bin'
+          $exe = Join-Path $bin 'ludwie.exe'
+          # the release's ludwie.exe, which the update has to leave in place
           $tag = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
           $latest = $tag.TrimStart('v')
           $release = Join-Path $env:RUNNER_TEMP 'latest'
           gh release download $tag --repo $env:GITHUB_REPOSITORY --dir $release `
-            --pattern "claudius-$latest-x86_64-pc-windows-msvc.zip"
-          Expand-Archive (Join-Path $release "claudius-$latest-x86_64-pc-windows-msvc.zip") -DestinationPath $release
-          $expected = (Get-FileHash (Get-ChildItem $release -Recurse -Filter claudius.exe | Select-Object -First 1).FullName).Hash
+            --pattern "ludwie-$latest-x86_64-pc-windows-msvc.zip"
+          Expand-Archive (Join-Path $release "ludwie-$latest-x86_64-pc-windows-msvc.zip") -DestinationPath $release
+          $expected = (Get-FileHash (Get-ChildItem $release -Recurse -Filter ludwie.exe | Select-Object -First 1).FullName).Hash
           # the update downloads into a folder of its own, where the installer's log goes too
-          $env:CLAUDIUS_HOME = Join-Path $env:RUNNER_TEMP 'claudius-home'
+          $env:LUDWIE_HOME = Join-Path $env:RUNNER_TEMP 'ludwie-home'
           & $exe update --yes
-          if ($LASTEXITCODE -ne 0) { throw 'claudius update failed' }
-          # the release's installer runs once claudius has exited
+          if ($LASTEXITCODE -ne 0) { throw 'ludwie update failed' }
+          # the release's installer runs once ludwie has exited
           $deadline = (Get-Date).AddMinutes(10)
           do {
             Start-Sleep -Seconds 5
@@ -154,7 +154,7 @@ jobs:
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
             Where-Object DisplayName | Format-Table DisplayName, DisplayVersion | Out-String | Write-Host
           if ($now -ne $expected) {
-            Get-ChildItem $env:CLAUDIUS_HOME -Recurse -Filter *.log | ForEach-Object {
+            Get-ChildItem $env:LUDWIE_HOME -Recurse -Filter *.log | ForEach-Object {
               Write-Host "== $($_.FullName)"
               Get-Content $_.FullName -Tail 120 | Write-Host
             }

@@ -1,7 +1,7 @@
 [book]
-title = "Claudius"
+title = "ludwie"
 description = "A beatmaker that composes, arranges, mixes and judges music the way a producer does."
-authors = ["The claudius authors"]
+authors = ["The ludwie authors"]
 language = "en"
 src = "src"
 
@@ -15,7 +15,7 @@ git-repository-url = "https://github.com/devlato/claudius"
 edit-url-template = "https://github.com/devlato/claudius/edit/main/docs/{path}"
 default-theme = "light"
 preferred-dark-theme = "navy"
-additional-css = ["theme/claudius.css"]
+additional-css = ["theme/ludwie.css"]
 no-section-label = true
 smart-punctuation = true
 

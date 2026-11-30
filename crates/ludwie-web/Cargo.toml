@@ -1,0 +1,34 @@
+[package]
+name = "ludwie-web"
+description = "The ludwie engine in a browser's Web Worker: the web studio's demo makes, edits and renders its songs with it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[[bin]]
+name = "ludwie-engine"
+path = "src/main.rs"
+
+[features]
+# trunk builds every crate of the studio's page with the same features, and the scripted plan's build (`cargo xtask
+# web --plan`) asks for ludwie-ui's; the engine has nothing to do with it
+plan = []
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+ludwie = { path = "../ludwie", default-features = false }
+ludwie-api = { path = "../ludwie-api" }
+ludwie-packs = { path = "../ludwie-packs", default-features = false }
+ludwie-session = { path = "../ludwie-session" }
+js-sys = "0.3"
+serde_json = "1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+  "console", "DedicatedWorkerGlobalScope", "MessageEvent", "Response", "Worker", "WorkerGlobalScope",
+  "WorkerLocation", "WorkerNavigator",
+] }

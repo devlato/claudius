@@ -1,0 +1,31 @@
+---
+source: crates/ludwie/tests/generators.rs
+expression: summary(&bp)
+---
+lofi at 86.0 BPM in G major, swing 0.58
+prog A: Imaj9 IVmaj9 Imaj9 V9
+prog B: Imaj9 IVsus2 Imaj9 V9
+prog C: V9 IVmaj9 Imaj9 Imaj9
+bars per chord: 1
+section intro (intro) 4 bars, energy 0.29, prog A, main [filter_in]: keys
+section a (verse) 16 bars, energy 0.65, prog A, main [fills]: kick snare hat bass keys lead
+section b (hook) 8 bars, energy 0.75, prog C, main [fills]: kick snare hat shaker bass keys lead
+section bridge (break) 8 bars, energy 0.16, prog B, sparse []: keys
+section a2 (verse) 16 bars, energy 0.74, prog A, main [fills]: kick snare hat bass keys pad shaker
+section outro (outro) 8 bars, energy 0.28, prog A, main []: keys lead
+drum kick main (drum kick): X.........X.....|X.X.......X..X..|X.........X.....|X.X.......X..X..
+drum snare main (drum snare): ....X.......X.oo|....X.......X.oo|....X.......X.oo|....X.......X.oo
+drum hat main (drum closed_hat): x...x.x.x...x.x.|x...x.x.x...x.x.|x...x.x.x...x.x.|x...x.x.x...x.x.
+drum shaker main (drum shaker): o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.
+part bass (bass): syncopated a rack of synth patch 'sub_bass', register 33..50, density 0.59
+part keys (keys): half synth epiano, register 56..78, density 0.59
+part lead (lead): lofi_melody synth fm_kalimba, register 62..82, density 0.36
+part pad (pad): legato synth solina, register 49..73, density 0.45
+mix kick: +0.0 dB, pan +0.00, reverb 0.00, delay 0.00, duck 0.00, bus drums
+mix snare: +0.0 dB, pan +0.00, reverb 0.10, delay 0.00, duck 0.00, bus drums
+mix hat: +0.0 dB, pan +0.20, reverb 0.00, delay 0.00, duck 0.00, bus drums
+mix shaker: +0.0 dB, pan -0.30, reverb 0.00, delay 0.00, duck 0.00, bus drums
+mix bass: +0.0 dB, pan +0.00, reverb 0.00, delay 0.00, duck 0.00, bus bass
+mix keys: +0.0 dB, pan +0.00, reverb 0.34, delay 0.00, duck 0.00, bus music
+mix lead: +0.0 dB, pan +0.00, reverb 0.29, delay 0.17, duck 0.00, bus music
+mix pad: +0.0 dB, pan +0.00, reverb 0.37, delay 0.00, duck 0.00, bus music

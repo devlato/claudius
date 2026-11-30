@@ -1,4 +1,4 @@
-// node feedback/test.mjs: the endpoint keeps the feedback claudius sends, and nothing else
+// node feedback/test.mjs: the endpoint keeps the feedback ludwie sends, and nothing else
 import worker from './src/index.js';
 const kept = [];
 let allowed = true;
@@ -58,13 +58,13 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(first[0]) || first[1] !== base.text || first[2] 
   console.log('FAIL what was kept', first);
 }
 // a browser's page of the site may send it, another page may not read the answer
-const site = await send(base, { origin: 'https://claudius.devlato.com' });
+const site = await send(base, { origin: 'https://ludwie.com' });
 const other = await send(base, { origin: 'https://example.com' });
-if (site.headers.get('access-control-allow-origin') !== 'https://claudius.devlato.com' || other.headers.get('access-control-allow-origin')) {
+if (site.headers.get('access-control-allow-origin') !== 'https://ludwie.com' || other.headers.get('access-control-allow-origin')) {
   ok = false;
   console.log('FAIL the origins');
 }
-const pre = await send(null, { method: 'OPTIONS', origin: 'https://claudius.devlato.com' });
+const pre = await send(null, { method: 'OPTIONS', origin: 'https://ludwie.com' });
 if (pre.status !== 204 || pre.headers.get('access-control-allow-methods') !== 'POST') {
   ok = false;
   console.log('FAIL the preflight');

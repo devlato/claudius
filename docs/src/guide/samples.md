@@ -1,16 +1,16 @@
 # Apple Loops and your own samples
 
-Besides synthesis and the [sample packs](packs.md), claudius plays three kinds of recordings: Apple Loops when
+Besides synthesis and the [sample packs](packs.md), ludwie plays three kinds of recordings: Apple Loops when
 GarageBand or Logic content is installed, cuts of songs you give it, and any audio file a script names.
 
 ## Apple Loops
 
-### Where claudius finds them
+### Where ludwie finds them
 
 GarageBand and Logic keep a database of every installed loop with its tempo, length in beats, key and scale,
-instrument, genre and mood. claudius reads the newest `LoopsDatabaseV*.db` in `~/Music/Audio Music Apps/Databases`
+instrument, genre and mood. ludwie reads the newest `LoopsDatabaseV*.db` in `~/Music/Audio Music Apps/Databases`
 or in GarageBand's container (`~/Library/Containers/com.apple.garageband10/Data/Music/Audio Music Apps/Databases`),
-read-only, and keeps the loops whose files exist. A full install has about 14,000; `claudius doctor` counts them:
+read-only, and keeps the loops whose files exist. A full install has about 14,000; `ludwie doctor` counts them:
 
 ```text
   ok  Apple Loops     14096 loops and samples
@@ -30,15 +30,15 @@ times as likely. The chance is `--samples`, or `samples` in `song()`; it is 0.75
 scripts and `new_song` alike, so the same seed makes the same song everywhere. When the genre puts
 the song's drums on a sample-pack kit, the kit wins.
 
-To cut a hit, claudius finds the onsets in the loop and scores each hit by its level, the room before the next hit,
+To cut a hit, ludwie finds the onsets in the loop and scores each hit by its level, the room before the next hit,
 how much of the previous hit bleeds into it, and whether its decay suits the lane (long for a kick, short for a
 closed hat). The best one is trimmed to its decay, faded, normalised to −1 dBFS and cached as a WAV in
-`~/Library/Caches/claudius/samples/` (`~/.cache/claudius/samples/` on Linux), so the loop is read once. The track's
+`~/Library/Caches/ludwie/samples/` (`~/.cache/ludwie/samples/` on Linux), so the loop is read once. The track's
 sound then reads like `hat cut from 'Silver Hi-Hat 04' (Apple Loops)`. Whether a lane uses a one-shot is drawn the same
 way with or without Apple Loops, so the drum patterns of a seed are the same on every machine and only their sounds
 differ.
 
-**Loops.** House, deep house and techno have a percussion loop part called `top`. claudius picks a Drums or
+**Loops.** House, deep house and techno have a percussion loop part called `top`. ludwie picks a Drums or
 Percussion loop of a suitable subtype and genre within 23 % of the song's tempo (the closer, the likelier),
 warps it to the tempo, and plays it in the sections that list `top`. Tonal loops are also transposed to the song's
 key by the shortest way, a minor loop to the minor tonic (the relative minor in a major key).
@@ -57,16 +57,16 @@ a bass loop and a genre that suits the song are favoured.
 
 A loop plays at the song's tempo and key through Signalsmith Stretch, ported to Rust, which changes tempo and pitch
 in one pass, in the app and the web demo alike.
-When the tempo changes by less than 1.5 % and the key not at all, claudius resamples instead (varispeed), which adds
+When the tempo changes by less than 1.5 % and the key not at all, ludwie resamples instead (varispeed), which adds
 no artefacts at all. The loop is stretched as three copies end to end and the middle one kept, so it wraps without a
-click. Warped loops are cached in `~/Library/Caches/claudius/stretched/`.
+click. Warped loops are cached in `~/Library/Caches/ludwie/stretched/`.
 
 ### The licence
 
 Apple's licence for GarageBand and Logic content lets you use the loops in music you make; read Apple's software
-licence agreement for the exact terms. claudius reads the loops where GarageBand or Logic installed them and never
+licence agreement for the exact terms. ludwie reads the loops where GarageBand or Logic installed them and never
 copies them anywhere, except the one-shots it cuts, which stay in its cache. It does not redistribute them, and
-nothing in the claudius repository or its releases contains Apple content.
+nothing in the ludwie repository or its releases contains Apple content.
 
 `--no-library` (on `make`, `evolve`, `studio`, `serve` and `mcp`) keeps Apple Loops and your user library out of
 the song while the sample packs still play; `--synth-only` keeps the packs out too; `--samples 0` keeps only the
@@ -74,10 +74,10 @@ one-shots out.
 
 ## Chopping a song
 
-`claudius chop` turns a recording into material:
+`ludwie chop` turns a recording into material:
 
 ```sh
-claudius chop ~/Music/reference.mp3 --bars 2
+ludwie chop ~/Music/reference.mp3 --bars 2
 ```
 
 It analyses the song (tempo, downbeat, key, sections), then writes into `out/chops/<file name>/`:
@@ -86,7 +86,7 @@ It analyses the song (tempo, downbeat, key, sections), then writes into `out/cho
   tagged with the tempo, the length in beats, the key and the section's energy;
 - a `kick.wav`, `clap.wav` and `hat.wav`, each cut from the sparsest section that still has that instrument.
 
-Each file is added to the user library, `~/Library/Caches/claudius/user/library.json`, which claudius merges with the
+Each file is added to the user library, `~/Library/Caches/ludwie/user/library.json`, which ludwie merges with the
 Apple Loops index: from then on, the one-shots can be picked for drum lanes like Apple Loops one-shots are.
 
 `--find "a vocal chop"` also cuts out the moments that best match a description, using earshot's search, as
@@ -94,13 +94,13 @@ Apple Loops index: from then on, the one-shots can be picked for drum lanes like
 
 ## Flipping a recording into a song
 
-`claudius make --sample <file>` builds a song around a recording, the way a producer flips a sample:
+`ludwie make --sample <file>` builds a song around a recording, the way a producer flips a sample:
 
 ```sh
-claudius make --genre lofi --sample out/chops/reference/03-drop-2bars.wav
+ludwie make --genre lofi --sample out/chops/reference/03-drop-2bars.wav
 ```
 
-- The recording's tempo, length and key come from the user library when it is a chop. Otherwise claudius analyses
+- The recording's tempo, length and key come from the user library when it is a chop. Otherwise ludwie analyses
   it with the genre's tempo range and uses 4, 8, 12 or 16 beats of it.
 - It is warped to the song's tempo and transposed to the song's key by the shortest way.
 - Six times in ten (when it is at least four half-beat slices long), it is re-chopped: an eight-slice motif that
@@ -112,19 +112,19 @@ claudius make --genre lofi --sample out/chops/reference/03-drop-2bars.wav
 The song's history records it as `flipped '<file>' (<tempo> BPM, <beats> beats, transposed <semitones>)`, with
 `, re-chopped` at the end when it was.
 
-To write a whole new song on another song's skeleton instead, use `claudius remake`; see
+To write a whole new song on another song's skeleton instead, use `ludwie remake`; see
 [Remaking a song from audio](../cookbook/remake.md).
 
 ## Sampling a song's vocals
 
 The auto-sampler takes the best sung phrases of a recording (a song, an a cappella, a vocal loop) and puts them into
-the open song, as a producer samples a vocal: `claudius sample song.mp3 --on SONG`, `sample_song` for an assistant,
+the open song, as a producer samples a vocal: `ludwie sample song.mp3 --on SONG`, `sample_song` for an assistant,
 or **Sample its vocals into the song** in the studio's New song dialog, after choosing the file.
 
-- **Separating the voice.** With earshot's models, claudius first takes the recording apart into its vocals, drums,
+- **Separating the voice.** With earshot's models, ludwie first takes the recording apart into its vocals, drums,
   bass and the rest (Spleeter's nets, about 8 s for a four-minute song, kept for the next time), and hears the voice
   on its own from then on.
-- **Finding the phrases.** claudius finds the recording's tempo, key and bars (the beats a band plays, when it speeds
+- **Finding the phrases.** ludwie finds the recording's tempo, key and bars (the beats a band plays, when it speeds
   up and slows down), and the phrases its voice sings whole: each from the quiet before its first word to the quiet
   after its last, so that a cut never falls inside a word or a held note, in the fewest of its bars that hold it (1, 2,
   4 or 8; `--bars` asks for one of them, and a phrase longer than that is parted at its longest rest, or left out).
@@ -184,11 +184,11 @@ Phrases that come round are one way producers sample a recording. The auto-sampl
   that the voice keeps its own speed and pitch) and in its key. The song keeps its own drums, sounds and mix, and the
   voice plays on a track of its own, `vocals`, each section keeping its stretch of it when sections are added, moved or
   taken out later. It needs the voice apart from the band, which the ears do: the desktop app and the command line
-  with the listening models; in a browser claudius says it cannot yet.
+  with the listening models; in a browser ludwie says it cannot yet.
 - **A passage** (`--how passage`): a whole stretch of the recording, 4, 8 or 16 bars of its best sung part (`--bars`;
   8 where a section has room for them, else 4), the better where one of its own sections starts, played through as
   the verse or chorus of the sections it goes in: the drops and hooks, unless `--in` says. It is the voice alone when
-  claudius can take it apart, else the record as it plays with its lows out, so that the song's bass and kick play
+  ludwie can take it apart, else the record as it plays with its lows out, so that the song's bass and kick play
   under it. The song's chords in those sections follow the passage's, moved into the song's key as the passage is,
   when the recording plays chords there and the analysis heard the chord of every bar of it; the reply names them.
   An a cappella plays none (with its voice apart, what is left under it is all but silent), and the song keeps its
@@ -225,7 +225,7 @@ window says so; the desktop app takes the voice apart first and finds its phrase
 
 ### What the window hears first
 
-As soon as the window holds a recording, claudius listens to it, as `analyze` does, and the window shows what it
+As soon as the window holds a recording, ludwie listens to it, as `analyze` does, and the window shows what it
 heard before anything is asked: its length, tempo and key, whether a voice sings in it, its sections over its
 waveform, and each phrase its voice sings, marked where it is. Click a phrase to hear it. A recording chosen from a
 free library is fetched and heard the same way.
@@ -314,7 +314,7 @@ to chop says so.
 
 A take is a recording made for the song: a vocal, a guitar, a melody sung into a microphone. Wherever a command takes
 a recording's path, `take:<name>` names one the song keeps (a take, a rework's `vocals` or `original`, a phrase
-sampled into it), and `stems:<part>` a part of the recording claudius heard last, as its analysis took it apart:
+sampled into it), and `stems:<part>` a part of the recording ludwie heard last, as its analysis took it apart:
 `stems:vocals`, `stems:drums`, `stems:bass`, `stems:other`, or `stems:recording` for the recording itself. A loop starts over in
 every section it is in; a take plays once, from the start of the section it was recorded over, and on through the
 sections after it for as long as it lasts. Each section keeps its own stretch of it: add, remove or move a section and
@@ -335,8 +335,8 @@ curl -X POST 'http://127.0.0.1:7878/api/takes?from=drop&name=vox&role=vocal' \
 
 - **The mix.** The take is mixed like any track, at the loudness of its role: `vocal` (-15 LUFS while it plays),
   `lead` (-18, the default), `chords`, `keys`, `bass`, `drums` or `texture`. The critic hears it with the rest.
-- **Where it is kept.** claudius keeps each take as 24-bit FLAC, named after its sound, in `takes/` in the song's
-  folder, or in `~/Music/claudius/takes` while the song has no folder yet. A save copies the song's takes into the
+- **Where it is kept.** ludwie keeps each take as 24-bit FLAC, named after its sound, in `takes/` in the song's
+  folder, or in `~/Music/ludwie/takes` while the song has no folder yet. A save copies the song's takes into the
   folder it writes, so a song folder carries its recordings, and a song folder that moved or came from another
   computer finds them in its own `takes/`.
 - **Tempo and key.** When the song's tempo changes, the take is [warped](#warping) to it, between silences rather than
@@ -346,7 +346,7 @@ curl -X POST 'http://127.0.0.1:7878/api/takes?from=drop&name=vox&role=vocal' \
 - **Trimming it.** **Trim...** in its track's menu in the arrangement (right-click its name) keeps part of the
   recording, from a start to an end in seconds, so that it starts later in itself or stops sooner (`trim_take`, with
   `track`, `start` and `end`). It still plays from the start of its section, and the sections past its new end drop
-  it. claudius keeps the cut beside the recording it came from, so undo brings the take back whole. Effects go on it in
+  it. ludwie keeps the cut beside the recording it came from, so undo brings the take back whole. Effects go on it in
   the [mixer](../getting-started/studio.md#the-panels), as on any track.
 - **Releasing it.** [Publishing](publish.md) lists takes with your own recordings: release them only if you made them or
   have cleared their rights.
@@ -359,7 +359,7 @@ saying what the assistant asked for. When no studio is open, the assistant gives
 `http://127.0.0.1:7878/?record=1`.
 
 Record the take, play it back, and record it again as often as you like. **Send it** adds it to the song, and the
-assistant, which has been waiting for it with `wait_for_take`, hears what claudius made of it and goes on from there:
+assistant, which has been waiting for it with `wait_for_take`, hears what ludwie made of it and goes on from there:
 it sets the take's level, or turns it into notes. **Not now** tells the assistant you will not record it. Notes played
 on a MIDI keyboard answer the request as soon as you stop.
 
@@ -367,7 +367,7 @@ on a MIDI keyboard answer the request as soon as you stop.
 
 A melody sung, hummed, whistled or played one note at a time can become notes, which any instrument then plays: in the
 studio, right-click the take's row in the arrangement and choose **Turn the melody into notes**; over MCP,
-`transcribe_take`. claudius reads the notes the take means, as [Your voice](voice.md#how-claudius-reads-it) says,
+`transcribe_take`. ludwie reads the notes the take means, as [Your voice](voice.md#how-ludwie-reads-it) says,
 and puts them in the song's key (unless `chromatic`) and on its sixteenth-note grid. They become a new part named `melody`,
 a lead unless told otherwise, on in the sections the take plays in, and the take goes quiet. Several sounds make one
 part each, so a set of instruments plays the same line: `"sounds": ["piano", "strings"]`. The parts are ordinary parts
@@ -396,14 +396,14 @@ afterwards, whose sound, level and sections you change as you would any other's.
 
 A beat, played on a kit or beatboxed into the microphone, can become the song's drums. In the studio, right-click the
 take's row in the arrangement, choose **Turn it into drums** and a length (1, 2 or 4 bars); over MCP,
-`transcribe_drums`. claudius hears each hit, names it a kick, a snare or a hat, and sets it on the song's sixteenth
+`transcribe_drums`. ludwie hears each hit, names it a kick, a snare or a hat, and sets it on the song's sixteenth
 grid from the take's first beat. It folds every time round into a pattern of that length, writes it into the song's
 kick, snare (or clap) and hat lanes as their `main` patterns, and the take goes quiet. A step you hit only some of
 the times round plays with that chance, as a [trig](../language/song-functions.md#trig). The lanes are ordinary lanes
 afterwards: change a step in the step sequencer, give it a trig, or put the lane in a groove.
 
 - **How it hears.** A kick adds most of what it adds under 150 Hz, a hat over 5 kHz, and a snare, a clap or a
-  beatboxer's "k" in between. claudius finds those three among the take's own hits, so a mouth's kick and a kit's
+  beatboxer's "k" in between. ludwie finds those three among the take's own hits, so a mouth's kick and a kit's
   both sort as kicks. A hat struck with a kick is both.
 - **What to check.** It hears a kit or a clear beatbox well, and gets some hits wrong: the release of a beatboxed snare
   can come out as a kick a step later, and a snare layered with a sub as a kick. The step sequencer shows what it
@@ -445,21 +445,21 @@ track("vox", note("c4 ~ c4 [c4 c4]").s("/Users/me/Samples/vox.wav"));
 - On a track whose role is not a drum role, each note stops at its length plus 50 ms; drum roles play the whole file.
 - A name counts as a file when it contains `/` or ends in `.wav`, `.mp3`, `.aif`, `.aiff`, `.flac`, `.caf`, `.m4a`,
   `.aac`, `.ogg` or `.opus`. It cannot go inside a mini-notation string, where `/` means "slower".
-- claudius decodes WAV, AIFF, FLAC, MP3, AAC and ALAC (M4A), CAF, Ogg Vorbis and Opus (in Ogg, WebM or MP4) itself:
+- ludwie decodes WAV, AIFF, FLAC, MP3, AAC and ALAC (M4A), CAF, Ogg Vorbis and Opus (in Ogg, WebM or MP4) itself:
   every format it exports, and more. It asks ffmpeg for anything else when it is installed.
 
 The song stores the file's path, not its audio, so moving or deleting the file breaks the song. Every decoded file is
-cached as raw 48 kHz audio in `~/Library/Caches/claudius/decoded/` (about 23 MB per minute of stereo), keyed by its
+cached as raw 48 kHz audio in `~/Library/Caches/ludwie/decoded/` (about 23 MB per minute of stereo), keyed by its
 path, size and modification time.
 
-## What a shared claudius may read and write
+## What a shared ludwie may read and write
 
-A claudius only you can reach reads and writes wherever you ask. A claudius others can reach checks every path it is
+A ludwie only you can reach reads and writes wherever you ask. A ludwie others can reach checks every path it is
 given against a list of folders:
 
 | how it runs | the folders |
 |---|---|
-| `claudius serve --public`, `claudius serve --host` with an address other than loopback, or `claudius serve --files <dir>` | `~/Music/claudius`, claudius' cache folder, the sample packs folder, the [online samples](online-samples.md) folder, `/Library/Audio/Apple Loops`, `~/Library/Audio/Apple Loops`, plus every `--files` folder |
+| `ludwie serve --public`, `ludwie serve --host` with an address other than loopback, or `ludwie serve --files <dir>` | `~/Music/ludwie`, ludwie's cache folder, the sample packs folder, the [online samples](online-samples.md) folder, `/Library/Audio/Apple Loops`, `~/Library/Audio/Apple Loops`, plus every `--files` folder |
 | anything else (`studio`, `serve`, `mcp`) | no limit |
 
 The checks:
@@ -471,17 +471,17 @@ The checks:
   rest of the path is plain names, so `<allowed>/../escape` is refused.
 
 Refusals name the path. A path outside the folders gets the same answer whether or not it exists, so a shared
-claudius does not tell anyone which files you have; `does not exist` is said only of a path inside them. The last
-line comes from a claudius whose sample packs folder was `/tmp/claudius-packs-demo` (`CLAUDIUS_PACKS`):
+ludwie does not tell anyone which files you have; `does not exist` is said only of a path inside them. The last
+line comes from a ludwie whose sample packs folder was `/tmp/ludwie-packs-demo` (`LUDWIE_PACKS`):
 
 ```text
-/etc/hosts is outside the folders this claudius may read
-/tmp/cl-elsewhere is outside the folders this claudius may write
-track 'v': /etc/hosts is outside the folders this claudius may read
-track 'v': /tmp/claudius-packs-demo/nope.wav does not exist
+/etc/hosts is outside the folders this ludwie may read
+/tmp/cl-elsewhere is outside the folders this ludwie may write
+track 'v': /etc/hosts is outside the folders this ludwie may read
+track 'v': /tmp/ludwie-packs-demo/nope.wav does not exist
 ```
 
-A folder that does not exist yet is not on the list: until something creates `~/Music/claudius`, a shared claudius
-refuses to save there ([Troubleshooting](troubleshooting.md#a-shared-claudius-refuses-to-save)). Sample-pack
+A folder that does not exist yet is not on the list: until something creates `~/Music/ludwie`, a shared ludwie
+refuses to save there ([Troubleshooting](troubleshooting.md#a-shared-ludwie-refuses-to-save)). Sample-pack
 instruments and Apple Loops are found by name, not by path, so they play in every mode. The [security
 model](../engineering/security.md#files) explains the policy and its limits.

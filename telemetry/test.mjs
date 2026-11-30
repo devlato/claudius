@@ -1,4 +1,4 @@
-// node telemetry/test.mjs: the endpoint takes what claudius sends and refuses anything else
+// node telemetry/test.mjs: the endpoint takes what ludwie sends and refuses anything else
 import worker from './src/index.js';
 const written = [];
 const env = { EVENTS: { writeDataPoint: (p) => written.push(p) } };
@@ -18,10 +18,10 @@ const cases = [
   ['a count of more than one', { ...two, value: 5 }, 400],
   ['version 2 without a value', { ...base, v: 2 }, 400],
   ['setup failed on a pack', { ...base, event: 'setup', command: 'setup', detail: 'packs:vcsl' }, 204],
-  ['a panic', { ...base, event: 'panic', detail: 'claudius/src/render.rs:123' }, 204],
+  ['a panic', { ...base, event: 'panic', detail: 'ludwie/src/render.rs:123' }, 204],
   ['a pre-release', { ...base, version: '0.3.0-rc.1' }, 204],
   ['an extra field', { ...base, user: 'x' }, 400],
-  ['a path in a panic', { ...base, event: 'panic', detail: '/Users/me/x/claudius/src/a.rs:1' }, 400],
+  ['a path in a panic', { ...base, event: 'panic', detail: '/Users/me/x/ludwie/src/a.rs:1' }, 400],
   ['an unknown command', { ...base, command: 'rm' }, 400],
   ['a detail on started', { ...base, detail: 'hi' }, 400],
   ['a long body', 'x'.repeat(600), 413],

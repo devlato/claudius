@@ -18,9 +18,9 @@ recipe for the song only as far as [the header](#the-header) and [What is not pr
 
 | where | how |
 |---|---|
-| command line | `claudius script song.rhai --print` prints the song a script makes, instead of rendering it |
-| any song folder | `echo "" \| claudius script - --on out/house-crimson-tide-9 --print` prints a saved song (an empty script changes nothing) |
-| song folders | folders written by `claudius script` and by saving in the studio (`save`) have `song.rhai` |
+| command line | `ludwie script song.rhai --print` prints the song a script makes, instead of rendering it |
+| any song folder | `echo "" \| ludwie script - --on out/house-crimson-tide-9 --print` prints a saved song (an empty script changes nothing) |
+| song folders | folders written by `ludwie script` and by saving in the studio (`save`) have `song.rhai` |
 | studio | the script tab shows the open song as a script |
 | assistants | the MCP tool `get_song` includes it |
 | HTTP | `GET /api/script` |
@@ -80,7 +80,7 @@ Things to notice:
   exactly. A lane that plays something other than what its name gives (a kit sound, a sample, another drum voice,
   a variation such as `bd:3`) also prints a [`drum_sound()`](song-functions.md#drum_sound) line. A one-shot cut
   from Apple Loops or your library prints as a comment with its label, such as
-  `// shaker: shaker cut from 'Cosmic Harmony Shaker' (Apple Loops)`: the cut file lives in claudius's cache, so a
+  `// shaker: shaker cut from 'Cosmic Harmony Shaker' (Apple Loops)`: the cut file lives in ludwie's cache, so a
   path would mean nothing on another computer.
 - A generated part prints its style, preset, register, density and seed, and an arp part its `rate`.
 - `mix("fx", ...)` is the transition effects' mix (crashes and risers), which comes from the genre.
@@ -122,7 +122,7 @@ anywhere else does not recreate them.
 
 The first two lines say what the song is and how it began: `// song("house", 9);` for a generated song,
 `// blank("house");` for one that began empty. The second line is a comment, so the script edits whatever song is
-open: running it on its own song changes nothing. With no song open (`claudius script` without `--on`), a script
+open: running it on its own song changes nothing. With no song open (`ludwie script` without `--on`), a script
 starts from a blank house song, so a printed script run on its own needs that line. Uncomment it to start over:
 
 - A song that began with `blank()` and was made by scripts is rebuilt exactly, unless it has something from the list

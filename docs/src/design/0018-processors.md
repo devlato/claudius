@@ -4,7 +4,7 @@ Status: proposed
 
 ## Context
 
-Every effect in claudius works on the audio of one track, a bus, a return or the master. Within a track, a rack plays
+Every effect in ludwie works on the audio of one track, a bus, a return or the master. Within a track, a rack plays
 several sounds as one and `parallel` runs chains side by side, but each still takes that one track in. The only signal
 that crosses from one track to another is the sidechain duck, and that is built from the kick's notes, not its sound.
 Producers reach for more: a pad gated by the hi-hats, chords pumped by the real kick, a bass whose filter opens with
@@ -13,7 +13,7 @@ with gains that move through the song.
 
 What is asked for is effects as functions: each takes up to some number of tracks, has parameters a person turns as
 knobs and that can follow time, and gives one track back, which then mixes like any other. They have to be available
-wherever the rest of claudius is: scripts, the studio and MCP.
+wherever the rest of ludwie is: scripts, the studio and MCP.
 
 The constraints:
 
@@ -95,8 +95,8 @@ the mixer's `set_mix` is, which undo takes back, and the live mix plays it at on
 and knobs; and `command` takes `set_knob`.
 
 **Saved songs.** `processors` has a default, so songs without processors stay in blueprint format 1. A song with
-processors is written in format 2. An older claudius would otherwise drop the field silently and play the raw inputs;
-with format 2, it refuses the song with its "update claudius to open it" message.
+processors is written in format 2. An older ludwie would otherwise drop the field silently and play the raw inputs;
+with format 2, it refuses the song with its "update ludwie to open it" message.
 
 Rejected:
 

@@ -11,8 +11,8 @@ the code around it. The rest of this page is what that means here, and what a re
   warnings`. The studio is also checked for `wasm32-unknown-unknown`, since native builds never compile its web-only
   code, and the builds without the ears or without the studio window are checked too, since code behind
   `cfg(feature = ...)` compiles only there. `cargo xtask ci` runs all of these except the web one, which is
-  `cargo clippy -p claudius-ui --target wasm32-unknown-unknown --locked -- -D warnings`.
-- The engine allows four lints crate-wide, in `crates/claudius/src/lib.rs`: `needless_range_loop`,
+  `cargo clippy -p ludwie-ui --target wasm32-unknown-unknown --locked -- -D warnings`.
+- The engine allows four lints crate-wide, in `crates/ludwie/src/lib.rs`: `needless_range_loop`,
   `too_many_arguments`, `type_complexity` and `should_implement_trait`. DSP code reads best as index loops over
   parallel buffers, and processors take their full parameter lists. Do not add allows elsewhere without a comment that
   says why the lint is wrong in that place.
@@ -61,7 +61,7 @@ Every pull request is read for these. Pre-empting them in the description saves 
    the network or skips the guard ([Security model](../engineering/security.md)).
 7. **Error messages.** Read the failure path: is the message one a person can act on?
 8. **Performance.** Rendering and pattern queries are hot paths: no allocation per sample, no lock held across a render.
-   For changes there, `cargo bench -p claudius` before and after. CI's `performance` job counts the instructions of
+   For changes there, `cargo bench -p ludwie` before and after. CI's `performance` job counts the instructions of
    the engine's main steps against the base; a slowdown the description accepts (`perf: render +20%`) needs its
    reason there.
 9. **Compatibility.** The HTTP API's types and the blueprint format stay readable by older clients and files: every
@@ -70,7 +70,7 @@ Every pull request is read for these. Pre-empting them in the description saves 
    with an upgrade step; a breaking change is marked `!` in the title and explained.
 10. **Dependencies.** A new crate needs a reason, a licence on `deny.toml`'s list (permissive, plus MPL-2.0), and
     preferably no C. Sample data needs a licence that fits [0007](../design/0007-sample-licensing.md).
-11. **The title.** A Conventional Commit that makes sense as a changelog line to someone who uses claudius.
+11. **The title.** A Conventional Commit that makes sense as a changelog line to someone who uses ludwie.
 
 ## Reviewing
 

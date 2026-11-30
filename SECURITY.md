@@ -9,25 +9,25 @@ issue for it.
 Say what you found, how to reproduce it, and what an attacker could do with it. You will get an answer within a
 week. Once a fix is released, the advisory is published with credit to you unless you prefer otherwise.
 
-Fixes go into the latest release only; claudius is young and has no long-term support branches.
+Fixes go into the latest release only; ludwie is young and has no long-term support branches.
 
-## What claudius protects
+## What ludwie protects
 
-claudius runs on your computer and talks to three kinds of clients: its own studio (native or in a browser), MCP
+ludwie runs on your computer and talks to three kinds of clients: its own studio (native or in a browser), MCP
 clients such as Claude Desktop, and anything you point at its HTTP API. The design assumes the network and other
-websites are hostile, and that whoever holds your claudius token is you.
+websites are hostile, and that whoever holds your ludwie token is you.
 
 - **Only you, by default.** The server listens on 127.0.0.1 and answers only requests addressed to a loopback host
   name, which stops DNS-rebinding attacks from web pages. Commands must be JSON, so a web page cannot send them with
   a plain form post, and cross-origin requests are allowed only from `localhost` pages.
-- **Sharing it.** `claudius serve --public` accepts other host names (a tunnel, your LAN) and always requires a
+- **Sharing it.** `ludwie serve --public` accepts other host names (a tunnel, your LAN) and always requires a
   token: the one you give with `--token`, or a random 128-bit one it makes and prints when you give none. Listening
   on any address but loopback (`--host`) requires one the same way. The token
   goes on every request, as `Authorization: Bearer` or once as `?token=` in the browser, which sets an HttpOnly,
   SameSite=Strict cookie (also `Secure` when the request came through https, as tunnels report with
   `X-Forwarded-Proto`). Tokens are compared in constant time.
-- **Files stay in their folders.** A claudius others can reach (`--public`, or `--host` with an address other than
-  loopback) or started with `--files` reads and writes files only inside `~/Music/claudius`, its caches and the sound
+- **Files stay in their folders.** A ludwie others can reach (`--public`, or `--host` with an address other than
+  loopback) or started with `--files` reads and writes files only inside `~/Music/ludwie`, its caches and the sound
   libraries, plus the `--files` folders you name, after resolving links and `..`. It does not tell which files exist outside them: a path outside is refused with the same message whether
   or not it exists.
 - **Scripts are sandboxed.** Scripts (from you, an assistant, or a file) cannot write files, import modules or call
@@ -38,11 +38,11 @@ websites are hostile, and that whoever holds your claudius token is you.
   most 512 bars and 20 minutes long, with at most 64 tracks and fewer in a long song, because a render holds every
   track in memory.
 - **Nothing is sent without asking.** Anonymous usage statistics stay off until the person turns them on: the
-  studio's tour asks once, `claudius telemetry on` turns them on. Then a few counts go out, at most one of each kind a
+  studio's tour asks once, `ludwie telemetry on` turns them on. Then a few counts go out, at most one of each kind a
   day (the command, the version, the system, where a setup or a panic failed), to a Worker whose source is in
   `telemetry/`, which refuses anything else and keeps no IP address. `DO_NOT_TRACK=1` keeps them off;
   [Privacy and usage statistics](docs/src/guide/privacy.md) has the details.
-- **Updates are checked.** The studio's [updates](docs/src/guide/updates.md) and `claudius update` install only the
+- **Updates are checked.** The studio's [updates](docs/src/guide/updates.md) and `ludwie update` install only the
   latest release's file for the computer, downloaded over HTTPS and checked against the release's `SHA256SUMS`;
   nothing is installed until the person says so.
 - **Downloads are checked.** The listening models come from pinned revisions on the Hugging Face Hub and are checked
@@ -82,12 +82,12 @@ websites are hostile, and that whoever holds your claudius token is you.
 
 ## Known limits
 
-- Packs you add yourself (`claudius-packs add-map`) are not pinned: their files are whatever the map's host serves.
+- Packs you add yourself (`ludwie-packs add-map`) are not pinned: their files are whatever the map's host serves.
 - The release binaries are not code-signed or notarized. What shows where a binary was built is its attestation,
   checked with `gh attestation verify` as above.
 - A token never expires, and one sent as `?token=` can stay in the browser's history and in the logs of a proxy or
-  tunnel in front of claudius. Start the server again with a new token to revoke one.
+  tunnel in front of ludwie. Start the server again with a new token to revoke one.
 - `ffmpeg`, when installed, decodes what the ears listen to (as the Python earshot does) and the formats symphonia
-  cannot read, and writes MP3. claudius passes it file names as arguments (never through a shell) and lets it open
+  cannot read, and writes MP3. ludwie passes it file names as arguments (never through a shell) and lets it open
   only that file, with the demuxers of ordinary audio and video files: no playlists, lists of files or network
   addresses. Its decoders are still C code.

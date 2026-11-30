@@ -3,20 +3,20 @@
 Spotify, Apple Music, Amazon Music, YouTube Music, TikTok, Tidal and Deezer take music only from distributors:
 DistroKid, CD Baby, TuneCore, Amuse, SoundCloud for Artists and others. A distributor's upload form asks for an audio
 file, a cover and a page of details, and stores turn a release down for a cover of the wrong size, a sound without a
-licence or a title in capitals. `claudius publish` checks a song the way they do, and writes a release kit: the files a
+licence or a title in capitals. `ludwie publish` checks a song the way they do, and writes a release kit: the files a
 distributor takes and every answer its form asks for.
 
 ```sh
-claudius publish out/lofi-hollow-harbor-5 --artwork ~/Pictures/hollow-harbor.jpg \
+ludwie publish out/lofi-hollow-harbor-5 --artwork ~/Pictures/hollow-harbor.jpg \
   --artist "Ana Lima" --writer "Ana Lima" --made assisted --date 2026-12-04
-claudius publish out/lofi-hollow-harbor-5 --check     # check again, and write nothing
+ludwie publish out/lofi-hollow-harbor-5 --check     # check again, and write nothing
 ```
 
 ```text
 Hollow Harbor by Ana Lima
   artwork  3000 × 3000 JPEG
   audio    3:12, -12.5 LUFS, -2.3 dB true peak
-  made     written with help: an assistant or claudius' generator wrote some of it, and you shaped it
+  made     written with help: an assistant or ludwie's generator wrote some of it, and you shaped it
 
   ..  audio    the master is -12.5 LUFS: Spotify plays it 1 dB quieter and Apple Music 3 dB quieter, as they play songs at about -14 and -16 LUFS
   ..  sounds   Strudel piano (Salamander, one layer), in keys, asks for credit, which release.txt has: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), Strudel edition by Felix Roos, https://creativecommons.org/licenses/by/3.0/
@@ -40,12 +40,12 @@ stores ask, and say how the song was made; each field is sent as you leave it, a
 below, of the latest render, come back with the answer. **Write the release kit** writes it into `release/` in the
 song's folder once nothing stops the release. The details and the artwork stay with the song: saving it, or writing
 the kit, puts `release.json` and `artwork.jpg` (or `artwork.png`) in its folder, and opening that folder again brings
-them back. In the web studio, the browser reads the dropped cover and sends it to claudius.
+them back. In the web studio, the browser reads the dropped cover and sends it to ludwie.
 
-The [demo](https://claudius.devlato.com/studio/?mock) has the same dialog. It checks nothing and writes no kit, but it
-keeps the details and the cover with the song, and its **Project file (.claudius)** carries them: `release.json` and
-`artwork.jpg` (or `artwork.png`) beside it. Open that file in claudius, or in the demo again, and they are the song's
-release again ([Carrying on in claudius](../getting-started/studio.md#carrying-on-in-claudius)). A `release.json` that
+The [demo](https://ludwie.com/studio/?mock) has the same dialog. It checks nothing and writes no kit, but it
+keeps the details and the cover with the song, and its **Project file (.ludwie)** carries them: `release.json` and
+`artwork.jpg` (or `artwork.png`) beside it. Open that file in ludwie, or in the demo again, and they are the song's
+release again ([Carrying on in ludwie](../getting-started/studio.md#carrying-on-in-ludwie)). A `release.json` that
 names artwork outside the project keeps its details but not that file.
 
 ## Over MCP and HTTP
@@ -57,7 +57,7 @@ file, how the song was made) and gets the checks back, and with `write`, it writ
 {"artist": "Ana Lima", "writers": ["Ana Lima"], "artwork": "/Users/ana/Pictures/hollow-harbor.jpg", "made": "assisted", "write": true}
 ```
 
-What the tool leaves out stays as it was. Its description, and the claudius-songs skill, tell the assistant to ask
+What the tool leaves out stays as it was. Its description, and the ludwie-songs skill, tell the assistant to ask
 the person for these, and never to answer how the song was made for them. Over the [HTTP API](http-api.md),
 `set_release` sets the details and an artwork file, `POST /api/release/artwork` takes the artwork as the file itself,
 `write_kit` writes the kit, and `State.release` holds the checks.
@@ -100,7 +100,7 @@ For the form
 
 ## What you give
 
-Everything you give is kept in the song's folder as `release.json`, so the next `claudius publish` of that song needs
+Everything you give is kept in the song's folder as `release.json`, so the next `ludwie publish` of that song needs
 none of it again; each flag replaces what it says. A song without one starts from its own title and genre, and takes
 the artist, songwriters, producers, label and owner from the latest release among the song folders next to it.
 
@@ -124,14 +124,14 @@ the artist, songwriters, producers, label and owner from the latest release amon
 ## How the song was made
 
 Distributors ask whether a song is made with AI: DistroKid asks whether it includes AI-generated music, vocals or
-lyrics, and Spotify shows the AI credits distributors send. claudius makes no audio, vocals or lyrics with AI: its
+lyrics, and Spotify shows the AI credits distributors send. ludwie makes no audio, vocals or lyrics with AI: its
 sounds are synthesized or recorded. Who wrote the music is the question, and only you can answer it:
 
 | `--made` | when | what `release.txt` says |
 |---|---|---|
-| `written` | you wrote the notes, the parts and the arrangement, with claudius as the instrument | no AI: answer no where a distributor asks |
-| `assisted` | an assistant or claudius' generator wrote some of it, and you shaped it | AI-assisted composition: answer yes, and credit AI-assisted composition where AI credits are asked for |
-| `generated` | an assistant or claudius' generator wrote it | AI-generated composition: answer yes, and credit AI-generated composition |
+| `written` | you wrote the notes, the parts and the arrangement, with ludwie as the instrument | no AI: answer no where a distributor asks |
+| `assisted` | an assistant or ludwie's generator wrote some of it, and you shaped it | AI-assisted composition: answer yes, and credit AI-assisted composition where AI credits are asked for |
+| `generated` | an assistant or ludwie's generator wrote it | AI-generated composition: answer yes, and credit AI-generated composition |
 
 Until it is said, the release has a problem: every distributor asks, and the answer is yours to give. Release one
 song at a time, a song you would play to someone: stores remove songs uploaded in bulk to collect plays, and
@@ -162,7 +162,7 @@ them cross in one to three pixels; in a picture enlarged k times, none is narrow
 enlarged from a third of their size or less, and says what size they look enlarged from. Art that is soft on purpose,
 glass or mist, has no sharp edges either, so the warning says to ignore it then.
 
-Stores also check what is in the picture, which claudius cannot see, and `release.txt` lists it: the only text is the
+Stores also check what is in the picture, which ludwie cannot see, and `release.txt` lists it: the only text is the
 artist's name and the title, spelled as in the form; no web addresses, QR codes, social media names or logos, store
 logos, prices, or "CD"; an image you made or have a licence for; not the artwork of another release; and nothing
 blurry, pixelated, turned or cut off.

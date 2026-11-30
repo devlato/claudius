@@ -1,18 +1,18 @@
 # Credits
 
-claudius is built on other people's work: the libraries it is made of, the code it ports, the models it listens with,
+ludwie is built on other people's work: the libraries it is made of, the code it ports, the models it listens with,
 the fonts it draws with, the sounds it plays and the research its engine follows. This page names them, each under
 its licence. Every library is on [Libraries](credits/libraries.md), which the book writes from Cargo.lock.
 
 ## Models
 
-claudius runs these on the computer itself, on [ONNX Runtime](https://onnxruntime.ai) or, for Cactus's models,
+ludwie runs these on the computer itself, on [ONNX Runtime](https://onnxruntime.ai) or, for Cactus's models,
 [needle-infer](https://crates.io/crates/needle-infer). Each is downloaded from Hugging Face the first time something
 needs it, and none of them writes music: they listen, tag and read
 ([design 0011](design/0011-meaning-on-device.md), [0014](design/0014-request-model.md),
 [0015](design/0015-spoken-requests.md)).
 
-| Model | What claudius does with it | From | Licence |
+| Model | What ludwie does with it | From | Licence |
 |---|---|---|---|
 | [CLAP, larger general](https://huggingface.co/laion/larger_clap_general) | the ears: how much a sound, a phrase or a song is like words ("a person singing"), and finding sounds by meaning | LAION ([Wu et al., ICASSP 2023](https://arxiv.org/abs/2211.06687)); the [ONNX export](https://huggingface.co/Xenova/larger_clap_general) is Xenova's | Apache-2.0 |
 | [AST, fine-tuned on AudioSet](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593) | the ears: which of AudioSet's sounds a recording holds | MIT ([Gong, Chung & Glass, Interspeech 2021](https://arxiv.org/abs/2104.01778)); the [ONNX export](https://huggingface.co/Xenova/ast-finetuned-audioset-10-10-0.4593) is Xenova's | BSD-3-Clause |
@@ -29,12 +29,12 @@ needs it, and none of them writes music: they listen, tag and read
 | Crate | A port of | Licence |
 |---|---|---|
 | `earshot` | [earshot](https://github.com/Leonxlnx/earshot), the Python library of "ears" for code: its models run on ONNX Runtime, its signal processing (mel front ends, loudness, onsets, the beat grid) written again in Rust | MIT |
-| `claudius` (`dsp::stretch`) | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.1 and the STFT of its linear library, by Geraint Luff / Signalsmith Audio: the time-stretch and pitch-shift every recording plays through, in the app and the browser | MIT |
+| `ludwie` (`dsp::stretch`) | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.1 and the STFT of its linear library, by Geraint Luff / Signalsmith Audio: the time-stretch and pitch-shift every recording plays through, in the app and the browser | MIT |
 | `whistle` | Cactus's JAX reference for Whistle ([cactus-compute/cactus](https://github.com/cactus-compute/cactus) at `bafcf73`: `whistle.py`, `architecture.py`, `export.py`, `quantize.py`) and the engine's behaviour Cactus documents | Apache-2.0 |
 
-claudius's patterns follow [TidalCycles](https://tidalcycles.org)' and [Strudel](https://strudel.cc)'s mini-notation
+ludwie's patterns follow [TidalCycles](https://tidalcycles.org)' and [Strudel](https://strudel.cc)'s mini-notation
 and spread Euclidean rhythms with Bjorklund's algorithm as they run it ([design 0004](design/0004-script-language.md)):
-the notation is theirs, the implementation claudius's own, with none of their code.
+the notation is theirs, the implementation ludwie's own, with none of their code.
 
 ## Encoders, decoders and the programs it may call
 
@@ -42,10 +42,10 @@ MP3, FLAC and Opus are written by [rusty_mp3](https://crates.io/crates/rusty_mp3
 [flacenc](https://crates.io/crates/flacenc) and [opus-pure](https://crates.io/crates/opus-pure), and Ogg Vorbis by
 [libvorbis](https://xiph.org/vorbis/) with [aoTuV](https://ao-yumi.github.io/aotuv_web/)'s and Lancer's tuning
 (`aotuv_lancer_vorbis_sys`, BSD-3-Clause), built in ([Exporting](guide/export.md)).
-[symphonia](https://github.com/pdeljanov/Symphonia) reads the recordings claudius opens, and opus-pure decodes the Opus
+[symphonia](https://github.com/pdeljanov/Symphonia) reads the recordings ludwie opens, and opus-pure decodes the Opus
 among them. AAC and Apple Lossless come
 from the system's encoder, Core Audio's `afconvert` on macOS, and [ffmpeg](https://ffmpeg.org) elsewhere and for a file
-symphonia cannot read, when it is installed: claudius runs them as programs and ships neither.
+symphonia cannot read, when it is installed: ludwie runs them as programs and ships neither.
 
 ## Fonts and icons
 
@@ -58,7 +58,7 @@ symphonia cannot read, when it is installed: claudius runs them as programs and 
 ## Words
 
 The command palette never takes an English word for a slip of another. The English words it knows
-(`crates/claudius-intent/data/english.txt`) are [SCOWL](https://wordlist.aspell.net)'s list of size 35, in American
+(`crates/ludwie-intent/data/english.txt`) are [SCOWL](https://wordlist.aspell.net)'s list of size 35, in American
 and British spelling, from Kevin Atkinson's English Speller Database, whose words come mostly from Alan Beale's 12dicts
 and ENABLE2K, both in the public domain. Its notice:
 
@@ -162,12 +162,12 @@ uses it.
 - Bogdanov, Won, Tovstogan, Porter & Serra (2019), "The MTG-Jamendo dataset for automatic music tagging", Machine
   Learning for Music Discovery Workshop, ICML 2019: [hdl:10230/42015](http://hdl.handle.net/10230/42015). Its songs,
   released on Jamendo under Creative Commons licences, measure how the critic judges real music, as it is and with a
-  flaw put into it, and how claudius hears their beats and bars ([Benchmarks](contributing/benchmarks.md)).
+  flaw put into it, and how ludwie hears their beats and bars ([Benchmarks](contributing/benchmarks.md)).
 - Ramires, Font, Bogdanov et al. (2020), "The Freesound Loop Dataset and annotation tool", ISMIR 2020:
   [doi:10.5281/zenodo.3967852](https://doi.org/10.5281/zenodo.3967852). Its loops, under the licences their makers chose,
-  with the tempos people annotated, measure how claudius hears a loop's tempo and where its bars fall.
+  with the tempos people annotated, measure how ludwie hears a loop's tempo and where its bars fall.
 - McFee et al. (2015), "librosa: Audio and Music Signal Analysis in Python", SciPy 2015:
   [doi:10.25080/Majora-7b98e3ed-003](https://doi.org/10.25080/Majora-7b98e3ed-003). Its beat tracker hears the songs of
-  MTG-Jamendo apart from claudius, as the reference the beat benchmark measures claudius's bars against.
+  MTG-Jamendo apart from ludwie, as the reference the beat benchmark measures ludwie's bars against.
 
 The [critic's page](engineering/critic.md) says what each of them does in it.

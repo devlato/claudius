@@ -19,7 +19,7 @@ AZURE=http://azure.archive.ubuntu.com/ubuntu/
 UBUNTU=http://archive.ubuntu.com/ubuntu/
 KERNEL=http://mirrors.edge.kernel.org/ubuntu/
 # the lists were fetched in this job
-FETCHED=/tmp/claudius-apt-lists
+FETCHED=/tmp/ludwie-apt-lists
 
 # apt fetches from those of the mirrors given whose names resolve, the fastest first, as each serves Ubuntu's release
 # file within 5 s (one that does not comes last)
@@ -57,7 +57,7 @@ others() {
 
 # apt reads its settings in the order of their files' names, the runner's own `zz-retries` too: these go after it
 printf 'Acquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nAcquire::Retries "2";\n' \
-  | sudo tee /etc/apt/apt.conf.d/zzz-claudius-ci > /dev/null
+  | sudo tee /etc/apt/apt.conf.d/zzz-ludwie-ci > /dev/null
 
 # An update that could not fetch Ubuntu's lists fails, which apt does not do by itself; one of the runner's other
 # sources (Microsoft's, Google's) failing is only warned of, as apt does.

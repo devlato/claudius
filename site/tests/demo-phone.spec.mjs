@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { freePort, heard, playTwoBars, repo, studio } from "./claudius.mjs";
+import { freePort, heard, playTwoBars, repo, studio } from "./ludwie.mjs";
 
 const ready = existsSync(join(studio, "index.html"));
 const why = `needs the studio built with its plan feature in ${studio} (cargo xtask web --plan)`;
@@ -24,9 +24,9 @@ test.describe("a phone with the demo", () => {
     test.setTimeout(480_000);
     // the site as Cloudflare serves it: the demo, the phone's page, and the relay, from a server of its own (its
     // stand-in for the edge's cache stays out of this process)
-    const root = mkdtempSync(join(tmpdir(), "claudius-demo-phone-"));
+    const root = mkdtempSync(join(tmpdir(), "ludwie-demo-phone-"));
     symlinkSync(studio, join(root, "studio"));
-    symlinkSync(join(repo, "crates", "claudius-server", "src", "phone"), join(root, "phone"));
+    symlinkSync(join(repo, "crates", "ludwie-server", "src", "phone"), join(root, "phone"));
     const port = await freePort();
     const origin = `http://127.0.0.1:${port}`;
     const server = spawn(process.execPath, [join(import.meta.dirname, "serve.mjs"), "--port", String(port), "--root", root]);
@@ -88,7 +88,7 @@ test.describe("a phone with the demo", () => {
       // the demo opened again in another tab (a duplicate keeps the tab's room) takes the room, and the first lets it
       const room = new URL(page.at(-1)).searchParams.get("room");
       const again = await browser.newPage();
-      await again.addInitScript((r) => sessionStorage.setItem("claudius-phone-room", r), room);
+      await again.addInitScript((r) => sessionStorage.setItem("ludwie-phone-room", r), room);
       const [told, replays] = ["toast", "playing"].map((t) => heard(again, t));
       was = await phone.evaluate(() => transport.since);
       await again.goto(`${origin}/studio/?mock&plan=${plan}`);

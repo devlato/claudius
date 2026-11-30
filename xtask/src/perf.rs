@@ -1,8 +1,8 @@
 //! `cargo xtask perf`: how many instructions each of the engine's main steps takes (the workloads of
-//! `crates/claudius/examples/perf.rs`), counted by Valgrind's cachegrind, which counts the same on every run of the same
+//! `crates/ludwie/examples/perf.rs`), counted by Valgrind's cachegrind, which counts the same on every run of the same
 //! build where a clock on a shared machine wanders by a tenth. With `--base`, the base's build is counted too, and a
 //! workload that takes more than `--threshold` percent more fails, unless the pull request says it may
-//! (`CLAUDIUS_PERF_ACCEPT`, its description: a line `perf: render +20%`). Without Valgrind (on a Mac), each workload's
+//! (`LUDWIE_PERF_ACCEPT`, its description: a line `perf: render +20%`). Without Valgrind (on a Mac), each workload's
 //! wall time is printed instead.
 
 use std::collections::BTreeMap;
@@ -22,7 +22,7 @@ const PROFILE: &str = "perf";
 fn build(sh: &Shell, dir: &Path, name: &str) -> Result<PathBuf> {
     let _dir = sh.push_dir(dir);
     let _target = sh.push_env("CARGO_TARGET_DIR", root().join("target"));
-    cmd!(sh, "cargo build --profile {PROFILE} --locked -p claudius --example perf").run()?;
+    cmd!(sh, "cargo build --profile {PROFILE} --locked -p ludwie --example perf").run()?;
     let bin =
         root().join("target").join(PROFILE).join("examples").join(format!("perf{}", std::env::consts::EXE_SUFFIX));
     let kept = root().join("target/perf-bin").join(name);
@@ -159,7 +159,7 @@ pub fn run(sh: &Shell, base: Option<String>, threshold: f64) -> Result<()> {
                 cmd!(sh, "git worktree remove --force {dir}").quiet().run().ok();
             }
             cmd!(sh, "git worktree add --detach --force {dir} {rev}").quiet().run()?;
-            let counted = match dir.join("crates/claudius/examples/perf.rs").exists() {
+            let counted = match dir.join("crates/ludwie/examples/perf.rs").exists() {
                 true => build(sh, &dir, "base").and_then(|bin| count_all(sh, &bin)).map(Some),
                 // the pull request that brings the workloads: this build counted again, which shows how far a count
                 // wanders from one run to the next
@@ -172,7 +172,7 @@ pub fn run(sh: &Shell, base: Option<String>, threshold: f64) -> Result<()> {
             counted?
         }
     };
-    let allowed = accepted(&std::env::var("CLAUDIUS_PERF_ACCEPT").unwrap_or_default());
+    let allowed = accepted(&std::env::var("LUDWIE_PERF_ACCEPT").unwrap_or_default());
     let lines = compare(&counts, base_counts.as_ref(), threshold, &allowed);
     let text = report(&lines, base.as_deref().filter(|_| base_counts.is_some()));
     println!("{text}");

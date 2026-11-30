@@ -22,7 +22,7 @@ Now count along with the kick: *one, two, three, four, one, two, three, four*. E
 **bar**. Musicians count in bars because almost everything in a song repeats in groups of four beats, and bigger
 ideas come in groups of 4, 8 or 16 bars.
 
-In claudius, **one pattern string is one bar**. `s("bd*4")` means "fit four kicks into the bar", one on each beat.
+In ludwie, **one pattern string is one bar**. `s("bd*4")` means "fit four kicks into the bar", one on each beat.
 `s("bd bd bd bd")` is the same thing written out: the words share the bar equally. A kick on every beat is called
 **four on the floor**, and it is the heartbeat of house and techno.
 
@@ -110,7 +110,7 @@ little (0.52 to 0.56), lofi hip-hop a lot (0.58 to 0.62).
   The last beat is split into four sixteenths, and the extra kick sits on the fourth.
 - Replace the hats with eight-per-bar hats, `s("hh*8")`, and hear how the feel gets busier.
 - Play the drums on a real drum machine, the Roland TR-909 used on countless house records (this needs the sample
-  packs, which `claudius setup` installs):
+  packs, which `ludwie setup` installs):
 
 ```js packs
 blank("house");

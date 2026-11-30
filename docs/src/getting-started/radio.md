@@ -1,6 +1,6 @@
 # Infinite Radio
 
-[Infinite Radio](https://claudius.devlato.com/radio/) is a station of songs claudius writes as it plays them, one
+[Infinite Radio](https://ludwie.com/radio/) is a station of songs ludwie writes as it plays them, one
 genre after another, each mixed into the next as a DJ mixes records. Nothing on it is prerecorded: the engine of the
 [studio demo](studio.md) writes and renders every song in the page, while the one before it plays, and the page plays
 them on two decks of its own (Web Audio). A song of a genre built on samples plays recordings from free libraries, as
@@ -67,10 +67,10 @@ the list before tuning in starts the engine, which says what it plays.
   being written, it comes in as soon as it is.
 - **Download** makes an MP3 of the song on air, as it plays, in the engine's worker (as the studio demo
   exports), and saves it.
-- **Open in the studio** opens the [studio demo](studio.md#carrying-on-in-claudius) on the same song, which its
+- **Open in the studio** opens the [studio demo](studio.md#carrying-on-in-ludwie) on the same song, which its
   engine writes again from what the station asked for: its genre, seed, tempo and key, and the recordings it sampled,
   which the studio fetches and cuts again before it writes the song. There every part of it can be changed, sampled,
-  exported or carried on in claudius.
+  exported or carried on in ludwie.
 
 ## Samples
 
@@ -94,7 +94,7 @@ ends or is stopped; the next song on air stops it too.
 
 The studio app has Infinite Radio too: the radio button on the top bar, beside the phone's (a dot sending waves both ways), **Listen to Infinite Radio** before a song is open, **Infinite Radio…** in the **?** menu, or Cmd+K. It plays the same way, with an
 engine of its own writing the station's songs while your song stays as it is, and the same controls: Tune in, Skip, the
-genres to keep to, **Save this song** (an MP3 in `~/Music/claudius/radio`), and **Open in the studio**, which makes
+genres to keep to, **Save this song** (an MP3 in `~/Music/ludwie/radio`), and **Open in the studio**, which makes
 the song on air the studio's, the very song you heard (undo brings back the song you had). Your song and the radio take
 turns: playing one pauses the other. It plays on while its window is closed
 ([design 0024](../design/0024-the-radio-in-the-app.md)).
