@@ -2100,12 +2100,18 @@ fn double_click() -> DoubleClick {
 }
 
 /// Whether `cmd` starts a long job that makes a new song or remakes the open one (a new song, a remake or a flip, a song
-/// like a recording, the song in another genre): the song playing pauses as it starts, rather than playing on while it
-/// is being replaced.
+/// like a recording, the song in another genre), or that samples a recording into it or takes its groove (a file or a
+/// free library's recording alike, as `listen_pauses` has it for a file sent): the song playing pauses as it starts,
+/// rather than playing on while it is being replaced.
 fn pauses(cmd: &Command) -> bool {
     matches!(
         cmd,
-        Command::NewSong { .. } | Command::Remake { .. } | Command::SongLike { .. } | Command::ChangeGenre { .. }
+        Command::NewSong { .. }
+            | Command::Remake { .. }
+            | Command::SongLike { .. }
+            | Command::ChangeGenre { .. }
+            | Command::SampleSong { .. }
+            | Command::ExtractGroove { .. }
     )
 }
 
@@ -2187,6 +2193,22 @@ mod tests {
             complexity: None,
         }));
         assert!(pauses(&Command::ChangeGenre { genre: "trip_hop".into(), seed: None }));
+        // a free library's recording sampled in, or its groove taken, as a file sent to be (Bugbot, on #502)
+        let library = || "library:freesound:629052".to_string();
+        let sample = Command::SampleSong {
+            path: library(),
+            count: None,
+            bars: None,
+            find: None,
+            sections: Vec::new(),
+            how: None,
+            every: None,
+            kinds: Vec::new(),
+            start: None,
+            end: None,
+        };
+        assert!(pauses(&sample));
+        assert!(pauses(&Command::ExtractGroove { path: library(), name: None, lanes: Vec::new(), bpm: None }));
         assert!(!pauses(&Command::Render { stems: false }));
         assert!(!pauses(&Command::Undo));
         // a recording sent: to be remade (or flipped), sampled in, its groove taken, or only heard
