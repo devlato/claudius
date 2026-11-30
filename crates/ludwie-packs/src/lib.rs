@@ -32,7 +32,7 @@ mod strudel;
 pub mod web;
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -102,14 +102,33 @@ impl PackInfo {
     }
 }
 
+/// The app's own folder in `base` (one of the system's folders: its data, cache or settings folder, or Music): `ludwie`,
+/// or `claudius`, the folder the app made there under its name before (design 0031), when that one exists and `ludwie`
+/// does not. An install made under the old name keeps its packs, songs and settings where they are: nothing is moved.
+pub fn app_dir(base: &Path) -> PathBuf {
+    let (new, old) = (base.join("ludwie"), base.join("claudius"));
+    if !new.exists() && old.is_dir() { old } else { new }
+}
+
+/// An environment variable the app reads by its name (`LUDWIE_PACKS`), or by the name it had before the app was ludwie
+/// (`CLAUDIUS_PACKS`) when the new name is not set (design 0031)
+pub fn env_var(name: &str) -> Option<String> {
+    std::env::var(name).ok().or_else(|| std::env::var(name.replacen("LUDWIE_", "CLAUDIUS_", 1)).ok())
+}
+
+/// `env_var`, as an OS string
+pub fn env_var_os(name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name).or_else(|| std::env::var_os(name.replacen("LUDWIE_", "CLAUDIUS_", 1)))
+}
+
 /// Where packs are installed: `$LUDWIE_PACKS`, else `<data dir>/ludwie/packs`.
 pub fn packs_dir() -> PathBuf {
-    if let Ok(p) = std::env::var("LUDWIE_PACKS")
+    if let Some(p) = env_var("LUDWIE_PACKS")
         && !p.trim().is_empty()
     {
         return PathBuf::from(p);
     }
-    dirs::data_dir().unwrap_or_else(temp_dir).join("ludwie").join("packs")
+    app_dir(&dirs::data_dir().unwrap_or_else(temp_dir)).join("packs")
 }
 
 /// the system's temporary folder; in a browser, which has no files (and whose std panics when asked), no folder at all
@@ -119,7 +138,7 @@ fn temp_dir() -> PathBuf {
 
 /// Scratch space for archives being installed: `<cache dir>/ludwie/packs`.
 pub fn cache_dir() -> PathBuf {
-    dirs::cache_dir().unwrap_or_else(temp_dir).join("ludwie").join("packs")
+    app_dir(&dirs::cache_dir().unwrap_or_else(temp_dir)).join("packs")
 }
 
 static INDEXES: Mutex<Option<Vec<Arc<PackIndex>>>> = Mutex::new(None);

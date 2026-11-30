@@ -382,7 +382,7 @@ pub fn track_with(mono: &[f32], harmony: &[f32], range: Option<(f64, f64)>, kit:
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .map_or(chosen, |(_, q)| q)
     };
-    if std::env::var_os("LUDWIE_DEBUG").is_some() {
+    if std::env::var_os("LUDWIE_DEBUG").or_else(|| std::env::var_os("CLAUDIUS_DEBUG")).is_some() {
         let mut seen: Vec<String> = heard
             .iter()
             .map(|&(p, s, b)| format!("{:.1}: salience {s:.2} prior {:.2} backbeat {b:+.2}", 60.0 * fps / p, prior(p)))
@@ -458,7 +458,7 @@ pub fn track_with(mono: &[f32], harmony: &[f32], range: Option<(f64, f64)>, kit:
         beats.iter().map(|&t| at(t) as f64).sum::<f64>() / beats.len().max(1) as f64
     };
     let played = heard.as_ref().filter(|h| h.len() >= 16).map(|h| smoothed(h, 8));
-    if std::env::var_os("LUDWIE_DEBUG").is_some()
+    if std::env::var_os("LUDWIE_DEBUG").or_else(|| std::env::var_os("CLAUDIUS_DEBUG")).is_some()
         && let Some(p) = &played
     {
         let off: Vec<String> = p
@@ -545,7 +545,7 @@ pub fn track_with(mono: &[f32], harmony: &[f32], range: Option<(f64, f64)>, kit:
     let (kn, cn, jn, bn) = (norm(kick_p), norm(change_p), norm(jump_p), backbeat_cue(back_p, kit_level));
     // harmony change leads: level jumps also come from pre-drop gaps and risers, the kick from rolling basses
     let phase_score: [f64; 4] = std::array::from_fn(|i| 0.5 * kn[i] + 1.5 * cn[i] + 0.75 * jn[i] + backbeat_w * bn[i]);
-    if std::env::var_os("LUDWIE_DEBUG").is_some() {
+    if std::env::var_os("LUDWIE_DEBUG").or_else(|| std::env::var_os("CLAUDIUS_DEBUG")).is_some() {
         eprintln!(
             "beats: first {:.3} s, {} beats; per phase: kick {kn:.2?} harmony change {cn:.2?} jumps {jn:.2?} backbeat {bn:.2?} total {phase_score:.2?}",
             beats.first().copied().unwrap_or(0.0),

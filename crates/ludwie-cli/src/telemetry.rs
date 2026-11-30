@@ -25,7 +25,7 @@ static PENDING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 static SENT: Mutex<BTreeSet<(String, u64)>> = Mutex::new(BTreeSet::new());
 
 fn file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("ludwie").join("telemetry.json"))
+    dirs::config_dir().map(|d| ludwie_packs::app_dir(&d).join("telemetry.json"))
 }
 
 fn read(path: &Path) -> Map<String, Value> {
@@ -104,7 +104,7 @@ fn two_figures(x: f64) -> f64 {
 
 /// `LUDWIE_TELEMETRY_URL` sends elsewhere (to test the endpoint); a debug build sends nowhere else
 fn endpoint() -> Option<String> {
-    match std::env::var("LUDWIE_TELEMETRY_URL") {
+    match std::env::var("LUDWIE_TELEMETRY_URL").or_else(|_| std::env::var("CLAUDIUS_TELEMETRY_URL")) {
         Ok(u) if !u.is_empty() => Some(u),
         _ if cfg!(debug_assertions) => None,
         _ => Some(ENDPOINT.into()),

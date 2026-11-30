@@ -42,11 +42,17 @@ pub const GHOST: f32 = 0.5;
 /// or a song folder zipped by hand) opens as well.
 pub const PROJECT_EXTENSION: &str = "ludwie";
 
-/// whether `name` names a project file: a `.ludwie`, or a `.zip` as earlier demos saved them
+/// the extension project files had while the app was claudius (design 0031): they open as they always did
+pub const OLD_PROJECT_EXTENSION: &str = "claudius";
+
+/// whether `name` names a project file: a `.ludwie`, a `.claudius` as the app wrote them before it was ludwie, or a
+/// `.zip` as earlier demos saved them
 pub fn is_project(name: &str) -> bool {
-    std::path::Path::new(name)
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case(PROJECT_EXTENSION) || e.eq_ignore_ascii_case("zip"))
+    std::path::Path::new(name).extension().is_some_and(|e| {
+        e.eq_ignore_ascii_case(PROJECT_EXTENSION)
+            || e.eq_ignore_ascii_case(OLD_PROJECT_EXTENSION)
+            || e.eq_ignore_ascii_case("zip")
+    })
 }
 
 /// `n` bars, said: `1 bar`, `4 bars`

@@ -522,12 +522,12 @@ pub fn ccmixter_results(v: &Value) -> Vec<Found> {
 
 /// Where downloaded samples live: `$LUDWIE_SAMPLES`, else `<data dir>/ludwie/samples`.
 pub fn samples_dir() -> PathBuf {
-    if let Ok(p) = std::env::var("LUDWIE_SAMPLES")
+    if let Ok(p) = std::env::var("LUDWIE_SAMPLES").or_else(|_| std::env::var("CLAUDIUS_SAMPLES"))
         && !p.trim().is_empty()
     {
         return PathBuf::from(p);
     }
-    dirs::data_dir().unwrap_or_else(crate::temp_dir).join("ludwie").join("samples")
+    crate::app_dir(&dirs::data_dir().unwrap_or_else(crate::temp_dir)).join("samples")
 }
 
 fn searches_file() -> PathBuf {

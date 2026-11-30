@@ -172,7 +172,9 @@ pub fn run(sh: &Shell, base: Option<String>, threshold: f64) -> Result<()> {
             counted?
         }
     };
-    let allowed = accepted(&std::env::var("LUDWIE_PERF_ACCEPT").unwrap_or_default());
+    let allowed = accepted(
+        &std::env::var("LUDWIE_PERF_ACCEPT").or_else(|_| std::env::var("CLAUDIUS_PERF_ACCEPT")).unwrap_or_default(),
+    );
     let lines = compare(&counts, base_counts.as_ref(), threshold, &allowed);
     let text = report(&lines, base.as_deref().filter(|_| base_counts.is_some()));
     println!("{text}");

@@ -7,5 +7,7 @@
     <comment>ludwie project</comment>
     <icon name="ludwie"/>
     <glob pattern="*.ludwie"/>
+    <!-- a project as the app wrote them while it was claudius -->
+    <glob pattern="*.claudius"/>
   </mime-type>
 </mime-info>

@@ -1502,7 +1502,7 @@ impl<'a> Song<'a> {
 }
 
 fn debug() -> bool {
-    std::env::var_os("LUDWIE_DEBUG").is_some()
+    std::env::var_os("LUDWIE_DEBUG").or_else(|| std::env::var_os("CLAUDIUS_DEBUG")).is_some()
 }
 
 /// gain, soft clip, limit, and a final trim if the true peak still pokes over `ceiling`: the master, its true peak,

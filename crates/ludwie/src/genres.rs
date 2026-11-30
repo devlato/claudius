@@ -423,7 +423,7 @@ pub fn builtin_names() -> impl Iterator<Item = &'static str> {
 }
 
 fn user_dir() -> Option<std::path::PathBuf> {
-    dirs::config_dir().map(|d| d.join("ludwie").join("genres"))
+    dirs::config_dir().map(|d| ludwie_packs::app_dir(&d).join("genres"))
 }
 
 pub fn all() -> Result<Vec<GenreProfile>> {

@@ -174,7 +174,11 @@ struct Cache {
 }
 
 static CACHE: LazyLock<Cache> = LazyLock::new(|| {
-    let mb = std::env::var("LUDWIE_PACKS_CACHE_MB").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(3072);
+    let mb = std::env::var("LUDWIE_PACKS_CACHE_MB")
+        .or_else(|_| std::env::var("CLAUDIUS_PACKS_CACHE_MB"))
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(3072);
     Cache { map: Mutex::new(HashMap::new()), used: AtomicUsize::new(0), clock: AtomicU64::new(1), budget: mb << 20 }
 });
 

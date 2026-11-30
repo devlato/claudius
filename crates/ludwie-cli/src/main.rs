@@ -760,7 +760,10 @@ fn run(cli: Cli) -> Result<()> {
         }
         Cmd::Reference => print!("{}", ludwie::script::REFERENCE),
         Cmd::Setup { yes, no_packs, no_models, tags } => setup::run(yes, !no_packs, !no_models, tags)?,
-        Cmd::Doctor { port } => doctor::run(port, web_dir(std::env::var_os("LUDWIE_WEB").map(PathBuf::from))),
+        Cmd::Doctor { port } => doctor::run(
+            port,
+            web_dir(std::env::var_os("LUDWIE_WEB").or_else(|| std::env::var_os("CLAUDIUS_WEB")).map(PathBuf::from)),
+        ),
         Cmd::Connect { client, http, remove, no_skills, port } => connect::run(client, http, remove, port, !no_skills)?,
         Cmd::Update { check, yes, auto } => update::command(check, yes, auto.map(|a| a == OnOff::On))?,
         Cmd::Samples { cmd } => samples(cmd)?,

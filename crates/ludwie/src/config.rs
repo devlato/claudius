@@ -10,17 +10,17 @@ pub const STEPS_PER_BAR: u32 = BEATS_PER_BAR * STEPS_PER_BEAT;
 
 /// cache root: $LUDWIE_HOME, or ludwie in the user's cache folder (~/Library/Caches on macOS, ~/.cache on Linux)
 pub fn home() -> PathBuf {
-    std::env::var_os("LUDWIE_HOME")
+    ludwie_packs::env_var_os("LUDWIE_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::cache_dir().unwrap_or_else(temp_dir).join("ludwie"))
+        .unwrap_or_else(|| ludwie_packs::app_dir(&dirs::cache_dir().unwrap_or_else(temp_dir)))
 }
 
 /// where ludwie keeps what it learns of the person (their voice): $LUDWIE_HOME, or ludwie in the user's settings
 /// folder (~/Library/Application Support on macOS, ~/.config on Linux)
 pub fn settings_dir() -> PathBuf {
-    std::env::var_os("LUDWIE_HOME")
+    ludwie_packs::env_var_os("LUDWIE_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::config_dir().unwrap_or_else(temp_dir).join("ludwie"))
+        .unwrap_or_else(|| ludwie_packs::app_dir(&dirs::config_dir().unwrap_or_else(temp_dir)))
 }
 
 /// the system's temporary folder; in a browser, which has no files (and whose std panics when asked), no folder at all
@@ -225,7 +225,7 @@ pub fn songs_dir() -> PathBuf {
 /// fresh account), in `~/Music`, as everywhere else and as the docs say; `out` in the working folder only with no home
 /// at all.
 pub fn songs_dir_of(music: Option<PathBuf>, home: Option<PathBuf>) -> PathBuf {
-    music.or_else(|| home.map(|h| h.join("Music"))).map_or_else(|| PathBuf::from("out"), |d| d.join("ludwie"))
+    music.or_else(|| home.map(|h| h.join("Music"))).map_or_else(|| PathBuf::from("out"), |d| ludwie_packs::app_dir(&d))
 }
 
 /// the folders a ludwie shared beyond this computer may read and write: saved songs, its own caches, and the sound

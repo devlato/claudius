@@ -70,6 +70,7 @@ fn set(s: Status) {
 /// the version this ludwie is, or `LUDWIE_UPDATE_SINCE` to try the updater against the latest release
 fn current() -> String {
     std::env::var("LUDWIE_UPDATE_SINCE")
+        .or_else(|_| std::env::var("CLAUDIUS_UPDATE_SINCE"))
         .ok()
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into())
@@ -283,7 +284,7 @@ pub fn check() -> Result<Status> {
 }
 
 fn settings_file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("ludwie").join("updates.json"))
+    dirs::config_dir().map(|d| ludwie_packs::app_dir(&d).join("updates.json"))
 }
 
 fn settings() -> Map<String, Value> {

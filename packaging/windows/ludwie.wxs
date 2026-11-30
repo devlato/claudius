@@ -42,6 +42,10 @@
           <Extension Id="ludwie" ContentType="application/x-ludwie-project">
             <Verb Id="open" TargetFile="StudioProgram" Argument="&quot;%1&quot;" />
           </Extension>
+          <!-- a project as the app wrote them while it was claudius -->
+          <Extension Id="claudius" ContentType="application/x-claudius-project">
+            <Verb Id="openold" TargetFile="StudioProgram" Argument="&quot;%1&quot;" />
+          </Extension>
         </ProgId>
       </Component>
       <!-- the icon a project shows, in a component of its own: WiX makes the GUID of a component of more than one file

@@ -189,7 +189,7 @@ pub fn say(line: &str) {
 impl Plan {
     pub fn from_env() -> Option<Plan> {
         #[cfg(not(target_arch = "wasm32"))]
-        let plan = std::env::var("LUDWIE_UI_PLAN").ok()?;
+        let plan = std::env::var("LUDWIE_UI_PLAN").or_else(|_| std::env::var("CLAUDIUS_UI_PLAN")).ok()?;
         #[cfg(target_arch = "wasm32")]
         let plan =
             web_sys::UrlSearchParams::new_with_str(&web_sys::window()?.location().search().ok()?).ok()?.get("plan")?;

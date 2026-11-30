@@ -239,7 +239,9 @@ fn caf_valid_frames_in(mut file: impl Read + Seek) -> Option<(usize, usize)> {
 /// the ffmpeg program: $LUDWIE_FFMPEG (`none` turns ffmpeg off), PATH, then the usual install places (GUI apps on
 /// macOS miss the shell PATH)
 pub fn ffmpeg() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("LUDWIE_FFMPEG").filter(|p| !p.is_empty()) {
+    if let Some(p) =
+        std::env::var_os("LUDWIE_FFMPEG").or_else(|| std::env::var_os("CLAUDIUS_FFMPEG")).filter(|p| !p.is_empty())
+    {
         return (p != "none").then(|| PathBuf::from(p)).filter(|p| p.is_file());
     }
     let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
