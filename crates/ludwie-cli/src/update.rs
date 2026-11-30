@@ -23,7 +23,8 @@ pub enum Install {
     MacApp(PathBuf),
     /// an AppImage, at this path
     AppImage(PathBuf),
-    /// the programs the install script put in this folder, with the web studio in ../share/ludwie/web
+    /// the programs the install script put in this folder, with the web studio in ../share/ludwie/web (or in
+    /// ../share/claudius/web, where it was before the rename, design 0031)
     Folder(PathBuf),
     /// the folder of the Windows installer (and of install.ps1), which the installer updates
     Windows(PathBuf),
@@ -137,10 +138,11 @@ fn install_of(exe: &Path, appimage: Option<&Path>, home: &Path) -> Install {
         );
     }
     let Some(bin) = exe.parent() else { return Install::Elsewhere(downloads()) };
-    if text.to_ascii_lowercase().contains("/programs/ludwie/bin/") {
+    let lower = text.to_ascii_lowercase();
+    if lower.contains("/programs/ludwie/bin/") || lower.contains("/programs/claudius/bin/") {
         return Install::Windows(bin.to_path_buf());
     }
-    if bin.join("../share/ludwie/web/index.html").exists() {
+    if WEB_DIRS.iter().any(|web| bin.join(web).join("index.html").exists()) {
         return Install::Folder(bin.to_path_buf());
     }
     Install::Elsewhere(downloads())
@@ -157,21 +159,21 @@ pub fn install() -> Result<Install> {
     Ok(install_of(&exe, std::env::var_os("APPIMAGE").map(PathBuf::from).as_deref(), &home))
 }
 
-/// the release's files for `install`, the one wanted first
+/// the release's files for `install`, the one wanted first: by ludwie's name, then by claudius's, which the releases
+/// before the rename have (design 0031)
 fn assets(install: &Install, version: &str) -> Vec<String> {
     let t = target();
-    match install {
-        Install::MacApp(_) => {
-            vec![format!("ludwie-{version}-{t}.dmg"), format!("ludwie-{version}-universal-apple-darwin.dmg")]
-        }
-        Install::AppImage(_) => vec![format!("ludwie-{version}-{t}.AppImage")],
+    let files = match install {
+        Install::MacApp(_) => vec![format!("{version}-{t}.dmg"), format!("{version}-universal-apple-darwin.dmg")],
+        Install::AppImage(_) => vec![format!("{version}-{t}.AppImage")],
         Install::Folder(_) => {
             let headless = if cfg!(feature = "studio") { "" } else { "-headless" };
-            vec![format!("ludwie-{version}-{t}{headless}.tar.gz")]
+            vec![format!("{version}-{t}{headless}.tar.gz")]
         }
-        Install::Windows(_) => vec![format!("ludwie-{version}-{t}.msi")],
+        Install::Windows(_) => vec![format!("{version}-{t}.msi")],
         Install::Elsewhere(_) => Vec::new(),
-    }
+    };
+    ["ludwie", "claudius"].iter().flat_map(|name| files.iter().map(move |f| format!("{name}-{f}"))).collect()
 }
 
 /// the SHA-256 that a SHA256SUMS file gives for `name`
@@ -464,10 +466,17 @@ fn swap_appimage(_: &Path, _: &Path, _: bool) -> Result<()> {
     bail!("AppImages update only on Linux")
 }
 
-/// the archive's programs and web studio in the place of the install script's
+/// where an install's web studio is, from its programs' folder: ludwie's, or claudius's before the rename
+const WEB_DIRS: [&str; 2] = ["../share/ludwie/web", "../share/claudius/web"];
+
+/// the archive's programs and web studio in the place of the install script's. The programs go in by their names now,
+/// whatever the archive calls them; a program the folder also has by its old name gets that name as a link to the
+/// new one, so that what starts `claudius` there (an assistant, a terminal) starts this ludwie.
 #[cfg(unix)]
 fn swap_folder(archive: &Path, bin: &Path, reopen: bool) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
+    /// the programs by their names before the rename, and by their names now (design 0031)
+    const OLD_NAMES: [(&str, &str); 2] = [("claudius", "ludwie"), ("claudius-packs", "ludwie-packs")];
     let unpacked = archive.with_extension("unpacked");
     let _ = std::fs::remove_dir_all(&unpacked);
     std::fs::create_dir_all(&unpacked)?;
@@ -481,20 +490,43 @@ fn swap_folder(archive: &Path, bin: &Path, reopen: bool) -> Result<()> {
         .find(|p| p.is_dir())
         .context("the archive is empty")?;
     for file in std::fs::read_dir(root.join("bin"))?.flatten() {
-        let name = file.file_name();
+        // the archive's links are its programs by their old names, for the updaters of earlier versions
+        if file.file_type().is_ok_and(|t| t.is_symlink()) {
+            continue;
+        }
+        let mut name = file.file_name().to_string_lossy().into_owned();
+        if let Some((_, new)) = OLD_NAMES.iter().find(|(old, _)| *old == name) {
+            name = new.to_string();
+        }
         // a new file moved into place, so that the running program keeps its old one
-        let new = bin.join(format!(".{}.new", name.to_string_lossy()));
+        let new = bin.join(format!(".{name}.new"));
         std::fs::copy(file.path(), &new).with_context(|| format!("cannot write in {}", bin.display()))?;
         std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
         std::fs::rename(&new, bin.join(&name))?;
     }
-    let web = bin.join("../share/ludwie/web");
-    let new_web = bin.join("../share/ludwie/.web.new");
+    for (old, new) in OLD_NAMES {
+        let at = bin.join(old);
+        if bin.join(new).exists() && (at.is_symlink() || at.exists()) {
+            let link = bin.join(format!(".{old}.new"));
+            let _ = std::fs::remove_file(&link);
+            std::os::unix::fs::symlink(new, &link)?;
+            std::fs::rename(&link, &at)?;
+        }
+    }
+    // the web studio where this install keeps it, from where the archive has it
+    let web = WEB_DIRS.iter().map(|w| bin.join(w)).find(|w| w.exists()).unwrap_or_else(|| bin.join(WEB_DIRS[0]));
+    let new_web = web.with_file_name(".web.new");
     let _ = std::fs::remove_dir_all(&new_web);
-    let ok = std::process::Command::new("cp").arg("-R").arg(root.join("share/ludwie/web")).arg(&new_web).status()?;
-    if ok.success() {
-        let _ = std::fs::remove_dir_all(&web);
-        std::fs::rename(&new_web, &web)?;
+    let from = ["share/ludwie/web", "share/claudius/web"].map(|w| root.join(w)).into_iter().find(|w| w.is_dir());
+    if let Some(from) = from {
+        if let Some(parent) = new_web.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let ok = std::process::Command::new("cp").arg("-R").arg(&from).arg(&new_web).status()?;
+        if ok.success() {
+            let _ = std::fs::remove_dir_all(&web);
+            std::fs::rename(&new_web, &web)?;
+        }
     }
     let _ = std::fs::remove_dir_all(&unpacked);
     let then: Vec<OsString> =
@@ -604,13 +636,19 @@ mod tests {
         assert!(elsewhere("/Volumes/ludwie 0.3.0/ludwie.app/Contents/MacOS/ludwie"));
         let windows = Path::new(r"C:\Users\me\AppData\Local\Programs\ludwie\bin\ludwie.exe");
         assert!(matches!(install_of(windows, None, home), Install::Windows(_)));
+        let before = Path::new(r"C:\Users\me\AppData\Local\Programs\claudius\bin\claudius.exe");
+        assert!(matches!(install_of(before, None, home), Install::Windows(_)));
     }
 
     #[test]
     fn the_release_file_is_the_one_for_this_install() {
         let t = target();
         assert_eq!(assets(&Install::MacApp("/A".into()), "0.3.0")[0], format!("ludwie-0.3.0-{t}.dmg"));
-        assert_eq!(assets(&Install::AppImage("/a".into()), "0.3.0"), [format!("ludwie-0.3.0-{t}.AppImage")]);
+        // a release from before the rename has its files by claudius's name
+        assert_eq!(
+            assets(&Install::AppImage("/a".into()), "0.3.0"),
+            [format!("ludwie-0.3.0-{t}.AppImage"), format!("claudius-0.3.0-{t}.AppImage")]
+        );
         assert!(assets(&Install::Elsewhere("x".into()), "0.3.0").is_empty());
         let sums = "abc  ludwie-0.3.0-x.tar.gz\nDEF *ludwie-0.3.0-x.dmg\n";
         assert_eq!(sum_of(sums, "ludwie-0.3.0-x.dmg"), Some("def".into()));
@@ -647,6 +685,78 @@ mod tests {
         swap_folder(&archive, &bin, false).unwrap();
         assert_eq!(std::fs::read_to_string(bin.join("ludwie")).unwrap(), "new");
         assert_eq!(std::fs::read_to_string(dir.join("prefix/share/ludwie/web/index.html")).unwrap(), "new web");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// an archive at `dir/a.tar.gz` with these files and links in its folder, as a release has them
+    #[cfg(unix)]
+    fn archive_of(dir: &Path, files: &[(&str, &str)], links: &[(&str, &str)]) -> PathBuf {
+        let src = dir.join("src/x-9.9.9");
+        for (path, text) in files {
+            std::fs::create_dir_all(src.join(path).parent().unwrap()).unwrap();
+            std::fs::write(src.join(path), text).unwrap();
+        }
+        for (path, to) in links {
+            std::os::unix::fs::symlink(to, src.join(path)).unwrap();
+        }
+        let archive = dir.join("a.tar.gz");
+        let mut tar = std::process::Command::new("tar");
+        tar.arg("-czf").arg(&archive).arg("-C").arg(dir.join("src")).arg("x-9.9.9");
+        assert!(tar.status().unwrap().success());
+        archive
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_installed_as_claudius_takes_ludwie_and_keeps_its_old_names_as_links() {
+        let dir = std::env::temp_dir().join(format!("ludwie-update-old-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let archive = archive_of(
+            &dir,
+            &[("bin/ludwie", "new"), ("bin/ludwie-packs", "new packs"), ("share/ludwie/web/index.html", "new web")],
+            &[("bin/claudius", "ludwie"), ("bin/claudius-packs", "ludwie-packs"), ("share/claudius", "ludwie")],
+        );
+        // as install.sh laid it out before the rename
+        let bin = dir.join("prefix/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(dir.join("prefix/share/claudius/web")).unwrap();
+        std::fs::write(bin.join("claudius"), "old").unwrap();
+        std::fs::write(bin.join("claudius-packs"), "old packs").unwrap();
+        std::fs::write(dir.join("prefix/share/claudius/web/index.html"), "old web").unwrap();
+        assert_eq!(install_of(&bin.join("claudius"), None, Path::new("/nowhere")), Install::Folder(bin.clone()));
+        swap_folder(&archive, &bin, false).unwrap();
+        assert_eq!(std::fs::read_to_string(bin.join("ludwie")).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(bin.join("ludwie-packs")).unwrap(), "new packs");
+        assert_eq!(std::fs::read_link(bin.join("claudius")).unwrap(), Path::new("ludwie"));
+        assert_eq!(std::fs::read_to_string(bin.join("claudius")).unwrap(), "new");
+        assert_eq!(std::fs::read_link(bin.join("claudius-packs")).unwrap(), Path::new("ludwie-packs"));
+        assert_eq!(std::fs::read_to_string(dir.join("prefix/share/claudius/web/index.html")).unwrap(), "new web");
+        assert!(!dir.join("prefix/share/ludwie").exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_release_from_before_the_rename_updates_a_ludwie_folder_by_ludwie_s_names() {
+        let dir = std::env::temp_dir().join(format!("ludwie-update-older-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let files = [
+            ("bin/claudius", "release"),
+            ("bin/claudius-packs", "release packs"),
+            ("share/claudius/web/index.html", "release web"),
+        ];
+        let archive = archive_of(&dir, &files, &[]);
+        let bin = dir.join("prefix/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(dir.join("prefix/share/ludwie/web")).unwrap();
+        std::fs::write(bin.join("ludwie"), "this").unwrap();
+        std::fs::write(bin.join("ludwie-packs"), "this packs").unwrap();
+        std::fs::write(dir.join("prefix/share/ludwie/web/index.html"), "this web").unwrap();
+        swap_folder(&archive, &bin, false).unwrap();
+        assert_eq!(std::fs::read_to_string(bin.join("ludwie")).unwrap(), "release");
+        assert_eq!(std::fs::read_to_string(bin.join("ludwie-packs")).unwrap(), "release packs");
+        assert!(!bin.join("claudius").exists());
+        assert_eq!(std::fs::read_to_string(dir.join("prefix/share/ludwie/web/index.html")).unwrap(), "release web");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

@@ -560,8 +560,8 @@ impl AppArgs {
     }
 }
 
-/// the built web UI: --web, an install's share/ludwie/web, the Mac app's Resources/web, or this checkout's
-/// crates/ludwie-ui/dist
+/// the built web UI: --web, an install's share/ludwie/web (share/claudius/web in a folder installed before the
+/// rename, design 0031), the Mac app's Resources/web, or this checkout's crates/ludwie-ui/dist
 pub(crate) fn web_dir(explicit: Option<PathBuf>) -> Option<PathBuf> {
     explicit.or_else(|| {
         let exe_dir = std::env::current_exe()
@@ -569,10 +569,11 @@ pub(crate) fn web_dir(explicit: Option<PathBuf>) -> Option<PathBuf> {
             .and_then(|e| e.canonicalize().ok())
             .and_then(|e| e.parent().map(PathBuf::from));
         let installed = exe_dir.as_ref().map(|d| d.join("../share/ludwie/web"));
+        let before = exe_dir.as_ref().map(|d| d.join("../share/claudius/web"));
         let app = exe_dir.as_ref().map(|d| d.join("../Resources/web"));
         let beside = exe_dir.as_ref().map(|d| d.join("web"));
         let checkout = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ludwie-ui/dist"));
-        [installed, app, beside, checkout]
+        [installed, before, app, beside, checkout]
             .into_iter()
             .flatten()
             .find(|d| d.join("index.html").exists())

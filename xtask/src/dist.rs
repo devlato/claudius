@@ -3,9 +3,15 @@
 //! ```text
 //! ludwie-<version>-<target>/
 //!   bin/ludwie, bin/ludwie-packs
+//!   bin/claudius, bin/claudius-packs   links to them, by the names before the rename (not on Windows)
 //!   share/ludwie/web/        the web studio (found at <exe dir>/../share/ludwie/web)
+//!   share/claudius           a link to share/ludwie (not on Windows)
 //!   README.md, LICENSE, NOTICE, CHANGELOG.md
 //! ```
+//!
+//! The links are for the apps installed before claudius became ludwie (design 0031): their updater copies every
+//! program in `bin` and the web studio in `share/claudius/web`, then starts `bin/claudius` again. The Windows
+//! installer updates those installs instead, so the Windows archive has no links.
 //!
 //! What goes into `ludwie` are the two features of ludwie-cli, both on by default: `studio`, the native window,
 //! and `ears`, earshot's models through ONNX Runtime. A `--headless` archive leaves the window out, so the binary
@@ -83,6 +89,9 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
         }
     }
     copy_tree(&web, &stage.join("share/ludwie/web"), &|_| false, &|bytes| bytes)?;
+    if !windows {
+        old_names(&stage)?;
+    }
     for doc in DOCS {
         let path = root().join(doc);
         if path.exists() {
@@ -115,6 +124,21 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
     write_sums(sh, &dist)?;
     eprintln!("dist: {}", dist.join(&archive).display());
     Ok(())
+}
+
+/// the programs and the web studio by the names before the rename, as links (design 0031)
+#[cfg(unix)]
+fn old_names(stage: &Path) -> Result<()> {
+    for (old, new) in [("claudius", "ludwie"), ("claudius-packs", "ludwie-packs")] {
+        std::os::unix::fs::symlink(new, stage.join("bin").join(old)).with_context(|| format!("linking bin/{old}"))?;
+    }
+    std::os::unix::fs::symlink("ludwie", stage.join("share/claudius")).context("linking share/claudius")?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn old_names(_: &Path) -> Result<()> {
+    anyhow::bail!("the archives for macOS and Linux are made on macOS and Linux")
 }
 
 fn sha256(path: &Path) -> Result<String> {
