@@ -27,6 +27,9 @@ language or the API, and the changelog says how.
 - In Claude Code, the plugin is `ludwie@ludwie`: remove the claudius plugin and install it with
   `claude plugin install ludwie@ludwie`.
 - Releases publish their files by both names for three months, so that apps installed as claudius find their update.
+- The server's metrics are named `ludwie_*` (`ludwie_uptime_seconds` and the others), and a browser signed in to a
+  `ludwie serve --public` signs in once more.
+- Themes keep working: a theme file that names its format `claudius_theme` opens as before.
 
 ## [0.16.0] - 2026-11-29
 
