@@ -1459,6 +1459,11 @@ impl eframe::App for Studio {
         self.desktop.tick(ctx, &self.state, &mut self.player);
         self.deliver(now);
         self.finish_update(ctx, now);
+        if let Some((path, file)) = self.view.save_file.take()
+            && self.backend.save_file(&path, &file)
+        {
+            self.toast(format!("making {file}"), true, now);
+        }
         if std::mem::take(&mut self.view.project_file) {
             self.project_file(now);
         }
