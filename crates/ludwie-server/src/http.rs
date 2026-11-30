@@ -267,11 +267,13 @@ async fn hello(State(c): State<Ctx>) -> Json<serde_json::Value> {
 
 /// What `/api/hello` says of `app`: that it is ludwie, its version, its song's state, whether it has ears, and the
 /// studio that follows it (`App::studio`: its version, and how many seconds ago it asked for the song), null when none
-/// does.
+/// does. `was` is its name before the rename (design 0031): a claudius of 0.16 or earlier knows a running app of its
+/// own by the word "claudius" in this answer, and so drives this one as a newer version of itself.
 pub fn hello_of(app: &App) -> serde_json::Value {
     let studio = app.studio().map(|(version, seconds)| serde_json::json!({ "version": version, "seconds": seconds }));
     serde_json::json!({
         "name": "ludwie",
+        "was": "claudius",
         "version": env!("CARGO_PKG_VERSION"),
         "state": app.version(),
         "ears": app.has_ears(),

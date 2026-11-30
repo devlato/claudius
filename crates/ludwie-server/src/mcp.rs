@@ -119,11 +119,12 @@ pub fn probe(base: &str, token: &Option<String>) -> Probe {
     let Ok(mut res) = req.call() else { return Probe::Nothing };
     let status = res.status();
     let body = res.body_mut().read_to_string().unwrap_or_default();
-    if status.is_success() && body.contains("\"ludwie\"") {
+    // a claudius of 0.16 or earlier, still running, says "claudius" (design 0031)
+    if status.is_success() && (body.contains("\"ludwie\"") || body.contains("\"claudius\"")) {
         let hello = serde_json::from_str::<serde_json::Value>(&body).ok();
         let version = hello.as_ref().and_then(|h| h.get("version")?.as_str()).unwrap_or_default();
         Probe::Ludwie(version.to_string())
-    } else if status == 401 && body.contains("ludwie needs its token") {
+    } else if status == 401 && (body.contains("ludwie needs its token") || body.contains("claudius needs its token")) {
         Probe::NeedsToken
     } else {
         Probe::Nothing

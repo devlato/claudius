@@ -9,7 +9,7 @@ this API, so anything it does you can do with `curl`. The types are plain serde 
 
 | route | answer |
 |---|---|
-| `GET /api/hello` | `{"name":"ludwie","version":"0.1.0","state":1,"ears":false,"studio":{"version":"0.1.0","seconds":3}}`: is this ludwie, which version, the state version, whether earshot's models are loaded, and the studio that follows it (the last to ask for the state with `?studio=`, in the last minute; `null` when none has) |
+| `GET /api/hello` | `{"name":"ludwie","was":"claudius","version":"0.1.0","state":1,"ears":false,"studio":{"version":"0.1.0","seconds":3}}`: is this ludwie (`was`: its name before, which claudius 0.16 and earlier look for), which version, the state version, whether earshot's models are loaded, and the studio that follows it (the last to ask for the state with `?studio=`, in the last minute; `null` when none has) |
 | `GET /api/metrics` | how fast this ludwie has run since it started, in Prometheus' text format: for each of rendering, listening with the ears and decoding a recording, how many times (`ludwie_render_total`), the seconds of audio (`ludwie_render_audio_seconds_total`), the seconds they took (`ludwie_render_seconds_total`) and the last one's speed in seconds of audio a second (`ludwie_render_speed`); its version (`ludwie_build_info`), uptime and the song's changes. A Prometheus server can scrape it; nothing leaves the computer unless something asks |
 | `GET /api/state` | the [state](#the-state) at once |
 | `GET /api/state?since=N` | the state as soon as its version is past `N` ([long polling](#versions-and-long-polling)); a studio window adds `&studio=<its version>`, which `/api/hello` then reports |
