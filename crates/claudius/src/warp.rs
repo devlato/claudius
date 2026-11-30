@@ -5,9 +5,8 @@
 //! with its formants kept where they were, so that a singer moved into the song's key keeps the sound of their throat
 //! rather than a chipmunk's.
 //! Loops are stretched three copies end to end and the middle one is kept, so the result wraps seamlessly; a take,
-//! played once, is stretched between silences, so neither of its ends hears the other. A build without the `native`
-//! feature (a browser's, which cannot build Signalsmith's C++) varispeeds every loop, as a turntable would: it fits the
-//! tempo and keeps its own key.
+//! played once, is stretched between silences, so neither of its ends hears the other. The stretcher is Signalsmith
+//! Stretch ported to Rust (`dsp::stretch`), so a browser stretches and transposes as the app does.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -17,6 +16,12 @@ use anyhow::Result;
 
 use crate::audio::{self, Stereo, resample_step};
 use crate::config::{self, SRF};
+
+/// Whether claudius stretches a recording in time and moves it into another key without moving its pitch with its
+/// speed: in every build, the browser's too, since the stretcher is in Rust. The choices that weigh a stretch against
+/// playing a record at its own speed or a multiple of it take this, so that they still say what a build without one
+/// would choose.
+pub const STRETCHES: bool = true;
 
 type Cache = Mutex<HashMap<String, Arc<Stereo>>>;
 
@@ -105,10 +110,9 @@ pub fn flatten(x: &Stereo, starts: &[f64], bar_secs: f64) -> Stereo {
 /// follow one another from its start to its end, in one stream as Signalsmith's `exact` does a single stretch: seeked
 /// on the input's first `input_latency` samples, fed the rest of it that far ahead (silence after its end), the first
 /// `output_latency` samples of the output folded back and taken off, and the last flushed
-#[cfg(feature = "native")]
 fn stretched(x: &Stereo, parts: &[(usize, usize, usize)]) -> Stereo {
     let total: usize = parts.iter().map(|p| p.2).sum();
-    let mut st = signalsmith_stretch::Stretch::preset_default(2, crate::config::SR);
+    let mut st = crate::dsp::stretch::Stretch::preset_default(2, crate::config::SR);
     let (inl, outl) = (st.input_latency(), st.output_latency());
     if total < 2 * outl {
         return varispeeded(x, parts);
@@ -149,12 +153,6 @@ fn varispeeded(x: &Stereo, parts: &[(usize, usize, usize)]) -> Stereo {
     out
 }
 
-/// `x` through `parts`, each varispeeded to its length, as a turntable would
-#[cfg(not(feature = "native"))]
-fn stretched(x: &Stereo, parts: &[(usize, usize, usize)]) -> Stereo {
-    varispeeded(x, parts)
-}
-
 /// whether a loop made `ratio` times as long and transposed by `semis` is only resampled: a tempo change under 1.5 %
 /// with no transpose, or one that moves its pitch by just the semitones asked (within 5 cents); a voice's, only a
 /// tempo change that moves its pitch less than 5 cents, since resampling moves a voice's formants with its pitch
@@ -166,9 +164,8 @@ fn resamples(ratio: f64, semis: i32, voice: bool) -> bool {
 }
 
 /// `x` stretched to `len` samples and transposed by `semis`, in one pass; a `voice` with its formants where they were
-#[cfg(feature = "native")]
 pub fn stretch(x: &Stereo, len: usize, semis: i32, voice: bool) -> Stereo {
-    let mut st = signalsmith_stretch::Stretch::preset_default(2, crate::config::SR);
+    let mut st = crate::dsp::stretch::Stretch::preset_default(2, crate::config::SR);
     st.set_transpose_factor_semitones(semis as f32, None);
     if voice {
         st.set_formant_factor(1.0, true);
@@ -176,13 +173,6 @@ pub fn stretch(x: &Stereo, len: usize, semis: i32, voice: bool) -> Stereo {
     let mut output = vec![0.0f32; len * 2];
     st.exact(x.interleaved(), &mut output);
     Stereo::from_interleaved(&output)
-}
-
-/// `x` varispeeded to `len` samples, in its own key: a browser has no stretcher, so `semis` is not heard
-#[cfg(not(feature = "native"))]
-pub fn stretch(x: &Stereo, len: usize, _semis: i32, _voice: bool) -> Stereo {
-    let step = x.len() as f64 / len.max(1) as f64;
-    Stereo { l: resample_step(&x.l, step, len), r: resample_step(&x.r, step, len) }
 }
 
 #[cfg(test)]
@@ -249,7 +239,6 @@ mod tests {
     }
 
     /// the centre of `x`'s power under 4 kHz, in Hz, over its middle half
-    #[cfg(feature = "native")]
     fn centroid(x: &Stereo) -> f64 {
         let n = x.len();
         let frames = crate::dsp::fft::spectrogram(&x.l[n / 4..3 * n / 4], 4096, 2048);
@@ -267,7 +256,6 @@ mod tests {
         num / den.max(1e-20)
     }
 
-    #[cfg(feature = "native")]
     #[test]
     fn a_voice_moved_up_keeps_its_formants_where_another_sound_moves_them_with_its_pitch() {
         // a vowel: the harmonics of 150 Hz, loudest around 700 Hz, its throat's resonance

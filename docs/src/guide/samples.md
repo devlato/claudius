@@ -55,7 +55,8 @@ a bass loop and a genre that suits the song are favoured.
 
 ### Warping
 
-A loop plays at the song's tempo and key through Signalsmith Stretch, which changes tempo and pitch in one pass.
+A loop plays at the song's tempo and key through Signalsmith Stretch, ported to Rust, which changes tempo and pitch
+in one pass, in the app and the web demo alike.
 When the tempo changes by less than 1.5 % and the key not at all, claudius resamples instead (varispeed), which adds
 no artefacts at all. The loop is stretched as three copies end to end and the middle one kept, so it wraps without a
 click. Warped loops are cached in `~/Library/Caches/claudius/stretched/`.

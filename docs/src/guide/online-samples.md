@@ -161,8 +161,7 @@ The song's lineage says how far it went, which way, and where the other passage 
 semitones up (another passage of it in hook, hook2)`, or `... chopped onto the song's grid at its own pitch (played at
 120 BPM)`). Both passages play the same way. A break plays as it is within a few percent of the song's tempo, and
 otherwise chopped onto the song's grid at its own pitch, as jungle's producers chop one, since a break stretched far
-smears its hits. The web demo cannot stretch, so a phrase there is sped up or chopped, and a break off the song's
-tempo is chopped.
+smears its hits. The web demo stretches as the app does, with the same stretcher.
 Each role keeps its own colour from the profile: the high-pass that leaves the low end to the song's bass, the tape,
 the 12-bit crush.
 

@@ -14,9 +14,9 @@ publish = false
 default = ["ears", "native"]
 # earshot's listening models through ONNX Runtime; leave it out where ORT has no build (Intel Macs)
 ears = ["dep:earshot"]
-# what only a computer of one's own has: downloading packs, the Apple Loops database, stretching loops in time and
-# Ogg Vorbis (C and C++ libraries). Without it the engine also builds for the browser (wasm32-unknown-unknown).
-native = ["claudius-packs/net", "claudius-encode/vorbis", "dep:rusqlite", "dep:signalsmith-stretch"]
+# what only a computer of one's own has: downloading packs, the Apple Loops database and Ogg Vorbis (C libraries).
+# Without it the engine also builds for the browser (wasm32-unknown-unknown), which stretches as the app does.
+native = ["claudius-packs/net", "claudius-encode/vorbis", "dep:rusqlite"]
 
 [dependencies]
 anyhow = "1"
@@ -27,10 +27,11 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 png = "0.18"
 rayon = "1"
 realfft = "3"
+# the stretcher's complex FFT (`dsp::stretch`), the same rustfft realfft builds on
+rustfft = "6"
 rusqlite = { version = "0.41", features = ["bundled"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-signalsmith-stretch = { version = "0.1", optional = true }
 earshot = { path = "../earshot", optional = true }
 claudius-packs = { path = "../claudius-packs", default-features = false }
 # without its default runtime-seeded hashing, which needs a random source a browser build lacks
@@ -49,6 +50,10 @@ web-time = "1"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # how much room a disk has, so that a save that would fill it is refused before it writes anything
 fs4 = { version = "1", default-features = false }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# the C++ Signalsmith Stretch, only for the test that holds the Rust port (`dsp::stretch`) to it
+signalsmith-stretch = "0.1"
 
 [dev-dependencies]
 criterion = "0.8"

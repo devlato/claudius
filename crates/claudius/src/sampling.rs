@@ -1069,7 +1069,7 @@ pub fn choose(ways: &[(Fit, i32, f64, f64)], rng: &mut Rng) -> Option<(Fit, i32,
 /// any break, chopped onto the song's grid where its tempo is not the song's. A texture has no tempo, and a vocal chop
 /// or a bass note is a note, played at whatever tempo the song has.
 pub fn plays_in(p: &Prepared, g: &GenreProfile) -> bool {
-    plays(p, g, cfg!(feature = "native"))
+    plays(p, g, crate::warp::STRETCHES)
 }
 
 /// `plays_in`, where claudius `stretches` or does not
@@ -1261,7 +1261,7 @@ pub fn apply(
         let range = if tempo_given { (bp.bpm * 0.997, bp.bpm * 1.003) } else { g.bpm };
         let fit = match role {
             Role::Phrase => {
-                let ways = meets(p.bpm, p.pulse.unwrap_or(0.5), n.chop, range, n.pitch, cfg!(feature = "native"));
+                let ways = meets(p.bpm, p.pulse.unwrap_or(0.5), n.chop, range, n.pitch, crate::warp::STRETCHES);
                 let Some(f) = choose(&ways, &mut r) else { continue };
                 Some(f)
             }
