@@ -834,6 +834,8 @@ fn run(cli: Cli) -> Result<()> {
             #[cfg(feature = "studio")]
             {
                 update::start();
+                // assistants set up for claudius from a place the update to ludwie took away start this one
+                std::thread::spawn(|| connect::carry_over().iter().for_each(|line| eprintln!("{line}")));
                 // the songs the system asks the app to open: on a Mac by an event, as the app opens and while it runs;
                 // elsewhere as the program's argument
                 #[cfg(target_os = "macos")]

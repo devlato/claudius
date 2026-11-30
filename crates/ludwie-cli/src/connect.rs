@@ -384,7 +384,142 @@ fn edit_config(path: &Path, entry: Option<Value>) -> Result<()> {
     Ok(())
 }
 
+/// the name assistants knew ludwie by before the rename (design 0031)
+const OLD_NAME: &str = "claudius";
+
+/// the skills by their names before the rename
+const OLD_SKILLS: [&str; 3] = ["claudius-songs", "claudius-remix", "claudius-setup"];
+
+/// whether an assistant's `command` names a program by a path that is not there any more
+fn gone(command: &str) -> bool {
+    let path = Path::new(command);
+    path.is_absolute() && !path.exists()
+}
+
+/// Assistants set up before the rename (design 0031) start `claudius` by a path that the update to ludwie took away:
+/// the Mac app's (Claudius.app is ludwie.app now) or the Windows installer's (its folder is Programs\ludwie now).
+/// Each such entry is set up again for this ludwie, under ludwie's name, with its arguments and a backup of the file,
+/// as `connect` keeps one. An entry whose program is still there, such as a link by the old name that the update
+/// kept, stays as it is. The skills installed by claudius's names are installed again by ludwie's. What was done, in
+/// lines.
+pub fn carry_over() -> Vec<String> {
+    let Ok(exe) = exe() else { return Vec::new() };
+    if temporary(&exe).is_some() {
+        return Vec::new();
+    }
+    let results = [
+        (Client::ClaudeDesktop, carry_json(&claude_desktop_config(), &exe)),
+        (Client::Cursor, carry_json(&cursor_config(), &exe)),
+        (Client::Codex, carry_codex(&codex_config(), &exe)),
+        (Client::ClaudeCode, carry_claude_code(&home().join(".claude.json"), &exe)),
+    ];
+    let mut out = Vec::new();
+    for (client, result) in results {
+        match result {
+            Ok(true) => out.push(format!(
+                "{} started claudius from a place that the update to ludwie took away; it starts ludwie now, from {}",
+                client.name(),
+                exe.display()
+            )),
+            Ok(false) => {}
+            Err(e) => out.push(format!(
+                "{} starts claudius from a place that is gone, and setting it up for ludwie failed ({e:#}): run \
+                 `ludwie connect {}`",
+                client.name(),
+                client.id()
+            )),
+        }
+    }
+    for client in [Client::ClaudeCode, Client::Cursor, Client::Codex] {
+        let Some(dir) = skills_dir(client) else { continue };
+        let old: Vec<PathBuf> = OLD_SKILLS.iter().map(|name| dir.join(name)).filter(|d| d.is_dir()).collect();
+        if old.is_empty() {
+            continue;
+        }
+        let done = old.iter().try_for_each(std::fs::remove_dir_all).map_err(anyhow::Error::from);
+        match done.and_then(|()| crate::skills::install(&dir)) {
+            Ok(_) => out.push(format!("the skills in {} are ludwie's now", dir.display())),
+            Err(e) => out.push(format!("the skills in {} could not be renamed ({e:#})", dir.display())),
+        }
+    }
+    out
+}
+
+/// a JSON config's `mcpServers.claudius` that starts a program which is gone, set up again as `mcpServers.ludwie` for
+/// `exe`; whether it was
+fn carry_json(path: &Path, exe: &Path) -> Result<bool> {
+    let Ok(text) = std::fs::read_to_string(path) else { return Ok(false) };
+    let Ok(mut root) = serde_json::from_str::<Value>(&text) else { return Ok(false) };
+    let Some(servers) = root.get_mut("mcpServers").and_then(Value::as_object_mut) else { return Ok(false) };
+    let Some(old) = servers.get(OLD_NAME) else { return Ok(false) };
+    if !old.get("command").and_then(Value::as_str).is_some_and(gone) {
+        return Ok(false);
+    }
+    let mut entry = old.clone();
+    entry["command"] = Value::String(exe.to_string_lossy().into_owned());
+    servers.remove(OLD_NAME);
+    servers.entry("ludwie").or_insert(entry);
+    std::fs::copy(path, path.with_extension("json.bak"))?;
+    std::fs::write(path, serde_json::to_string_pretty(&root)? + "\n")
+        .with_context(|| format!("cannot write {}", path.display()))?;
+    Ok(true)
+}
+
+/// the same in Codex's TOML config, keeping everything else in it
+fn carry_codex(path: &Path, exe: &Path) -> Result<bool> {
+    let Ok(text) = std::fs::read_to_string(path) else { return Ok(false) };
+    let Ok(mut doc) = text.parse::<toml_edit::DocumentMut>() else { return Ok(false) };
+    let Some(servers) = doc.get_mut("mcp_servers").and_then(|s| s.as_table_mut()) else { return Ok(false) };
+    let Some(old) = servers.get(OLD_NAME) else { return Ok(false) };
+    if !old.get("command").and_then(|c| c.as_str()).is_some_and(gone) {
+        return Ok(false);
+    }
+    let mut entry = toml_edit::Table::new();
+    entry.insert("command", toml_edit::value(exe.to_string_lossy().into_owned()));
+    match old.get("args") {
+        Some(args) => entry.insert("args", args.clone()),
+        None => entry.insert("args", toml_edit::value(toml_edit::Array::from_iter(["mcp"]))),
+    };
+    servers.remove(OLD_NAME);
+    if !servers.contains_key("ludwie") {
+        servers.insert("ludwie", toml_edit::Item::Table(entry));
+    }
+    std::fs::copy(path, path.with_extension("toml.bak"))?;
+    std::fs::write(path, doc.to_string()).with_context(|| format!("cannot write {}", path.display()))?;
+    Ok(true)
+}
+
+/// the same in Claude Code's own config (`config`, ~/.claude.json), through the `claude` command, which owns that file
+fn carry_claude_code(config: &Path, exe: &Path) -> Result<bool> {
+    let Ok(text) = std::fs::read_to_string(config) else { return Ok(false) };
+    let Ok(root) = serde_json::from_str::<Value>(&text) else { return Ok(false) };
+    let Some(old) = root.pointer(&format!("/mcpServers/{OLD_NAME}")) else { return Ok(false) };
+    if !old.get("command").and_then(Value::as_str).is_some_and(gone) {
+        return Ok(false);
+    }
+    let Some(cmd) = claude_command() else { bail!("the `claude` command is not on PATH") };
+    let args: Vec<String> = old
+        .get("args")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .unwrap_or_else(|| vec!["mcp".into()]);
+    claude(&cmd, &["mcp", "remove", "--scope", "user", OLD_NAME])?;
+    claude(&cmd, &["mcp", "remove", "--scope", "user", "ludwie"])?;
+    let mut add = vec!["mcp".to_string(), "add".into(), "--scope".into(), "user".into(), "ludwie".into(), "--".into()];
+    add.push(exe.to_string_lossy().into_owned());
+    add.extend(args);
+    let o = claude(&cmd, &add)?;
+    if !o.status.success() {
+        let why = String::from_utf8_lossy(if o.stderr.is_empty() { &o.stdout } else { &o.stderr });
+        bail!("`claude {}` failed: {}", add.join(" "), why.trim());
+    }
+    Ok(true)
+}
+
 pub fn run(client: Client, http: bool, remove: bool, port: u16, with_skills: bool) -> Result<()> {
+    for line in carry_over() {
+        println!("{line}");
+    }
     for line in connect(client, http, remove, port, with_skills)? {
         println!("{line}");
     }
@@ -647,6 +782,47 @@ impl ludwie_ui::Native for FromTheStudio {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_assistant_set_up_for_claudius_where_it_is_gone_starts_ludwie() {
+        let dir = std::env::temp_dir().join(format!("ludwie-carry-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("ludwie");
+        // the old app's program, which the update took away (never made here)
+        let gone = dir.join("Claudius.app/Contents/MacOS/Claudius").to_string_lossy().into_owned();
+        // Claude Desktop's or Cursor's file: the old entry's program is gone, so it becomes ludwie's
+        let json = dir.join("claude_desktop_config.json");
+        let entry = json!({ "command": &gone, "args": ["mcp"], "env": { "X": "1" } });
+        std::fs::write(&json, json!({ "mcpServers": { "claudius": entry, "other": { "command": "x" } } }).to_string())
+            .unwrap();
+        assert!(carry_json(&json, &exe).unwrap());
+        let root: Value = serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
+        assert_eq!(root.pointer("/mcpServers/ludwie/command"), Some(&json!(exe.to_string_lossy())));
+        assert_eq!(root.pointer("/mcpServers/ludwie/env/X"), Some(&json!("1")));
+        assert!(root.pointer("/mcpServers/claudius").is_none() && root.pointer("/mcpServers/other").is_some());
+        assert!(json.with_extension("json.bak").exists());
+        // once done, nothing more to do
+        assert!(!carry_json(&json, &exe).unwrap());
+        // a program that is still there, a link kept by the old name, stays as it is
+        let kept = dir.join("claudius");
+        std::fs::write(&kept, "").unwrap();
+        let cursor = dir.join("mcp.json");
+        let before = json!({ "mcpServers": { "claudius": { "command": kept.to_string_lossy(), "args": ["mcp"] } } });
+        std::fs::write(&cursor, before.to_string()).unwrap();
+        assert!(!carry_json(&cursor, &exe).unwrap());
+        assert_eq!(std::fs::read_to_string(&cursor).unwrap(), before.to_string());
+        // Codex's file, its other settings kept
+        let toml = dir.join("config.toml");
+        // a literal string, as Windows' backslashes would be escapes in a basic one
+        let codex = format!("model = \"gpt\"\n\n[mcp_servers.claudius]\ncommand = '{gone}'\nargs = [\"mcp\"]\n");
+        std::fs::write(&toml, codex).unwrap();
+        assert!(carry_codex(&toml, &exe).unwrap());
+        let text = std::fs::read_to_string(&toml).unwrap();
+        assert!(text.starts_with("model = \"gpt\"") && !text.contains("claudius"), "{text}");
+        assert_eq!(codex_setup(&toml), Setup::Command(exe.to_string_lossy().into_owned()));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn codex_edits_keep_the_rest_of_the_file() {
