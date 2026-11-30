@@ -269,6 +269,14 @@ test.describe("assembled site", () => {
     }
   });
 
+  test("every page lets in Cloudflare's Web Analytics, under its own policy too", async ({ request }) => {
+    for (const path of ["/", "/docs/", "/studio/", "/radio/", "/feedback/", "/phone/"]) {
+      const csp = (await request.get(path)).headers()["content-security-policy"] || "";
+      expect(csp, path).toMatch(/script-src [^;]*https:\/\/static\.cloudflareinsights\.com/);
+      expect(csp, path).toMatch(/connect-src [^;]*https:\/\/cloudflareinsights\.com/);
+    }
+  });
+
   test("the docs and the studio demo load under their own CSP", async ({ page }) => {
     const violations = await cspViolations(page);
     const messages = [];
