@@ -56,6 +56,10 @@ mkdir -p "$stage/usr/bin" "$stage/usr/share/ludwie" "$stage/usr/share/applicatio
     "$stage/usr/share/icons/hicolor/scalable/apps" "$stage/usr/share/icons/hicolor/512x512/apps" \
     "$stage/usr/share/mime/packages" "$stage/usr/share/thumbnailers" "$stage/usr/share/doc/ludwie"
 cp "$unpacked/bin/ludwie" "$unpacked/bin/ludwie-packs" "$stage/usr/bin/"
+# the commands by their names before the rename, so that an assistant set up with /usr/bin/claudius keeps working
+# (design 0031); the packages take the place of the claudius packages
+ln -s ludwie "$stage/usr/bin/claudius"
+ln -s ludwie-packs "$stage/usr/bin/claudius-packs"
 cp -R "$unpacked/share/ludwie/web" "$stage/usr/share/ludwie/web"
 cp "$desktop" "$stage/usr/share/applications/"
 # the project files' type (.ludwie), which the desktop entry opens; the systems' own triggers bring it in
@@ -86,9 +90,12 @@ mkdir "$deb/DEBIAN"
     echo "Installed-Size: $(du -sk "$stage" | cut -f 1)"
     echo "Depends: libc6 (>= 2.38), libasound2t64 | libasound2"
     echo "Recommends: ffmpeg"
+    echo "Provides: claudius"
+    echo "Conflicts: claudius"
+    echo "Replaces: claudius"
     echo "Section: sound"
     echo "Priority: optional"
-    echo "Homepage: https://github.com/devlato/claudius"
+    echo "Homepage: https://ludwie.com"
     echo "Description: $summary"
     printf '%s\n' "$description" | sed 's/^/ /'
 } > "$deb/DEBIAN/control"
@@ -106,7 +113,9 @@ Version: $package_version
 Release: 1
 Summary: $summary
 License: MIT
-URL: https://github.com/devlato/claudius
+URL: https://ludwie.com
+Provides: claudius = $package_version-1
+Obsoletes: claudius < $package_version-1
 Requires: alsa-lib
 Requires: glibc >= 2.38
 Recommends: ffmpeg
@@ -120,6 +129,8 @@ cp -a "$stage/." %{buildroot}/
 %files
 /usr/bin/ludwie
 /usr/bin/ludwie-packs
+/usr/bin/claudius
+/usr/bin/claudius-packs
 /usr/share/ludwie
 /usr/share/applications/ludwie-studio.desktop
 /usr/share/mime/packages/ludwie.xml
@@ -152,7 +163,7 @@ cat > "$appdir/AppRun" <<'EOF'
 here=$(dirname "$(readlink -f "$0")")
 case "${1-}" in
     "") set -- studio ;;
-    *.ludwie) set -- studio "$@" ;;
+    *.ludwie | *.claudius) set -- studio "$@" ;;
 esac
 exec "$here/usr/bin/ludwie" "$@"
 EOF

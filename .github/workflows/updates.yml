@@ -2,7 +2,8 @@
 # replace the install with the latest release, as `ludwie update` does for them: the folder install.sh makes and
 # the AppImage on Linux, and the installer on Windows. LUDWIE_UPDATE_SINCE makes this build act as 0.1.0, older
 # than every release, and each job then checks that the files in place are the release's own. The Mac app's update
-# is the same swap as install.sh's, of the app from the release's disk image.
+# is the same swap as install.sh's, of the app from the release's disk image. A release from before the rename has
+# its files and programs by claudius's name (design 0031), which the updater takes as well.
 name: updates
 
 on:
@@ -59,10 +60,15 @@ jobs:
           tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           echo "LATEST=${tag#v}" >> "$GITHUB_ENV"
           mkdir "$RUNNER_TEMP/latest"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/latest" --pattern SHA256SUMS
+          # the release's files by ludwie's name, or by claudius's in a release from before the rename
+          name=ludwie
+          grep -q " ludwie-${tag#v}-x86_64-unknown-linux-gnu.tar.gz$" "$RUNNER_TEMP/latest/SHA256SUMS" || name=claudius
+          echo "NAME=$name" >> "$GITHUB_ENV"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/latest" \
-            --pattern SHA256SUMS --pattern "ludwie-${tag#v}-x86_64-unknown-linux-gnu.tar.gz"
+            --pattern "$name-${tag#v}-x86_64-unknown-linux-gnu.tar.gz"
           (cd "$RUNNER_TEMP/latest" && sha256sum --check --ignore-missing --strict SHA256SUMS)
-          tar -xzf "$RUNNER_TEMP/latest/ludwie-${tag#v}-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/latest"
+          tar -xzf "$RUNNER_TEMP/latest/$name-${tag#v}-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/latest"
       - name: install.sh's folder updates to the latest release
         run: |
           # laid out as install.sh lays it out: the programs in ~/.local/bin, the web studio beside them
@@ -72,11 +78,12 @@ jobs:
           cp "$RUNNER_TEMP/built/bin/"* "$prefix/bin/"
           cp -R "$RUNNER_TEMP/built/share/ludwie/web" "$prefix/share/ludwie/web"
           "$prefix/bin/ludwie" update --yes
-          release=$RUNNER_TEMP/latest/ludwie-$LATEST-x86_64-unknown-linux-gnu
+          release=$RUNNER_TEMP/latest/$NAME-$LATEST-x86_64-unknown-linux-gnu
           for program in ludwie ludwie-packs; do
-            cmp "$prefix/bin/$program" "$release/bin/$program"
+            # the update puts each program in by ludwie's name, whatever the release calls it
+            cmp "$prefix/bin/$program" "$release/bin/${program/ludwie/$NAME}"
           done
-          diff -r "$prefix/share/ludwie/web" "$release/share/ludwie/web"
+          diff -r "$prefix/share/ludwie/web" "$release/share/$NAME/web"
           "$prefix/bin/ludwie" --version
       - name: The AppImage replaces itself with the latest release's
         env:
@@ -88,7 +95,7 @@ jobs:
           cp "target/packages/ludwie-$VERSION-x86_64-unknown-linux-gnu.AppImage" "$app"
           chmod +x "$app"
           "$app" update --yes
-          expected=$(awk -v file="ludwie-$LATEST-x86_64-unknown-linux-gnu.AppImage" '$2 == file { print $1 }' \
+          expected=$(awk -v file="$NAME-$LATEST-x86_64-unknown-linux-gnu.AppImage" '$2 == file { print $1 }' \
             "$RUNNER_TEMP/latest/SHA256SUMS")
           test -n "$expected"
           test "$(sha256sum "$app" | cut -d ' ' -f 1)" = "$expected"
@@ -133,14 +140,19 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "msiexec /i exited with $($p.ExitCode)" }
           $bin = Join-Path $env:LOCALAPPDATA 'Programs\ludwie\bin'
           $exe = Join-Path $bin 'ludwie.exe'
-          # the release's ludwie.exe, which the update has to leave in place
+          # the release's program, which the update has to leave in place: ludwie.exe, or claudius.exe in a release
+          # from before the rename, whose installer puts it in a folder by that name
           $tag = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
           $latest = $tag.TrimStart('v')
           $release = Join-Path $env:RUNNER_TEMP 'latest'
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --dir $release --pattern SHA256SUMS
+          $sums = Join-Path $release 'SHA256SUMS'
+          $name = if (Select-String -Path $sums -SimpleMatch " ludwie-$latest-x86_64-pc-windows-msvc.zip" -Quiet) { 'ludwie' } else { 'claudius' }
           gh release download $tag --repo $env:GITHUB_REPOSITORY --dir $release `
-            --pattern "ludwie-$latest-x86_64-pc-windows-msvc.zip"
-          Expand-Archive (Join-Path $release "ludwie-$latest-x86_64-pc-windows-msvc.zip") -DestinationPath $release
-          $expected = (Get-FileHash (Get-ChildItem $release -Recurse -Filter ludwie.exe | Select-Object -First 1).FullName).Hash
+            --pattern "$name-$latest-x86_64-pc-windows-msvc.zip"
+          Expand-Archive (Join-Path $release "$name-$latest-x86_64-pc-windows-msvc.zip") -DestinationPath $release
+          $expected = (Get-FileHash (Get-ChildItem $release -Recurse -Filter "$name.exe" | Select-Object -First 1).FullName).Hash
+          $installed = Join-Path $env:LOCALAPPDATA "Programs\$name\bin\$name.exe"
           # the update downloads into a folder of its own, where the installer's log goes too
           $env:LUDWIE_HOME = Join-Path $env:RUNNER_TEMP 'ludwie-home'
           & $exe update --yes
@@ -149,7 +161,7 @@ jobs:
           $deadline = (Get-Date).AddMinutes(10)
           do {
             Start-Sleep -Seconds 5
-            $now = if (Test-Path $exe) { (Get-FileHash $exe).Hash } else { '' }
+            $now = if (Test-Path $installed) { (Get-FileHash $installed).Hash } else { '' }
           } until ($now -eq $expected -or (Get-Date) -gt $deadline)
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
             Where-Object DisplayName | Format-Table DisplayName, DisplayVersion | Out-String | Write-Host
@@ -158,6 +170,6 @@ jobs:
               Write-Host "== $($_.FullName)"
               Get-Content $_.FullName -Tail 120 | Write-Host
             }
-            throw "after 10 minutes, $exe is still not the $latest release's"
+            throw "after 10 minutes, $installed is still not the $latest release's"
           }
-          & $exe --version
+          & $installed --version

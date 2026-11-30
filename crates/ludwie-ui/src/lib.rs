@@ -54,6 +54,16 @@ pub fn run_native(server: Option<String>, native: Option<std::sync::Arc<dyn Nati
     run_native_with(Connection::native(server), native)
 }
 
+/// The studio's settings file from before claudius became ludwie (design 0031), while ludwie has none of its own:
+/// eframe keeps it in a folder named after the window's app id, which was `claudius-studio`. The file stays where it
+/// is, and the studio goes on keeping its settings there.
+#[cfg(not(target_arch = "wasm32"))]
+fn settings_before_the_rename() -> Option<std::path::PathBuf> {
+    let now = eframe::storage_dir("ludwie-studio")?.join("app.ron");
+    let before = eframe::storage_dir("claudius-studio")?.join("app.ron");
+    (!now.exists() && before.exists()).then_some(before)
+}
+
 /// Like [`run_native`], with the connection spelled out.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run_native_with(connection: Connection, native: Option<std::sync::Arc<dyn Native>>) -> eframe::Result<()> {
@@ -74,7 +84,8 @@ pub fn run_native_with(connection: Connection, native: Option<std::sync::Arc<dyn
         f64::from(panels::transport::TOP_BAR) / 2.0,
         f64::from(panels::transport::BUTTONS_LEFT),
     );
-    let options = eframe::NativeOptions { viewport, ..Default::default() };
+    let options =
+        eframe::NativeOptions { viewport, persistence_path: settings_before_the_rename(), ..Default::default() };
     eframe::run_native(
         APP_NAME,
         options,

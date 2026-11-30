@@ -6,6 +6,28 @@ language or the API, and the changelog says how.
 
 ## [Unreleased]
 
+### Highlights
+
+- **claudius is now ludwie.** The app, its command, its files and its website (https://ludwie.com) take the new name.
+  Everything made before still works, as design 0031 describes.
+
+### Upgrading from claudius
+
+- The app updates itself to ludwie as to any other version. On a Mac, ludwie.app takes the place of Claudius.app in
+  Applications. On Windows, the installer puts ludwie in a folder of its own and adds it to the Start menu; open
+  ludwie from the Start menu after the update, because the update does not open it again by itself.
+- Songs, projects, settings, sample packs and models stay where they are, and ludwie reads them there. Projects are
+  saved as `.ludwie` files now, and `.claudius` files still open.
+- The `claudius` command still runs ludwie where an install made it (the install script's folder, the Linux
+  packages), so an assistant set up with it keeps working. An assistant set up with the Mac app or the Windows
+  installer is set up again for ludwie when the studio first opens, and so are the skills, which are called
+  `ludwie-songs`, `ludwie-remix` and `ludwie-setup` now. `ludwie connect` does the same at any time.
+- Environment variables are `LUDWIE_*` now (`LUDWIE_PACKS`, `LUDWIE_HOME` and the others); the `CLAUDIUS_*` ones
+  still work when the new one is not set.
+- In Claude Code, the plugin is `ludwie@ludwie`: remove the claudius plugin and install it with
+  `claude plugin install ludwie@ludwie`.
+- Releases publish their files by both names for three months, so that apps installed as claudius find their update.
+
 ## [0.16.0] - 2026-11-29
 
 ### Added

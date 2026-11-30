@@ -150,7 +150,7 @@ install_app() {
     [ "$actual" = "$expected" ] || fail "$image does not match SHA256SUMS (expected $expected, got $actual); nothing was installed"
     say "checksum ok"
     hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$tmp/image" "$tmp/$image" || fail "could not open $image"
-    # ludwie.app, or ludwie.app in the disk images of 0.2 and before
+    # ludwie.app (Claudius.app in the disk images of 0.16 and before, claudius.app in those of 0.2 and before)
     bundle=
     for found in "$tmp/image"/*.app; do
         [ -d "$found" ] && bundle=$(basename "$found")
@@ -160,13 +160,15 @@ install_app() {
     rm -rf "$apps/.ludwie.app.new"
     ditto "$tmp/image/$bundle" "$apps/.ludwie.app.new"
     hdiutil detach -quiet "$tmp/image" || true
-    rm -rf "$apps/ludwie.app" "$apps/ludwie.app"
+    # the app by its names before the rename goes too: ludwie.app is the same app (design 0031)
+    rm -rf "$apps/ludwie.app" "$apps/Claudius.app" "$apps/claudius.app"
     mv "$apps/.ludwie.app.new" "$apps/$bundle"
     app_path=$apps/$bundle
-    # the main program is ludwie in ludwie.app, ludwie in the ludwie.app of 0.2 and before
+    # the main program: ludwie in ludwie.app, Claudius in Claudius.app, claudius in the claudius.app of 0.2 and before
     main=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app_path/Contents/Info.plist")
     ln -sf "$app_path/Contents/MacOS/$main" "$bin_dir/ludwie"
     ln -sf "$app_path/Contents/MacOS/ludwie-packs" "$bin_dir/ludwie-packs"
+    old_names
     # the app has the web studio inside, which the programs find through the links
     rm -rf "$web_dir"
 }
@@ -203,6 +205,8 @@ install_archive() {
 
     mkdir -p "$bin_dir" "$prefix/share/ludwie"
     for file in "$unpacked"/bin/*; do
+        # the archive's links are its programs by their names before the rename, for the updaters of 0.16 and before
+        [ -L "$file" ] && continue
         # a new file moved into place, so a running ludwie keeps its old one
         cp "$file" "$bin_dir/.$(basename "$file").new"
         chmod 755 "$bin_dir/.$(basename "$file").new"
@@ -210,6 +214,22 @@ install_archive() {
     done
     rm -rf "$web_dir"
     cp -R "$unpacked/share/ludwie/web" "$web_dir"
+    # the web studio where an install before the rename put it
+    rm -rf "$prefix/share/claudius/web"
+    rmdir "$prefix/share/claudius" 2>/dev/null || true
+    old_names
+}
+
+# the programs by their names before the rename, where an earlier install made them: links to ludwie's now, so that
+# an assistant or a script that runs `claudius` keeps working (design 0031)
+old_names() {
+    for old in claudius claudius-packs; do
+        new=ludwie${old#claudius}
+        if [ -L "$bin_dir/$old" ] || [ -e "$bin_dir/$old" ]; then
+            ln -sf "$new" "$bin_dir/.$old.new"
+            mv -f "$bin_dir/.$old.new" "$bin_dir/$old"
+        fi
+    done
 }
 
 cleanup() {

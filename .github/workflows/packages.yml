@@ -240,6 +240,8 @@ jobs:
           docker run --rm -v "$PWD:/packages:ro" debian:trixie sh -ec '
             apt-get update -qq && apt-get install -y -qq /packages/ludwie-*.deb > /dev/null
             ludwie --version
+            # the command by its name before the rename
+            claudius --version
             test -f /usr/share/ludwie/web/index.html && test -f /usr/share/applications/ludwie-studio.desktop
             # a project (.ludwie) is a type the desktop knows, and the studio opens it
             grep -qx "MimeType=application/x-ludwie-project;" /usr/share/applications/ludwie-studio.desktop
@@ -251,6 +253,7 @@ jobs:
           docker run --rm -v "$PWD:/packages:ro" fedora:42 sh -ec '
             dnf install -y -q /packages/ludwie-*.rpm > /dev/null
             ludwie --version
+            claudius --version
             test -f /usr/share/ludwie/web/index.html && test -f /usr/share/mime/packages/ludwie.xml
             test -f /usr/share/thumbnailers/ludwie.thumbnailer'
           # the AppImage here, extracted instead of mounted

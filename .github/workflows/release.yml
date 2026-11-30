@@ -290,6 +290,9 @@ jobs:
             echo "\`install.sh\` picks them when ALSA is missing, or with \`--headless\`. The Intel Mac and Windows"
             echo "builds have no ears: their verdicts use meters and music theory."
             echo
+            echo "The files named \`claudius-…\` are the same files by the name before the rename: an app installed as"
+            echo "claudius finds its update by them."
+            echo
             echo "\`SHA256SUMS\` lists the checksums of the archives and the install scripts. This checks that an archive"
             echo "was built by this repository's release workflow, from ${GITHUB_REF#refs/heads/}:"
             echo
@@ -367,6 +370,11 @@ jobs:
           fi
           sha256sum --check --strict -- "${sums[@]}"
           rm -- "${sums[@]}"
+          # each file the apps update from, by claudius's name too: an app installed before the rename asks the
+          # release for claudius-<version>-<target>.dmg, .AppImage, .msi or .tar.gz (design 0031)
+          for file in ludwie-"$VERSION"-*.dmg ludwie-"$VERSION"-*.AppImage ludwie-"$VERSION"-*.msi ludwie-"$VERSION"-*.tar.gz; do
+            cp -- "$file" "claudius-${file#ludwie-}"
+          done
           cp ../scripts/install.sh ../scripts/install.ps1 .
           sh ../scripts/package/claude-desktop.sh "$VERSION" .
           sha256sum -- *.tar.gz *.zip *.dmg *.msi *.deb *.rpm *.AppImage *.mcpb install.sh install.ps1 > SHA256SUMS
