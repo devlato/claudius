@@ -33,7 +33,11 @@ impl Theme {
     /// The theme a file holds, and the colours it names that this studio does not know (left out).
     pub fn parse(text: &str) -> Result<(Theme, Vec<String>), String> {
         let v: Value = serde_json::from_str(text).map_err(|e| format!("not a theme: {e}"))?;
-        let format = v["ludwie_theme"].as_u64().ok_or("not a ludwie theme: it has no \"ludwie_theme\" format")?;
+        // a theme made before the rename names its format "claudius_theme" (design 0031)
+        let format = v["ludwie_theme"]
+            .as_u64()
+            .or_else(|| v["claudius_theme"].as_u64())
+            .ok_or("not a ludwie theme: it has no \"ludwie_theme\" format")?;
         if format == 0 {
             return Err("a theme's format is 1 or later".into());
         }
@@ -342,6 +346,9 @@ mod tests {
         assert_eq!(unknown, ["glow"], "a colour of a later studio's is left out, and said");
         // on the light look, the light one's colours
         let (light, _) = Theme::parse(r#"{"ludwie_theme": 1, "name": "Paper", "base": "light"}"#).unwrap();
+        // as a studio before the rename wrote it
+        let (before, _) = Theme::parse(r#"{"claudius_theme": 1, "name": "Paper", "base": "light"}"#).unwrap();
+        assert!(!before.dark && before.name == "Paper");
         assert_eq!(light.palette, LIGHT);
     }
 
