@@ -34,6 +34,8 @@ struct Shared {
     generation: AtomicU64,
     playing: AtomicBool,
     volume: AtomicU32,
+    /// how much of the volume plays: less while an original a song samples plays over the station (`set_duck`)
+    duck: AtomicU32,
     /// the frame of the stream the audio thread has reached, as f64 bits
     clock: AtomicU64,
 }
@@ -57,6 +59,7 @@ impl RadioPlayer {
             generation: AtomicU64::new(0),
             playing: AtomicBool::new(false),
             volume: AtomicU32::new(0.8f32.to_bits()),
+            duck: AtomicU32::new(1f32.to_bits()),
             clock: AtomicU64::new(0f64.to_bits()),
         });
         let (device, error) = match rodio::DeviceSinkBuilder::open_default_sink() {
@@ -71,6 +74,7 @@ impl RadioPlayer {
                     t: 0.0,
                     piece: 0,
                     gain: 0.0,
+                    ducked: 1.0,
                     frame: [0.0; 2],
                     channel: 0,
                 });
@@ -89,6 +93,7 @@ impl RadioPlayer {
             generation: AtomicU64::new(0),
             playing: AtomicBool::new(false),
             volume: AtomicU32::new(0.8f32.to_bits()),
+            duck: AtomicU32::new(1f32.to_bits()),
             clock: AtomicU64::new(0f64.to_bits()),
         });
         RadioPlayer { shared, _device: None, error: None }
@@ -136,6 +141,11 @@ impl RadioPlayer {
     pub fn set_volume(&self, v: f32) {
         self.shared.volume.store(v.clamp(0.0, 1.0).to_bits(), Relaxed);
     }
+
+    /// plays the station at `d` of its volume (1: all of it), the volume itself kept as the person set it
+    pub fn set_duck(&self, d: f32) {
+        self.shared.duck.store(d.clamp(0.0, 1.0).to_bits(), Relaxed);
+    }
 }
 
 /// an endless stereo source at the device rate that plays the stream's pieces as they are placed
@@ -149,6 +159,8 @@ struct Output {
     /// the piece that covered the last frame
     piece: usize,
     gain: f32,
+    /// the duck as it moves to the one set, over a fifth of a second, as a DJ's fader would
+    ducked: f32,
     frame: [f32; 2],
     channel: usize,
 }
@@ -163,7 +175,10 @@ impl Output {
             self.piece = 0;
         }
         let playing = sh.playing.load(Relaxed);
-        let target = if playing { f32::from_bits(sh.volume.load(Relaxed)) } else { 0.0 };
+        let duck = f32::from_bits(sh.duck.load(Relaxed));
+        let step = (1.0 / (0.2 * self.rate)) as f32;
+        self.ducked += (duck - self.ducked).clamp(-step, step);
+        let target = if playing { f32::from_bits(sh.volume.load(Relaxed)) * self.ducked } else { 0.0 };
         // a ~5 ms ramp so pause and play never click
         self.gain += (target - self.gain).clamp(-0.004, 0.004);
         if !playing && self.gain <= 0.0 {

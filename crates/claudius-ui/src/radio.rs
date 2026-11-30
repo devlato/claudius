@@ -38,8 +38,20 @@ pub struct Info {
     pub bpm: f64,
     pub key: String,
     pub seconds: f64,
-    /// the recordings it samples, each as its credit says it: what, who, the licence
-    pub sampled: Vec<String>,
+    /// the recordings it samples, each once
+    pub sampled: Vec<Sampled>,
+}
+
+/// A recording a song of the station's samples, as the radio lists it: its credit, what the song plays of it, and the
+/// original to be heard.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sampled {
+    pub found: claudius_packs::online::Found,
+    /// what the song plays of it, as the studio names what it gathers (`break`, `phrase`, `texture`, `vocal`, `bass`),
+    /// more than one joined by "and"; empty where that is not known
+    pub role: String,
+    /// the original as the free library gave it, downloaded on this computer, when it is still there
+    pub file: Option<PathBuf>,
 }
 
 /// a song the engine wrote and rendered for the station, as it asked for it, the song itself (which the studio opens as
@@ -84,7 +96,7 @@ impl Engine {
                 if online {
                     gather(&lib, &spec, if n == 0 { FIRST } else { LATER });
                 }
-                if says.send(Said::Song(make(&mut host, &spec))).is_err() {
+                if says.send(Said::Song(make(&mut host, &lib, &spec))).is_err() {
                     return;
                 }
                 if let Some(c) = &ctx {
@@ -124,8 +136,8 @@ fn gather(lib: &Library, spec: &Spec, budget: Duration) {
     }
 }
 
-/// the song `spec` asks for, written and rendered whole, built on samples when its genre is
-fn make(host: &mut Host, spec: &Spec) -> Result<Box<Made>, String> {
+/// the song `spec` asks for, written and rendered whole, built on samples when its genre is: those `lib` holds
+fn make(host: &mut Host, lib: &Library, spec: &Spec) -> Result<Box<Made>, String> {
     let reply = host.command(Command::NewSong {
         genre: spec.genre.clone(),
         seed: Some(spec.seed),
@@ -144,9 +156,7 @@ fn make(host: &mut Host, spec: &Spec) -> Result<Box<Made>, String> {
     let bp = host.blueprint().cloned().ok_or("no song")?;
     let project = claudius::compose::arrange(&bp);
     let from = claudius::song::sources(&project, claudius::take::credited);
-    let mut sampled: Vec<String> =
-        from.recordings.iter().map(|f| format!("\"{}\" by {}, {}", f.title, f.creator, f.licence_name)).collect();
-    sampled.dedup();
+    let sampled = sampled(&from.recordings, &lib.gathered(), &bp.files());
     let credits = claudius::song::credits_of(&from);
     let stereo = Arc::new(Stereo::from_interleaved(&audio.samples));
     let info =
@@ -158,6 +168,29 @@ fn make(host: &mut Host, spec: &Spec) -> Result<Box<Made>, String> {
     let club = claudius::genres::get(&spec.genre).is_ok_and(|g| radio::CLUB.contains(&g.family.as_str()));
     let song = radio::Song { audio: stereo, bpm: song.bpm, bars: song.bars, sections, club };
     Ok(Box::new(Made { spec: spec.clone(), info, song, bp, credits }))
+}
+
+/// the recordings `found` as the radio lists them: what of each the song plays, among the pieces `gathered` that are
+/// in its `files`, and its original where this computer still has it
+fn sampled(
+    found: &[claudius_packs::online::Found],
+    gathered: &[claudius::library::prepared::Prepared],
+    files: &[&str],
+) -> Vec<Sampled> {
+    found
+        .iter()
+        .map(|f| {
+            let mut roles: Vec<&str> = gathered
+                .iter()
+                .filter(|p| p.source == f.id && files.contains(&p.path.as_str()))
+                .map(|p| p.role.name())
+                .collect();
+            roles.sort();
+            roles.dedup();
+            let file = Some(claudius_packs::online::path_for(f)).filter(|p| p.is_file());
+            Sampled { found: f.clone(), role: roles.join(" and "), file }
+        })
+        .collect()
 }
 
 fn seed() -> u64 {
@@ -286,6 +319,11 @@ impl Radio {
 
     pub fn set_volume(&self, v: f32) {
         self.player.set_volume(v);
+    }
+
+    /// plays the station at `d` of its volume, under an original that plays over it, or all of it again (1)
+    pub fn set_duck(&self, d: f32) {
+        self.player.set_duck(d);
     }
 
     /// what the engine said and the stream reached: the next song on air once the stream is at it, the one after it
@@ -634,12 +672,17 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let phrase = gathered(&dir);
         let mut host = Host::new(1);
-        host.use_library(Arc::new(Library::with_prepared(vec![phrase.clone()])));
+        let lib = Arc::new(Library::with_prepared(vec![phrase.clone()]));
+        host.use_library(lib.clone());
         let spec =
             Spec { genre: "trip_hop".into(), bpm: 90.0, key: None, seed: 7, how: radio::How::Echo, sampled: None };
-        let made = make(&mut host, &spec).unwrap();
+        let made = make(&mut host, &lib, &spec).unwrap();
         assert!(made.bp.files().contains(&phrase.path.as_str()), "it plays the phrase: {:?}", made.bp.files());
-        assert_eq!(made.info.sampled, ["\"Dusty Chords\" by someone, CC BY 4.0"]);
+        let credit = |s: &Sampled| format!("\"{}\" by {}, {}", s.found.title, s.found.creator, s.found.licence_name);
+        let listed: Vec<(String, &str)> = made.info.sampled.iter().map(|s| (credit(s), s.role.as_str())).collect();
+        assert_eq!(listed, [("\"Dusty Chords\" by someone, CC BY 4.0".to_string(), "phrase")]);
+        let first = &made.info.sampled[0];
+        assert_eq!(first.found.page, "https://freesound.org/s/7/", "the row links to where a person reads about it");
         // a file of it keeps the credits beside it
         let mp3 = save(&dir, &made.song.audio, &made.info.title, &made.credits).unwrap();
         let credits = std::fs::read_to_string(mp3.with_extension("credits.txt")).unwrap();
@@ -647,7 +690,7 @@ mod tests {
         // a song that samples nothing writes no credits of recordings
         let spec =
             Spec { genre: "house".into(), bpm: 124.0, key: None, seed: 3, how: radio::How::Blend, sampled: None };
-        let house = make(&mut host, &spec).unwrap();
+        let house = make(&mut host, &lib, &spec).unwrap();
         assert!(house.info.sampled.is_empty(), "{:?}", house.info.sampled);
         std::fs::remove_dir_all(&dir).ok();
     }

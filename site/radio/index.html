@@ -69,7 +69,10 @@
       <div class="radio-progress" aria-hidden="true"><div id="now-bar"></div></div>
       <p id="now-time" class="radio-time"></p>
     </div>
-    <p id="now-samples" class="radio-samples"></p>
+    <div id="sampled" class="radio-sampled" hidden>
+      <p class="radio-sampled-title" id="sampled-title">Samples in this song</p>
+      <ul id="sampled-list" class="radio-sampled-list" aria-labelledby="sampled-title"></ul>
+    </div>
     <div class="radio-controls">
       <button id="skip" class="radio-btn" type="button" disabled title="The next song, mixed in on the beat">
         <svg class="radio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
@@ -128,7 +131,7 @@
   <p class="radio-foot">The songs are claudius's own, written from each genre's production knowledge by the engine of
     the <a href="/studio/">studio demo</a>, on instruments from free sample packs
     (<a href="/docs/guide/packs.html">who made them</a>). A song of a genre built on samples plays recordings from free
-    libraries, credited under it.</p>
+    libraries, listed in the player with their credits and a button that plays each original.</p>
 </main>
 </body>
 </html>
