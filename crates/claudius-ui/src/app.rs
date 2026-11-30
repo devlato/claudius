@@ -1186,6 +1186,11 @@ impl Studio {
             }
             panels::chat::status(ui, &self.state, &mut self.view, panels::chat::now_ms());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                // what someone thinks of claudius, in their words, one click away rather than only in the ? menu
+                let feedback = ui.small_button(RichText::new("Feedback").size(11.5).color(TEXT_DIM));
+                if feedback.on_hover_text(FEEDBACK_TIP).clicked() {
+                    self.view.feedback.show();
+                }
                 ui.menu_button(RichText::new(" ? ").size(12.0).color(TEXT_DIM), |ui| {
                     if ui.button("Take the tour").clicked() {
                         self.start_tour(0);
