@@ -65,10 +65,10 @@ pub struct Palette {
     /// and a soft line on the light one, whose fields are as white as its windows and would have no edge at all.
     edge: Color32,
     /// what egui draws with itself: the faintest fill, the outline under the pointer, a pressed control's fill, and
-    /// how dark the shadows are
+    /// how dark the shadows are; the studio's own controls take the outline and the fill too (`widgets::segmented`)
     faint_bg: Color32,
-    hover_line: Color32,
-    pressed: Color32,
+    pub hover_line: Color32,
+    pub pressed: Color32,
     shadow: u8,
 }
 

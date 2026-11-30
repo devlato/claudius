@@ -132,7 +132,37 @@ impl Main {
     }
 }
 
-/// The switcher between the song's three views (`Main`), where a view's heading stands; true when it switched. The
+/// The height of the bar over the main area that holds the switcher between the song's views: the same in all three,
+/// so that the switcher stays where it is while the view changes under it.
+pub const VIEW_BAR_H: f32 = 34.0;
+
+/// The bar over the main area, in `rect`: the switcher between the song's views at its left, where it stands in all
+/// three, then what the view itself puts beside it (`tools`). True when the view switched.
+pub fn view_bar(
+    ui: &mut Ui,
+    rect: egui::Rect,
+    main: &mut Main,
+    scene: &mut egui::Rect,
+    tools: impl FnOnce(&mut Ui),
+) -> bool {
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(10.0, 0.0))).layout(layout));
+    let switched = views(&mut bar, main, scene);
+    bar.add_space(12.0);
+    tools(&mut bar);
+    switched
+}
+
+/// `view_bar` across the top of what is left of `ui`, the room it takes left behind it
+pub fn view_bar_top(ui: &mut Ui, main: &mut Main, scene: &mut egui::Rect, tools: impl FnOnce(&mut Ui)) -> bool {
+    let rect =
+        egui::Rect::from_min_size(ui.available_rect_before_wrap().min, egui::vec2(ui.available_width(), VIEW_BAR_H));
+    let switched = view_bar(ui, rect, main, scene, tools);
+    ui.advance_cursor_after_rect(rect);
+    switched
+}
+
+/// The switcher between the song's three views (`Main`), in the view bar (`view_bar`); true when it switched. The
 /// signal flow opens with all of it in view (its `scene` afresh).
 pub fn views(ui: &mut Ui, main: &mut Main, scene: &mut egui::Rect) -> bool {
     let before = *main;

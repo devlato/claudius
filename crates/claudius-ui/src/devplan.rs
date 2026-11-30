@@ -18,7 +18,8 @@
 //! (the Play from a phone window, which has claudius serve the phone's page), `radio` (the Infinite Radio window),
 //! `palette` (the command palette),
 //! `palette:say` (its microphone clicked: it listens, or stops and sends what it heard),
-//! `theme:<name>` (a theme added worn by its name; `theme:` the look again),
+//! `theme:<name>` (a theme added worn by its name; `theme:` the look again), `look:<dark|light|system>` (the look
+//! chosen, as the Look menu chooses it, so that a run can shoot both),
 //! `mic:<start|stop>` (New song's From the microphone: its recording started or stopped; what it holds goes out as
 //! `mic: ...`),
 //! `rec:<start|stop|measure>` (a take, or the latency), `rec:<play|keep|not-now>` (the take back, kept or sent; the
@@ -101,6 +102,8 @@ pub enum Step {
     Mic(bool),
     /// a theme added worn, by its name (none: the look again), as Look's menu wears one
     Theme(String),
+    /// the dark look, the light one or the system's, chosen as Look's menu chooses one, so that a run can shoot both
+    Look(crate::theme::Look),
     /// the Record window
     Record,
     /// the Play from a phone window, which has claudius serve the phone's page
@@ -316,6 +319,13 @@ impl Plan {
             "download" => Some(Step::Download((!arg.is_empty()).then(|| arg.to_string()))),
             "record" => Some(Step::Record),
             "theme" => Some(Step::Theme(arg.to_string())),
+            "look" => match crate::theme::Look::ALL.into_iter().find(|l| l.word().eq_ignore_ascii_case(arg)) {
+                Some(look) => Some(Step::Look(look)),
+                None => {
+                    say(&format!("a plan's look is look:dark, look:light or look:system, not '{step}'"));
+                    None
+                }
+            },
             "mic" => match arg {
                 "start" => Some(Step::Mic(true)),
                 "stop" => Some(Step::Mic(false)),
