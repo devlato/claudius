@@ -956,7 +956,8 @@ mod tests {
     fn the_cursor_link_carries_the_entry() {
         use base64::Engine as _;
         let base64 = base64::engine::general_purpose::STANDARD;
-        let entry = json!({ "command": "~/bin/ludwie>", "args": ["mcp"] });
+        // a command chosen for the + in its entry's base64 (the rename's "~/bin/ludwie>" has none)
+        let entry = json!({ "command": "/opt/ludwie>", "args": ["mcp"] });
         assert!(base64.encode(entry.to_string()).contains('+'), "an entry whose base64 has a +");
         let link = cursor_link(&entry);
         assert!(!link.contains('+'), "{link}");
