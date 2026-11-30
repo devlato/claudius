@@ -57,7 +57,8 @@ a comment in `_headers`.
   (1200×630, the preview image for links). `cargo xtask icons` draws the logo, the mark and the icons; `og.png` has
   the logo at (72, 64), at its own size.
 - `_headers` and `_redirects`: what Cloudflare adds to responses and where it redirects, described below.
-- `wrangler.toml`: the Worker that serves the built site on claudius.devlato.com (not published itself).
+- `wrangler.toml`: the Worker that serves the built site on ludwie.com, and sends claudius.devlato.com and www.ludwie.com
+  there (not published itself).
 - `tests/`, `package.json`, `playwright.config.mjs`: the smoke test. None of
   these belong on the website, and the smoke test checks that the build leaves them out.
 

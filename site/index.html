@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claudius: a free, open-source music producer that listens to its own songs</title>
-<meta name="description" content="A music producer that writes whole songs from real sounds and listens to them. Remake a song you love, or make music with Claude, ChatGPT or Cursor. Free and open source.">
+<title>ludwie: a free music producer that listens to its own songs</title>
+<meta name="description" content="A music producer that writes whole songs from real sounds and listens to them. Remake a song you love, or make music with Claude, ChatGPT or Cursor. Free.">
 <link rel="canonical" href="{{site_url}}/">
 <meta name="theme-color" content="#101217">
 <meta name="color-scheme" content="dark">
@@ -17,38 +17,36 @@
 <noscript><link rel="stylesheet" href="/assets/noscript.css?v={{version}}"></noscript>
 <script src="/assets/site.js?v={{version}}" defer></script>
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="claudius">
-<meta property="og:title" content="Claudius: a free, open-source music producer that listens to its own songs">
+<meta property="og:site_name" content="ludwie">
+<meta property="og:title" content="ludwie: a free music producer that listens to its own songs">
 <meta property="og:description" content="A music producer that writes, arranges, mixes and masters whole songs from real sounds, then listens to them and fixes what it hears. Start from a song you love, sample recordings you may use, or make music with Claude, ChatGPT or Cursor while you hear every change.">
 <meta property="og:url" content="{{site_url}}/">
 <meta property="og:image" content="{{site_url}}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Claudius logo, the line “A music producer that listens to its own songs”, a drum pattern in sixteen steps and a waveform coloured by song section.">
+<meta property="og:image:alt" content="The logo, the line “A music producer that listens to its own songs”, a drum pattern in sixteen steps and a waveform coloured by song section.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Claudius: a free, open-source music producer that listens to its own songs">
+<meta name="twitter:title" content="ludwie: a free music producer that listens to its own songs">
 <meta name="twitter:description" content="A music producer that writes, arranges, mixes and masters whole songs from real sounds, then listens to them and fixes what it hears. Start from a song you love, sample recordings you may use, or make music with Claude, ChatGPT or Cursor while you hear every change.">
 <meta name="twitter:image" content="{{site_url}}/og.png">
-<meta name="twitter:image:alt" content="The Claudius logo, the line “A music producer that listens to its own songs”, a drum pattern in sixteen steps and a waveform coloured by song section.">
+<meta name="twitter:image:alt" content="The logo, the line “A music producer that listens to its own songs”, a drum pattern in sixteen steps and a waveform coloured by song section.">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "Claudius",
+  "name": "ludwie",
   "alternateName": "claudius",
-  "description": "A music producer that writes whole songs from real sounds and listens to them. Remake a song you love, or make music with Claude, ChatGPT or Cursor. Free and open source.",
+  "description": "A music producer that writes whole songs from real sounds and listens to them. Remake a song you love, or make music with Claude, ChatGPT or Cursor. Free.",
   "applicationCategory": "MultimediaApplication",
   "applicationSubCategory": "Music production",
   "operatingSystem": "macOS, Windows, Linux, web browser",
   "softwareVersion": "{{version}}",
-  "license": "https://opensource.org/license/mit",
   "isAccessibleForFree": true,
   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
   "url": "{{site_url}}/",
   "downloadUrl": "{{repo_url}}/releases/latest",
   "image": "{{site_url}}/og.png",
-  "screenshot": "{{site_url}}/assets/img/studio-ripples-1600.webp",
-  "sameAs": ["{{repo_url}}"]
+  "screenshot": "{{site_url}}/assets/img/studio-ripples-1600.webp"
 }
 </script>
 </head>
@@ -57,7 +55,7 @@
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="/"><img src="/assets/logo-ripples.svg" alt="Claudius" width="152" height="39"></a>
+    <a class="brand" href="/"><span class="wordmark">ludwie</span></a>
     <nav class="nav" aria-label="Sections">
       <ul>
         <li><a href="#listen">Listen</a></li>
@@ -86,7 +84,8 @@
     <div class="hero-copy">
       <p class="tagline"><span class="chip">v{{version}}</span> Open source, MIT licence. macOS and Linux, with Windows in preview.</p>
       <h1 id="hero-title">A music producer that listens to its own&nbsp;songs.</h1>
-      <p class="lede">claudius writes, arranges, mixes and masters a song as a producer would, then listens to it with a critic that has ears, says what to fix, and fixes it. Make songs with it in the studio, in plain words, or through Claude, ChatGPT or Cursor while you hear every change. Every layer stays yours to edit: it helps you write music, and never makes a whole song in one shot.</p>
+      <p class="renamed" id="renamed">claudius is now <strong>ludwie</strong>. Until its next release, the app, its downloads and its command keep the name claudius.</p>
+      <p class="lede">ludwie writes, arranges, mixes and masters a song as a producer would, then listens to it with a critic that has ears, says what to fix, and fixes it. Make songs with it in the studio, in plain words, or through Claude, ChatGPT or Cursor while you hear every change. Every layer stays yours to edit: it helps you write music, and never makes a whole song in one shot.</p>
 
       <div class="get" data-get>
         <a class="btn btn-primary btn-get" data-get-for="mac" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-aarch64-apple-darwin.dmg">Download for Mac</a>
@@ -141,18 +140,18 @@
   <div class="wrap">
     <header class="section-head">
       <h2 id="different-title">It writes with you, and it listens</h2>
-      <p>What a DAW leaves to you, claudius does with you, and you can take over any of it.</p>
+      <p>What a DAW leaves to you, ludwie does with you, and you can take over any of it.</p>
     </header>
 
     <ul class="chain chain-loose">
       <li class="module">
         <h3>It listens to every change</h3>
-        <p>A critic with ears, listening models that run on your computer, judges each render: its loudness, balance and energy, its music theory, and whether it sounds like its genre. It says what to fix, and claudius can fix it.</p>
+        <p>A critic with ears, listening models that run on your computer, judges each render: its loudness, balance and energy, its music theory, and whether it sounds like its genre. It says what to fix, and ludwie can fix it.</p>
         <p><a href="#how">How it works</a></p>
       </li>
       <li class="module">
         <h3>Your assistant makes songs with it</h3>
-        <p>claudius is an MCP server. Claude, ChatGPT, Cursor or Codex can start a song, write its parts, listen to it and revise it, and everything they do plays in the studio as they do it.</p>
+        <p>ludwie is an MCP server. Claude, ChatGPT, Cursor or Codex can start a song, write its parts, listen to it and revise it, and everything they do plays in the studio as they do it.</p>
         <p><a href="#assistants">With an assistant</a></p>
       </li>
       <li class="module">
@@ -173,8 +172,8 @@
   <div class="wrap">
     <header class="section-head">
       <p class="channel"><span>01</span>Listen</p>
-      <h2 id="listen-title">Four songs, made by claudius on a laptop</h2>
-      <p>Each one is cut to about 40 seconds around its drop or groove. One came out of evolution and three from scripts. Next to each is what made it and what claudius printed, including the critic’s verdict.</p>
+      <h2 id="listen-title">Four songs, made by ludwie on a laptop</h2>
+      <p>Each one is cut to about 40 seconds around its drop or groove. One came out of evolution and three from scripts. Next to each is what made it and what it printed, including the critic’s verdict.</p>
     </header>
 
     <div class="tracks" data-tracks>
@@ -535,7 +534,7 @@ Low Light — dnb at 174 BPM in C minor, 112 bars (2:34)
     <header class="section-head">
       <p class="channel"><span>02</span>Assistants</p>
       <h2 id="assistants-title">Make songs with Claude, Cursor or ChatGPT</h2>
-      <p>claudius is an MCP server. An assistant connected to it sees the song you have open, edits it with scripts, mutations, evolution or raw edits, renders and judges it, and you hear every change in the studio as it happens.</p>
+      <p>ludwie is an MCP server. An assistant connected to it sees the song you have open, edits it with scripts, mutations, evolution or raw edits, renders and judges it, and you hear every change in the studio as it happens.</p>
     </header>
 
     <div class="clients">
@@ -574,7 +573,7 @@ claude plugin install claudius@claudius</code></pre>
       </article>
       <article class="client client-wide">
         <h3>ChatGPT</h3>
-        <p>Assistants in the cloud need a public HTTPS address. Run claudius with a token behind a tunnel:</p>
+        <p>Assistants in the cloud need a public HTTPS address. Run ludwie (the command <code>claudius</code>) with a token behind a tunnel:</p>
         <pre class="code"><code class="language-sh">TOKEN=$(openssl rand -hex 16)
 echo "$TOKEN"
 claudius serve --public --token "$TOKEN"
@@ -602,7 +601,7 @@ cloudflared tunnel --url http://127.0.0.1:7878</code></pre>
     <header class="section-head">
       <p class="channel"><span>03</span>From a song</p>
       <h2 id="remix-title">Start from a song you love</h2>
-      <p>Give claudius a recording, a song of yours or one you love, and it hears its tempo, key, chords and sections and the phrases sung, to the beat. The app takes it apart into its voice, drums, bass and the rest on your own computer. Then it makes something of it, the way a producer would.</p>
+      <p>Give ludwie a recording, a song of yours or one you love, and it hears its tempo, key, chords and sections and the phrases sung, to the beat. The app takes it apart into its voice, drums, bass and the rest on your own computer. Then it makes something of it, the way a producer would.</p>
     </header>
     <ul class="chain">
       <li class="module">
@@ -615,7 +614,7 @@ cloudflared tunnel --url http://127.0.0.1:7878</code></pre>
       </li>
       <li class="module">
         <h3><span class="module-num">3</span>Rebuild it</h3>
-        <p>The song made again with every note yours to change: its drums, bass and parts as the notes they play, on claudius’s own sounds, its voice on a track of its own.</p>
+        <p>The song made again with every note yours to change: its drums, bass and parts as the notes they play, on ludwie’s own sounds, its voice on a track of its own.</p>
       </li>
       <li class="module">
         <h3><span class="module-num">4</span>Sample it</h3>
@@ -631,7 +630,7 @@ cloudflared tunnel --url http://127.0.0.1:7878</code></pre>
     <header class="section-head">
       <p class="channel"><span>04</span>Plain words</p>
       <h2 id="ask-title">Change anything by saying it</h2>
-      <p>Press <kbd>Cmd</kbd>&nbsp;<kbd>K</kbd> in the studio and type what you want, as you would say it, or ask about the song. claudius reads it on your computer and shows the change it understood before anything happens. A word typed with a slip is read as the word meant, and every change can be undone.</p>
+      <p>Press <kbd>Cmd</kbd>&nbsp;<kbd>K</kbd> in the studio and type what you want, as you would say it, or ask about the song. ludwie reads it on your computer and shows the change it understood before anything happens. A word typed with a slip is read as the word meant, and every change can be undone.</p>
     </header>
     <ul class="chain">
       <li class="module">
@@ -640,7 +639,7 @@ cloudflared tunnel --url http://127.0.0.1:7878</code></pre>
       </li>
       <li class="module">
         <h3><span class="module-num">“</span>swap the piano for a rhodes</h3>
-        <p>Another sound for a track, from the instruments claudius has.</p>
+        <p>Another sound for a track, from the instruments ludwie has.</p>
       </li>
       <li class="module">
         <h3><span class="module-num">“</span>what key is it in?</h3>
@@ -655,7 +654,7 @@ cloudflared tunnel --url http://127.0.0.1:7878</code></pre>
     <header class="section-head">
       <p class="channel"><span>05</span>How it works</p>
       <h2 id="how-title">Compose, render, listen, revise</h2>
-      <p>A song goes round this loop until the critic runs out of complaints or you stop it. Under each stage is what claudius printed while it made Paper Lanterns.</p>
+      <p>A song goes round this loop until the critic runs out of complaints or you stop it. Under each stage is what it printed while it made Paper Lanterns.</p>
     </header>
 
     <ol class="chain">
@@ -714,7 +713,7 @@ verdict: 94/100 (arc 0.91, genre 0.95, mix 1.00, production 0.76, theory 1.00)</
     <header class="section-head">
       <p class="channel"><span>06</span>Script</p>
       <h2 id="script-title">The song is a script</h2>
-      <p>A claudius script is <a href="https://rhai.rs">Rhai</a> with mini-notation patterns borrowed from <a href="https://strudel.cc">Strudel</a>. One cycle of a pattern is one bar. This is all of Paper Lanterns:</p>
+      <p>A ludwie script is <a href="https://rhai.rs">Rhai</a> with mini-notation patterns borrowed from <a href="https://strudel.cc">Strudel</a>. One cycle of a pattern is one bar. This is all of Paper Lanterns:</p>
     </header>
 
     <div class="script-grid">
@@ -798,7 +797,7 @@ claudius reference</code></pre>
     </header>
 
     <figure class="shot shot-main">
-      <img src="/assets/img/studio-ripples-1200.webp" srcset="/assets/img/studio-ripples-800.webp 800w, /assets/img/studio-ripples-1200.webp 1200w, /assets/img/studio-ripples-1600.webp 1600w" sizes="(min-width: 1248px) 1200px, calc(100vw - 32px)" width="1600" height="985" loading="lazy" decoding="async" alt="The Claudius studio with Faded Engine, a deep house song in E major at 118 BPM, rendered and open. At the top, the transport and its cyan readout, the tempo, key and swing, and the score; below, the arrangement with seven coloured sections (intro, groove, break, build, drop, drop2, outro) and one row per track, the master waveform coloured by section, and the step sequencer for kick, clap, hat, shaker and perc. On the right, the selected section’s settings and the verdict: 97 out of 100 and the one thing to fix.">
+      <img src="/assets/img/studio-ripples-1200.webp" srcset="/assets/img/studio-ripples-800.webp 800w, /assets/img/studio-ripples-1200.webp 1200w, /assets/img/studio-ripples-1600.webp 1600w" sizes="(min-width: 1248px) 1200px, calc(100vw - 32px)" width="1600" height="985" loading="lazy" decoding="async" alt="The studio with Faded Engine, a deep house song in E major at 118 BPM, rendered and open. At the top, the transport and its cyan readout, the tempo, key and swing, and the score; below, the arrangement with seven coloured sections (intro, groove, break, build, drop, drop2, outro) and one row per track, the master waveform coloured by section, and the step sequencer for kick, clap, hat, shaker and perc. On the right, the selected section’s settings and the verdict: 97 out of 100 and the one thing to fix.">
       <figcaption>The arrangement, the step sequencer and the verdict. Sections are blocks you drag to reorder and right-click to duplicate, insert or remove; each track has a cell per section that switches it on or off there.</figcaption>
     </figure>
 
@@ -819,7 +818,7 @@ claudius reference</code></pre>
 
     <div class="studio-cta">
       <p><a class="btn btn-primary" href="/studio/?mock">Open the studio demo</a></p>
-      <p>The demo runs claudius itself in your browser: the same composer, script language and renderer as the app, on claudius' own synths. A new song plays its first bars in a few seconds and the whole of it soon after, and the download button hands it to you. The app adds the sample packs' instruments, the ears that judge a song, recording, evolution and publishing: run <code>claudius studio</code>.</p>
+      <p>The demo runs ludwie itself in your browser: the same composer, script language and renderer as the app, on ludwie's own synths. A new song plays its first bars in a few seconds and the whole of it soon after, and the download button hands it to you. The app adds the sample packs' instruments, the ears that judge a song, recording, evolution and publishing: run <code>claudius studio</code>.</p>
     </div>
   </div>
 </section>
@@ -869,7 +868,7 @@ claudius reference</code></pre>
     <div class="sound-kinds">
       <div class="kind">
         <h3>Apple Loops</h3>
-        <p>When GarageBand or Logic content is installed, claudius uses it too, about 14,000 loops on a full install. Apple licenses these loops for your own music; claudius reads them where GarageBand put them and copies nothing except one-shot cuts in its cache. The songs on this page use none.</p>
+        <p>When GarageBand or Logic content is installed, ludwie uses it too, about 14,000 loops on a full install. Apple licenses these loops for your own music; ludwie reads them where GarageBand put them and copies nothing except one-shot cuts in its cache. The songs on this page use none.</p>
       </div>
       <div class="kind">
         <h3>Your own sounds</h3>
@@ -957,17 +956,14 @@ claudius studio                 # the studio window, with the engine inside</cod
 <footer class="foot">
   <div class="wrap foot-in">
     <div class="foot-brand">
-      <img src="/assets/mark-ripples.svg" alt="" width="22" height="26">
-      <p>Claudius {{version}}. MIT licence.</p>
+      <p>ludwie {{version}}.</p>
     </div>
     <ul class="foot-links">
       <li><a href="/docs/">Documentation</a></li>
-      <li><a href="{{repo_url}}">Source on GitHub</a></li>
       <li><a href="/docs/changelog.html">Changelog</a></li>
-      <li><a href="{{repo_url}}/blob/main/LICENSE">Licence</a></li>
       <li><a href="/feedback/">Send feedback</a></li>
     </ul>
-    <p class="foot-note">This site makes no requests to anyone else: no analytics, no cookies, no fonts or scripts from other servers; feedback you send goes to claudius' own. Code and readouts are set in <a href="/assets/fonts/hack-license.txt">Hack</a>.</p>
+    <p class="foot-note">This site counts visits with Cloudflare Web Analytics, which sets no cookies and keeps nothing that identifies you; it loads no fonts or other scripts from other servers, and feedback you send goes to ludwie's own. Code and readouts are set in <a href="/assets/fonts/hack-license.txt">Hack</a>.</p>
   </div>
 </footer>
 </body>

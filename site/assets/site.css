@@ -256,6 +256,24 @@ button {
   height: auto;
 }
 
+/* the name, set as a word until the logo (a lowercase handwritten cursive) is drawn */
+.wordmark {
+  display: inline-block;
+  font-size: 28px;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 39px;
+  color: var(--text, #f2f3f5);
+}
+
+/* the line that says claudius is now ludwie */
+.renamed {
+  margin: 0 0 12px;
+  font-size: 15px;
+  opacity: 0.85;
+}
+
 .nav ul,
 .top-links {
   display: flex;

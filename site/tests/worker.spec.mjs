@@ -4,7 +4,7 @@
 import { test, expect } from "@playwright/test";
 import worker, { supplement } from "../worker/index.js";
 
-const ORIGIN = "https://claudius.devlato.com";
+const ORIGIN = "https://ludwie.com";
 const assets = { fetch: async (r) => new Response(`asset ${new URL(r.url).pathname}`) };
 const get = (path, init, env = {}) =>
   worker.fetch(new Request(ORIGIN + path, init), { ASSETS: assets, ...env }, { waitUntil() {} });
@@ -59,6 +59,22 @@ const RECORD = {
   duration: 175000,
   filesize: 4604953,
 };
+
+test.describe("the site's addresses", () => {
+  test("an old address sends every request on to ludwie.com, its path and query kept, and ludwie.com answers itself", async () => {
+    const at = (url) => worker.fetch(new Request(url), { ASSETS: assets }, { waitUntil() {} });
+    for (const old of ["https://claudius.devlato.com", "https://www.ludwie.com"]) {
+      const r = await at(`${old}/docs/guide/cli.html?x=1#y`);
+      expect(r.status, old).toBe(301);
+      expect(r.headers.get("location"), old).toBe("https://ludwie.com/docs/guide/cli.html?x=1");
+      const search = await at(`${old}/studio/samples/search?q=sad%20piano`);
+      expect(search.headers.get("location"), old).toBe("https://ludwie.com/studio/samples/search?q=sad%20piano");
+    }
+    const home = await at("https://ludwie.com/");
+    expect(home.status).toBe(200);
+    expect(await home.text()).toBe("asset /");
+  });
+});
 
 test.describe("the samples Worker", () => {
   // run as a Worker runs off the edge, with no cache: serve.mjs puts one in for the test server, and a spec that loads it
