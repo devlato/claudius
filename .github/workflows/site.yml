@@ -127,3 +127,25 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
         run: echo "Deployed main to $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
+      # IndexNow tells Bing, Yandex, Seznam and Naver which pages there are, so that they read the site again now
+      # rather than at their next crawl. The key is public by design: the file of its name at the site's root says it,
+      # which shows that the site sent the list; the step reads it from that file's name. A list that does not go is said as a warning, not a failed deploy.
+      - name: Tell search engines
+        if: steps.deploy.outcome == 'success'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          key=$(find . -regextype posix-extended -regex '.*/[0-9a-f]{32}\.txt' -printf '%f\n' | head -n 1)
+          KEY=${key%.txt}
+          if [ -z "$KEY" ]; then echo "::warning title=IndexNow::the site has no key file"; exit 0; fi
+          host=${SITE_URL#https://}; host=${host%%/*}
+          urls=$(curl -fsS --retry 5 --retry-all-errors "$SITE_URL/sitemap.xml" | grep -o '<loc>[^<]*</loc>' \
+            | sed 's#</*loc>##g' | jq -R . | jq -s -c .)
+          body=$(jq -n -c --arg host "$host" --arg key "$KEY" --arg at "$SITE_URL/$KEY.txt" --argjson urls "$urls" \
+            '{host: $host, key: $key, keyLocation: $at, urlList: $urls}')
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 -H 'Content-Type: application/json; charset=utf-8' \
+            -d "$body" https://api.indexnow.org/indexnow)
+          case $code in
+            200 | 202) echo "IndexNow took $(echo "$urls" | jq length) pages ($code)" >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "::warning title=IndexNow::the list of pages did not go (HTTP $code)" ;;
+          esac
