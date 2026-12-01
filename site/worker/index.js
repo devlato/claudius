@@ -67,8 +67,8 @@ function where(url) {
 /**
  * Whether a recording is a file of a paper's supplementary material, which a bot imports to Wikimedia Commons under the
  * names their journals give them (PLOS's `…-pone.0062397.s008.oga`, Springer's `…_MOESM1_ESM`, Scientific Reports'
- * `srep01234-s2`, Frontiers' `fpsyg-05-00123-s001`): a voice in one may hold a note, but it is no music. As claudius
- * reads them (`claudius_packs::online::supplement`).
+ * `srep01234-s2`, Frontiers' `fpsyg-05-00123-s001`): a voice in one may hold a note, but it is no music. As ludwie
+ * reads them (`ludwie_packs::online::supplement`).
  */
 export function supplement(name) {
   const n = name.toLowerCase();

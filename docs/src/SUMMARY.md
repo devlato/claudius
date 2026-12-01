@@ -24,7 +24,7 @@
 
 # For producers and musicians
 
-- [claudius for DAW users](learn/producers/daw-users.md)
+- [ludwie for DAW users](learn/producers/daw-users.md)
 - [Harmony](learn/producers/harmony.md)
 - [Rhythm and groove](learn/producers/rhythm.md)
 - [Sounds, samples and sound design](learn/producers/sounds.md)
@@ -63,7 +63,7 @@
 - [Errors and limits](language/limits.md)
 - [Quick reference](language/quick-reference.md)
 
-# Using claudius
+# Using ludwie
 
 - [Command line](guide/cli.md)
 - [MCP tools](guide/mcp.md)
@@ -114,7 +114,7 @@
 - [0013 Requests in plain words, read on the device](design/0013-requests.md)
 - [0014 A small model taught to read requests](design/0014-request-model.md)
 - [0015 Requests said aloud, heard on the device](design/0015-spoken-requests.md)
-- [0016 Settings any later claudius reads](design/0016-settings-any-later-claudius-reads.md)
+- [0016 Settings any later ludwie reads](design/0016-settings-any-later-ludwie-reads.md)
 - [0017 A rebuild that sounds like the recording](design/0017-rebuild-from-its-parts.md)
 - [0018 Processors: effects with several tracks in](design/0018-processors.md)
 - [0019 Libraries of sounds and effects](design/0019-libraries.md)
@@ -124,6 +124,7 @@
 - [0023 The live mix, first by windows](design/0023-the-live-mix-by-windows.md)
 - [0024 The radio in the app](design/0024-the-radio-in-the-app.md)
 - [0025 The signal flow as the song's lanes](design/0025-the-signal-flow-as-lanes.md)
+- [0031 claudius is now ludwie](design/0031-ludwie.md)
 
 # Contributing
 
@@ -138,7 +139,7 @@
 
 # Credits
 
-- [What claudius is built on](credits.md)
+- [What ludwie is built on](credits.md)
   - [Libraries](credits/libraries.md)
 
 ---

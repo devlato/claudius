@@ -51,7 +51,7 @@ start of its bar, so the two agree.
 
 ## Telling the song its chords
 
-Writing the chords inside a pattern works, but claudius can do more when the song itself knows its progression. Set
+Writing the chords inside a pattern works, but ludwie can do more when the song itself knows its progression. Set
 it once with `prog()`, and play it with `chord("prog")`:
 
 ```js
@@ -65,7 +65,7 @@ track("chords", chord("prog").s("epiano"));
 
 `prog("A", ...)` names the song's main progression `A`. `bars_per_chord(1)` makes each chord last one bar (a blank
 song starts that way; a 2 would hold each chord for two bars). `chord("prog")` plays whatever chord the progression
-has at each moment. Now the song's harmony is in one place: other parts can follow it, claudius checks your melody
+has at each moment. Now the song's harmony is in one place: other parts can follow it, ludwie checks your melody
 against it, and a second progression for another section is one more line.
 
 ## A bass that follows
@@ -103,7 +103,7 @@ track("chords", chord("prog").struct("x ~ ~ x ~ ~ x ~").s("epiano").legato(0.5))
 The rhythm `x ~ ~ x ~ ~ x ~` puts three chords in each bar, unevenly spaced (3 + 3 + 2 eighth notes). It is one of the
 oldest rhythms in dance music, and it rubs nicely against the steady kick.
 
-You did not choose which A, C and E to play, or in which order. claudius picks the notes of each chord so they move as
+You did not choose which A, C and E to play, or in which order. ludwie picks the notes of each chord so they move as
 little as possible from the chord before. Musicians call that **voice leading**, and it is why the chords sound
 connected rather than jumping around.
 
@@ -159,4 +159,4 @@ track("chords", chord("prog").struct("x ~ ~ x ~ ~ x ~").s("epiano").legato(0.5))
 track("pad",    chord("prog").s("pad").role("pad"));
 ```
 
-[Pitch](../../language/pitch.md#chord-symbols) lists every chord name claudius understands.
+[Pitch](../../language/pitch.md#chord-symbols) lists every chord name ludwie understands.

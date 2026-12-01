@@ -1,19 +1,19 @@
 # Sample packs
 
-The sample packs are recordings of real instruments and drum machines, mapped so that claudius can play any note at
+The sample packs are recordings of real instruments and drum machines, mapped so that ludwie can play any note at
 any velocity with them. Every pack in the default set is under a licence that lets you make and publish music with
-it. Without packs claudius synthesizes every sound; with them, every new song draws its parts from all the installed
+it. Without packs ludwie synthesizes every sound; with them, every new song draws its parts from all the installed
 instruments that suit its genre (a flute or a vibraphone for a lofi lead, a string section or a choir for a trap pad,
 a Rhodes or an organ for house chords) and its drums from all the installed kits, so two songs of one genre rarely
 sound alike. The studio's Instruments tab offers every instrument that can play a part.
 
-Packs live in `~/Library/Application Support/claudius/packs` on macOS and `~/.local/share/claudius/packs` on Linux,
-or in `$CLAUDIUS_PACKS`. Each pack is a folder with an `index.json` (its licence, attribution, files and how every
+Packs live in `~/Library/Application Support/ludwie/packs` on macOS and `~/.local/share/ludwie/packs` on Linux,
+or in `$LUDWIE_PACKS`. Each pack is a folder with an `index.json` (its licence, attribution, files and how every
 instrument maps onto them) and a `files/` folder.
 
 ## The packs
 
-`claudius-packs list` shows every pack with its state and licence. The 22 default packs hold 254 instruments:
+`ludwie-packs list` shows every pack with its state and licence. The 22 default packs hold 254 instruments:
 
 | pack | what | instruments | licence | credit required | on disk |
 |---|---|---|---|---|---|
@@ -44,7 +44,7 @@ The download is about 3.2 GB, larger than the 1.6 GB on disk, because `vsco2`, `
 `growlybass`, `voice`, `solocello`, `erhu`, `body`, `zamenhof` and `miscellania` arrive as WAV and are converted to
 lossless FLAC as they install; each conversion is read back and compared with the WAV. Where a pack was cut for size
 (the piano keeps 5 of its 16 velocity layers, VSCO leaves out the tremolo and muted brass), the pack's description in
-`claudius-packs list` says what was left out.
+`ludwie-packs list` says what was left out.
 
 Two more packs install only when you name them:
 
@@ -69,10 +69,10 @@ as nothing says what you may do with music made with them; choose them by hand i
 ## Installing
 
 ```sh
-claudius setup                          # the default packs and the listening models, asking first
-claudius-packs install --defaults       # the default packs only
-claudius-packs install splendid          # one pack
-claudius-packs install mridangam --accept-licence
+ludwie setup                          # the default packs and the listening models, asking first
+ludwie-packs install --defaults       # the default packs only
+ludwie-packs install splendid          # one pack
+ludwie-packs install mridangam --accept-licence
 ```
 
 | flag | what it does |
@@ -88,9 +88,9 @@ system's `tar` (or `unzip`). Each file downloads to a `.part` file, is checked a
 renamed into place, so an interrupted install resumes where it stopped: run the same command again. Installing a
 pack that is already there downloads only what is missing and deletes files its index no longer uses.
 
-A later claudius can add instruments to a pack (FreePats's distorted guitar came after the pack's first release). A
-pack installed before lacks them, and a synth plays their parts until it is installed again: `claudius-packs list`
-shows it as `lacks N`, `claudius doctor` names what it lacks, and `claudius setup`, the studio's **Download the
+A later ludwie can add instruments to a pack (FreePats's distorted guitar came after the pack's first release). A
+pack installed before lacks them, and a synth plays their parts until it is installed again: `ludwie-packs list`
+shows it as `lacks N`, `ludwie doctor` names what it lacks, and `ludwie setup`, the studio's **Download the
 instruments** and `install_packs` fetch only those instruments.
 
 Listing a repository uses GitHub's API, which allows 60 requests an hour without an account. If an install fails
@@ -100,17 +100,17 @@ it again.
 ## Removing
 
 ```sh
-claudius-packs remove splendid
+ludwie-packs remove splendid
 ```
 
-`remove` deletes the folder `<packs>/<name>` and everything in it. It takes a plain pack name, as `claudius-packs list`
+`remove` deletes the folder `<packs>/<name>` and everything in it. It takes a plain pack name, as `ludwie-packs list`
 shows it, and only for a pack that is installed (its folder has an `index.json`) or that the registry knows, which
 covers a half-finished install. Anything else is refused and nothing is deleted:
 
 ```text
-$ claudius-packs remove ..
+$ ludwie-packs remove ..
 Error: '..' is not a pack name
-$ claudius-packs remove nonexistentpack
+$ ludwie-packs remove nonexistentpack
 Error: pack nonexistentpack is not installed
 ```
 
@@ -130,17 +130,17 @@ A script or a genre asks for an instrument by name, and the installed packs deci
 | `RolandTR909_bd` | a Strudel bank name: bank `RolandTR909`, sound `bd` |
 | `bd` with bank `tr909` | that kit's kick |
 
-`claudius-packs resolve` answers what a name plays on your machine, and `claudius-packs aliases` lists every friendly
+`ludwie-packs resolve` answers what a name plays on your machine, and `ludwie-packs aliases` lists every friendly
 name with what it resolves to now (264 of them with the default packs):
 
 ```text
-$ claudius-packs resolve piano
+$ ludwie-packs resolve piano
 salamander:piano
-$ claudius-packs resolve bd:2 909
+$ ludwie-packs resolve bd:2 909
 tr909:bd:2
-$ claudius-packs resolve sd acoustic
+$ ludwie-packs resolve sd acoustic
 muldjord:sd
-$ claudius-packs resolve theremin
+$ ludwie-packs resolve theremin
 Error: nothing installed matches theremin
 ```
 
@@ -176,16 +176,16 @@ or `.n("0 1 2")`. The drum machines have many:
 - `sonicpi`: each group's sounds, in the order of their names, which they also answer to: `vinyl:3` is
   `vinyl_scratch`, `bd:6` is `bd_haus`.
 
-`claudius-packs instruments` shows how many variations each instrument has.
+`ludwie-packs instruments` shows how many variations each instrument has.
 
 ## Strudel sample maps
 
 Any [Strudel](https://strudel.cc) sample map can be added as a pack of your own:
 
 ```sh
-claudius-packs add-map github:tidalcycles/uzu-drumkit       # reads strudel.json on the main branch
-claudius-packs add-map github:user/repo/branch/sub/folder   # strudel.json in that folder
-claudius-packs add-map https://example.org/samples.json
+ludwie-packs add-map github:tidalcycles/uzu-drumkit       # reads strudel.json on the main branch
+ludwie-packs add-map github:user/repo/branch/sub/folder   # strudel.json in that folder
+ludwie-packs add-map https://example.org/samples.json
 ```
 
 ```text
@@ -196,7 +196,7 @@ The pack is named after the GitHub owner and repository (`tidalcycles-uzu-drumki
 refused), and installs lazily: each sample downloads the first time a song plays it. Its sounds take the names in the map, so a map with `RolandTR909_bd` answers to
 `s("bd").bank("RolandTR909")`. The licence comes from the map's `_license` field or, failing that, from the GitHub
 repository. When there is none, it is recorded as `unknown`, `add-map` prints a warning, and every song that uses
-the pack says so in its `credits.txt`. `claudius-packs install <name>` downloads all of a user pack's samples at once.
+the pack says so in its `credits.txt`. `ludwie-packs install <name>` downloads all of a user pack's samples at once.
 
 ## Credits
 
@@ -214,19 +214,19 @@ The packs whose licence requires credit (CC BY) come first, then the others as a
 `Warning: licence unknown for ...` line for any pack without a known licence. When you publish the song, put the
 lines of the packs that require credit where you credit the music.
 
-`claudius-packs credits` prints the required credits of every installed pack, and `claudius-packs credits piano
+`ludwie-packs credits` prints the required credits of every installed pack, and `ludwie-packs credits piano
 rhodes bd@tr909` those of the packs behind specific names (`name@bank` for a drum in a bank).
 
 ## Auditioning
 
 | command | what it does |
 |---|---|
-| `claudius-packs instruments` | every installed instrument with its range, velocity layers, round robins, zones and variations |
-| `claudius-packs render <name> <out.wav> [--bank B] [--notes 60,64,67] [--secs S]` | renders a chord with one instrument |
-| `claudius-packs audition [dir] [--pack P]` | renders every instrument (an arpeggio, or a few hits for drums, and a beat per kit) into `dir` (`/tmp/claudius-packs-audition`), and reports instruments that are silent or seem mapped an octave off |
+| `ludwie-packs instruments` | every installed instrument with its range, velocity layers, round robins, zones and variations |
+| `ludwie-packs render <name> <out.wav> [--bank B] [--notes 60,64,67] [--secs S]` | renders a chord with one instrument |
+| `ludwie-packs audition [dir] [--pack P]` | renders every instrument (an arpeggio, or a few hits for drums, and a beat per kit) into `dir` (`/tmp/ludwie-packs-audition`), and reports instruments that are silent or seem mapped an octave off |
 
 ```text
-$ claudius-packs instruments
+$ ludwie-packs instruments
 salamander:piano                     piano                pitched   A0..C8   layers 5  rr 1  zones 150  variants 1
 epianos:wurlitzer                    electric piano       pitched   A1..G#6  layers 4  rr 1  zones 48   variants 1
 vcsl:marimba                         mallets              pitched   F2..C7   layers 1  rr 1  zones 30   variants 1   one-shot
@@ -235,6 +235,6 @@ vcsl:marimba                         mallets              pitched   F2..C7   lay
 
 ## Memory
 
-Decoded samples stay in memory once played, up to 3072 MB by default (`CLAUDIUS_PACKS_CACHE_MB` changes the
+Decoded samples stay in memory once played, up to 3072 MB by default (`LUDWIE_PACKS_CACHE_MB` changes the
 budget). When a new sample takes the cache over budget, the samples used longest ago that nothing is playing are
 dropped until it is back to 80 % of the budget; they are decoded again the next time they play.

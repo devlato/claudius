@@ -1,14 +1,14 @@
 # Exporting
 
 A song's master is `song.wav` in its folder, 24-bit at 48 kHz, and every song folder has a 256 kbps `song.mp3` beside
-it. `claudius export` writes the master in any other format:
+it. `ludwie export` writes the master in any other format:
 
 ```sh
-claudius export out/deep_house-liquid-avenue-21 --format flac       # liquid-avenue.flac in the song's folder
-claudius export out/deep_house-liquid-avenue-21 -f mp3,wav:16,opus   # three files at once
-claudius export out/deep_house-liquid-avenue-21 -f mp3 -o ~/Desktop/liquid-avenue.mp3
-claudius export ~/Music/mix.wav -f aac --title "Night Bus" --artist "Ana"
-claudius export --list                                                # every format, and any this machine cannot write
+ludwie export out/deep_house-liquid-avenue-21 --format flac       # liquid-avenue.flac in the song's folder
+ludwie export out/deep_house-liquid-avenue-21 -f mp3,wav:16,opus   # three files at once
+ludwie export out/deep_house-liquid-avenue-21 -f mp3 -o ~/Desktop/liquid-avenue.mp3
+ludwie export ~/Music/mix.wav -f aac --title "Night Bus" --artist "Ana"
+ludwie export --list                                                # every format, and any this machine cannot write
 ```
 
 ```text
@@ -68,13 +68,13 @@ Apple Lossless are for Apple's apps: Chrome and the browsers built on it play ne
 
 ## Tags
 
-Files carry the song's title (or `--title`), `--artist`, `--album`, and the name and version of the claudius that
+Files carry the song's title (or `--title`), `--artist`, `--album`, and the name and version of the ludwie that
 made them: ID3v2 in MP3, Vorbis comments in FLAC, Opus and Ogg. AAC and Apple Lossless carry them when ffmpeg writes
 them; Core Audio writes none.
 
 ## How each format is written
 
-WAV, AIFF, FLAC, MP3 and Opus are written by claudius itself, in Rust, and Ogg Vorbis by libvorbis (aoTuV), which is
+WAV, AIFF, FLAC, MP3 and Opus are written by ludwie itself, in Rust, and Ogg Vorbis by libvorbis (aoTuV), which is
 built in: none needs another program. FLAC is encoded frame by frame, each frame in the smaller of two ways of
 choosing its predictors, or holding its samples verbatim where both would take more; every FLAC is decoded again
 before it is kept, and stored verbatim throughout if it does not come back exactly. AAC and Apple Lossless come from the system's encoder: Core Audio on macOS, which is Apple's own
@@ -82,4 +82,4 @@ AAC encoder, and ffmpeg on Windows and Linux. Where neither is there, those two 
 so, and exporting them fails with `AAC needs Core Audio (macOS) or ffmpeg, and this machine has neither`.
 
 Measured on a song against the usual encoders at the same bitrate (the spectrum's difference from the master, in
-third-octave bands), claudius' MP3 matches LAME's at 192 and 320 kbps, and its Opus matches libopus at 160 kbps.
+third-octave bands), ludwie's MP3 matches LAME's at 192 and 320 kbps, and its Opus matches libopus at 160 kbps.

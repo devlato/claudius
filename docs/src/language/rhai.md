@@ -117,8 +117,8 @@ track("hats", s("[~ hh]" + "*4"));
 
 ## Printing
 
-`print(x)` and `debug(x)` write to the script's log: the terminal for `claudius script`, the log panel in the studio.
-Lines printed by the script come after the lines claudius writes for each `track()`.
+`print(x)` and `debug(x)` write to the script's log: the terminal for `ludwie script`, the log panel in the studio.
+Lines printed by the script come after the lines ludwie writes for each `track()`.
 
 ```js
 blank("house");

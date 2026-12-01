@@ -1,12 +1,12 @@
 name: Feature request
-description: Something you want claudius to do.
+description: Something you want ludwie to do.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
       label: What you are trying to do
-      description: The song, the sound or the workflow you are after, and where claudius gets in the way.
+      description: The song, the sound or the workflow you are after, and where ludwie gets in the way.
     validations:
       required: true
   - type: textarea

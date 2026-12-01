@@ -1,23 +1,23 @@
 # Samples from free online libraries
 
-Drum breaks, vinyl crackle, field recordings, old records, stems: claudius finds them in free online libraries and
+Drum breaks, vinyl crackle, field recordings, old records, stems: ludwie finds them in free online libraries and
 downloads them, keeping only what their licences let you make and publish music with.
 
 ```sh
-claudius samples search "vinyl crackle"
-claudius samples get freesound:383762
+ludwie samples search "vinyl crackle"
+ludwie samples get freesound:383762
 ```
 
 ## The libraries
 
-| library | what it has | how claudius asks |
+| library | what it has | how ludwie asks |
 |---|---|---|
 | [Openverse](https://openverse.org) | an index of Freesound's sounds (breaks, loops, one-shots, textures, field recordings), Wikimedia Commons' recordings and Jamendo's songs | its API, without a key: 20 searches a minute, 200 a day |
 | [Wikimedia Commons](https://commons.wikimedia.org) | recordings Openverse leaves out: old records, orchestras, instruments, free stems | its API |
 | [ccMixter](https://ccmixter.org) | stems, a cappellas and samples shared to be remixed | its API |
 
 Each search asks all three, unless `--source` names some. Openverse returns Freesound's high-quality previews (MP3 at
-about 128 kbps), which is what claudius downloads from it.
+about 128 kbps), which is what ludwie downloads from it.
 
 ## The licences
 
@@ -25,14 +25,14 @@ A search keeps what you may publish music made with, with at most a credit, as f
 
 | licence | kept | what it asks of you |
 |---|---|---|
-| CC0, a public domain mark from the author | yes | nothing; claudius credits them anyway |
-| CC BY | yes | credit, which claudius writes into the song's `credits.txt` |
+| CC0, a public domain mark from the author | yes | nothing; ludwie credits them anyway |
+| CC BY | yes | credit, which ludwie writes into the song's `credits.txt` |
 | public domain by age (records from before 1926, say) | with `--us-public-domain` | nothing in the United States; elsewhere the tune on the record may still belong to its composer's heirs, for 70 years after the composer's death |
 | CC BY-SA | with `--share-alike` | the music made with it must carry the same licence |
 | non-commercial or no derivatives | never | |
 
 The libraries record the licence each uploader chose. An uploader cannot give away a record they do not own, so
-claudius also leaves out uploads whose own titles or tags say they were cut from someone's record ("sampled from",
+ludwie also leaves out uploads whose own titles or tags say they were cut from someone's record ("sampled from",
 "70s sample", "vinyl rip"). That is a guard, not a guarantee: a sound you plan to publish is worth a look at its
 page, which its credit links.
 
@@ -45,8 +45,8 @@ Spotify, Apple Music or SoundCloud.
 
 ## Where they go, and credits
 
-A sound downloads into the samples folder, `<data dir>/claudius/samples/<library>/` (`CLAUDIUS_SAMPLES` moves it), with
-a `.json` beside it: its title, author, licence and page. `claudius samples list` lists them.
+A sound downloads into the samples folder, `<data dir>/ludwie/samples/<library>/` (`LUDWIE_SAMPLES` moves it), with
+a `.json` beside it: its title, author, licence and page. `ludwie samples list` lists them.
 
 A song that plays one, through `.s("/path/to/the/sound.mp3")` in a script or anywhere else a file can be used, credits
 it in its `credits.txt`:
@@ -65,27 +65,27 @@ cut from.
 A take or a phrase cut from a downloaded recording credits it the same way, beside its file: adding one with
 `add_take` or sampling it with `sample_song` keeps its credit with what the song plays.
 
-A claudius shared with others may read the samples folder, as it reads the sample packs
-([What a shared claudius may read and write](samples.md#what-a-shared-claudius-may-read-and-write)).
+A ludwie shared with others may read the samples folder, as it reads the sample packs
+([What a shared ludwie may read and write](samples.md#what-a-shared-ludwie-may-read-and-write)).
 
 ## Choosing one in the studio
 
 The studio's **Add a recording** window (the **+** after the record button) searches the same libraries: type a few
 words and press **Search**, press ▶ beside a recording to hear it, and **Choose** to hold it. Then **Add it whole as
 a track** adds it as a [take](samples.md#takes) to trim and put effects on, and **Sample its vocals...** offers its
-sung phrases to [hear and choose](samples.md#choosing-the-pieces-first). Either way claudius downloads it once into the
+sung phrases to [hear and choose](samples.md#choosing-the-pieces-first). Either way ludwie downloads it once into the
 samples folder, and the song credits it. Behind the window
 are `GET /api/library/search?q=WORDS` and `GET /api/library/audio?id=ID` ([HTTP API](http-api.md#routes)).
 
 Wherever a command takes a recording's path (`add_take`, `sample_song`, `analyze` and `remake`), `library:<id>` names
-one a search found: claudius downloads it and uses the file. An assistant searches with `search_recordings`, which
+one a search found: ludwie downloads it and uses the file. An assistant searches with `search_recordings`, which
 lists each as `library:<id>`:
 
 ```text
 library:freesound:629052  "Rain on a window" by Someone, CC BY 4.0, 64 s (https://freesound.org/s/629052/)
 ```
 
-A claudius that may not write its samples folder (one shared with `--files` elsewhere) answers that it keeps no
+A ludwie that may not write its samples folder (one shared with `--files` elsewhere) answers that it keeps no
 recordings from the libraries.
 
 ## Songs built on samples
@@ -96,12 +96,12 @@ the song's bass plays on. Trip-hop, boom bap, lo-fi, jungle, big beat and filter
 by default, as their records are; a song of another genre is when asked:
 
 ```sh
-claudius make --genre trip_hop                            # gathers what trip-hop samples first, then composes
-claudius make --genre house --sampled                     # house built on the records house producers dig for
-claudius make --genre house --sample-search "70s soul"    # ... or on a phrase found for your own words
-claudius make --genre lofi --unsampled                    # lo-fi of its own sounds
-claudius samples gather trip_hop                          # or gather on its own
-claudius make --genre trip_hop --offline                  # play what was gathered before, download nothing
+ludwie make --genre trip_hop                            # gathers what trip-hop samples first, then composes
+ludwie make --genre house --sampled                     # house built on the records house producers dig for
+ludwie make --genre house --sample-search "70s soul"    # ... or on a phrase found for your own words
+ludwie make --genre lofi --unsampled                    # lo-fi of its own sounds
+ludwie samples gather trip_hop                          # or gather on its own
+ludwie make --genre trip_hop --offline                  # play what was gathered before, download nothing
 ```
 
 `new_song` takes the same as `sampled` and `sample_search`, and a script's `song()` as options of the same names.
@@ -154,7 +154,7 @@ ways that cost about the least, so not every song does the same:
   suits a recording with a clear pulse, whose slices are its hits, in a genre that chops (`chop` in the profile: boom
   bap, grime, phonk and IDM most). A recording that flows, such as a string section, is chopped only when nothing else
   fits it, since its chops would gate it, and house speeds its records up, as house does.
-- **Stretched in tune** to the genre's tempo, where claudius can stretch, when the stretch is small or nothing else
+- **Stretched in tune** to the genre's tempo, where ludwie can stretch, when the stretch is small or nothing else
   fits.
 
 The song's lineage says how far it went, which way, and where the other passage plays (`sampled: phrase 'Old Soul' 4
@@ -187,22 +187,22 @@ that a recording gathered for two of them is cut for each, each with its recordi
 
 ### Gathering, a few at a time
 
-The studio and an assistant gather the way `claudius make` does. A new song built on samples whose genre (or words)
+The studio and an assistant gather the way `ludwie make` does. A new song built on samples whose genre (or words)
 has fewer of a role than it keeps starts a job, *sampling for house*, that gathers up to two more of each, then makes
 the song with them. Its log shows each recording tried. **Stop** ends the gathering, and the song is made with what
 is there. So a genre's collection grows with its songs, to the number its profile keeps (eight phrases, six breaks,
 three textures and four vocals for trip-hop), and each song draws one of each by its seed. A role the libraries had nothing more
-of is not searched again until claudius starts again. A claudius shared with others (`--root`) and
-`claudius studio --offline` gather nothing: they play what was gathered before, or what stands in for it.
+of is not searched again until ludwie starts again. A ludwie shared with others (`--root`) and
+`ludwie studio --offline` gather nothing: they play what was gathered before, or what stands in for it.
 
 Offline, or before anything is gathered, a genre plays the layers its profile names in a sample's place (trip-hop's
 drum lanes for the break, its electric piano and strings for the phrase), so it still makes a song.
 
 ## In the web demo
 
-The [studio demo](https://claudius.devlato.com/studio/?mock) samples as well, as the app does: a song of a genre
+The [studio demo](https://ludwie.com/studio/?mock) samples as well, as the app does: a song of a genre
 built on samples, or one asked to be, is built on recordings from Freesound, Jamendo and Wikimedia Commons under CC0 or
-CC BY, found as the song is made from what the genre digs for or your words, loops and whole songs alike. claudius
+CC BY, found as the song is made from what the genre digs for or your words, loops and whole songs alike. ludwie
 itself cuts them, in the page, as the app cuts them: a phrase of two bars out of a whole song, in its key, with its
 chords, played up or down by whole semitones into the genre's tempo, or chopped onto the song's grid at its own
 pitch. The demo has no ears, so its phrase is the loudest two bars of a recording's harmonic sections, and it cannot
@@ -210,6 +210,6 @@ stretch, so a recording that no speed fits plays chopped. The demo asks the webs
 your browser contacts no one else; a visitor may ask for 30 new searches a minute. Each track names its recording,
 and the log gives each one's full credit.
 
-A song the demo sampled goes on in claudius: its [project](../getting-started/studio.md#carrying-on-in-claudius)
+A song the demo sampled goes on in ludwie: its [project](../getting-started/studio.md#carrying-on-in-ludwie)
 holds what the demo cut from each recording, with the recording's `.json` beside it, as a sound downloaded here has
-one, so claudius credits them in the song's `credits.txt` from then on.
+one, so ludwie credits them in the song's `credits.txt` from then on.

@@ -1,8 +1,8 @@
 # Harmony
 
-claudius knows the song's key and its chord progressions, and everything harmonic reads them: chord patterns, the
+ludwie knows the song's key and its chord progressions, and everything harmonic reads them: chord patterns, the
 parts the theory engine writes, arpeggios, the bass check of the critic. This page covers how to write harmony so
-that all of those agree, and exactly how claudius interprets it. The full rules for symbols and numerals are in
+that all of those agree, and exactly how ludwie interprets it. The full rules for symbols and numerals are in
 [Pitch](../../language/pitch.md).
 
 ## Key and mode

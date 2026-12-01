@@ -1,6 +1,6 @@
 # Sounds, samples and sound design
 
-claudius plays two kinds of audio: sounds synthesized in code and sounds that were recorded. There is no General MIDI
+ludwie plays two kinds of audio: sounds synthesized in code and sounds that were recorded. There is no General MIDI
 and no neural audio generation; a note is only ever the score that plays one of these sounds. This page covers where
 each comes from, how genres choose them, and how much of them you can shape. The names you can use are in the
 [Sounds reference](../../language/sounds.md).
@@ -24,12 +24,12 @@ detune further.
 **Transitions.** Risers, downlifters, impacts, reverse crashes and filter sweeps are rendered at the length the
 arrangement asks for, with the riser pitched to the key. The crash is a drum voice or a recorded one-shot.
 
-`claudius sounds` renders every drum voice, preset and transition into `out/sounds/` for auditioning.
+`ludwie sounds` renders every drum voice, preset and transition into `out/sounds/` for auditioning.
 
 ## Recorded
 
 **Sample packs.** Multi-sampled instruments and drum machines under licences that allow making and publishing music
-with them. `claudius-packs install --defaults` installs 22 packs (a 3.2 GB download, 1.6 GB on disk):
+with them. `ludwie-packs install --defaults` installs 22 packs (a 3.2 GB download, 1.6 GB on disk):
 
 | pack | what | licence |
 |---|---|---|
@@ -51,21 +51,21 @@ with them. `claudius-packs install --defaults` installs 22 packs (a 3.2 GB downl
 
 The instruments have velocity layers and round robins (the Salamander piano has five layers; the 909 kick eleven
 layers and 126 variations). A song that plays a pack whose licence asks for attribution gets a `credits.txt` in its
-folder. `claudius-packs list` shows what is installed, `claudius-packs audition` renders every instrument, and
-`claudius-packs add-map github:user/repo` adds any Strudel sample map, recording its licence (or warning when it has
+folder. `ludwie-packs list` shows what is installed, `ludwie-packs audition` renders every instrument, and
+`ludwie-packs add-map github:user/repo` adds any Strudel sample map, recording its licence (or warning when it has
 none).
 
-**Apple Loops.** When GarageBand or Logic content is installed, claudius finds it where Apple put it and uses it
+**Apple Loops.** When GarageBand or Logic content is installed, ludwie finds it where Apple put it and uses it
 three ways: as one-shots cut from drum loops for the drum lanes of generated songs (each lane uses a recorded hit
-with a 75 % chance in `claudius make`), as texture loops (house's `top` percussion loop), and, with `--loops` or
+with a 75 % chance in `ludwie make`), as texture loops (house's `top` percussion loop), and, with `--loops` or
 `song(genre, #{ loops: true })`, as the backbone of a song built around one loop family: its chords, bass and beat,
-warped to the tempo and transposed to the key. Apple licenses the loops for use in your own music; claudius reads
-them in place and only caches the one-shots it cuts (in `~/Library/Caches/claudius`). In patterns,
+warped to the tempo and transposed to the key. Apple licenses the loops for use in your own music; ludwie reads
+them in place and only caches the one-shots it cuts (in `~/Library/Caches/ludwie`). In patterns,
 `s("bd sd").bank("apple")` plays one-shots cut from them.
 
 **Your recordings.** `.s("/path/file.wav")` plays a file as a sampler (pitch by playback speed, `c4` as recorded).
-`claudius chop song.mp3` cuts bar loops and drum one-shots from any recording into your library, and `--find "a
-vocal chop"` uses the ears to pull out moments that match a description. `claudius make --sample file` flips a
+`ludwie chop song.mp3` cuts bar loops and drum one-shots from any recording into your library, and `--find "a
+vocal chop"` uses the ears to pull out moments that match a description. `ludwie make --sample file` flips a
 recording into a new song: warped to the tempo, transposed to the key, re-sliced in half-beat pieces (or played
 straight) and placed in the high-energy sections. See [Remaking a song from audio](../../cookbook/remake.md).
 

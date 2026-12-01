@@ -1,8 +1,8 @@
 # Mini-notation
 
 Mini-notation is the little language inside pattern strings: `s("bd*4, [~ cp]*2")`. It comes from TidalCycles and
-Strudel, and claudius implements most of it. This page is the exact grammar, taken from the tokenizer and parser in
-`crates/claudius/src/pattern/mini.rs`, followed by what each construct means and where claudius differs from Strudel.
+Strudel, and ludwie implements most of it. This page is the exact grammar, taken from the tokenizer and parser in
+`crates/ludwie/src/pattern/mini.rs`, followed by what each construct means and where ludwie differs from Strudel.
 
 A string is parsed when the pattern is built, so a syntax error stops the script at the line that wrote it.
 
@@ -77,7 +77,7 @@ Rules the grammar alone does not show:
 
 ## What each construct means
 
-A pattern string describes one **cycle**, and in claudius one cycle is one bar. The constructs below divide the cycle,
+A pattern string describes one **cycle**, and in ludwie one cycle is one bar. The constructs below divide the cycle,
 layer things in it, or change from one cycle to the next. [Patterns and time](patterns.md) explains cycles in full.
 
 | syntax | example | meaning |
@@ -176,7 +176,7 @@ is a single name. [Pitch](pitch.md) has the note, scale and chord rules. In `.st
 
 ## Errors
 
-Errors name the token the parser did not expect. These are the messages, as `claudius script` prints them:
+Errors name the token the parser did not expect. These are the messages, as `ludwie script` prints them:
 
 ```js error
 blank("house");
@@ -217,7 +217,7 @@ message says what was expected: `s("bdd")` is an unknown sound, `note("h3")` can
 
 ## Differences from Strudel
 
-| Strudel | claudius |
+| Strudel | ludwie |
 |---|---|
 | `{a b, c d e}` is a polymeter | braces are plain groups; there is no polymeter and no `%` |
 | `a . b c` groups with dots | `.` is an error |

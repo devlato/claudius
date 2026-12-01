@@ -1,7 +1,7 @@
 #!/bin/sh
-# Makes Claudius' extension for Claude Desktop, claudius-<version>.mcpb: the manifest in packaging/claude-desktop,
+# Makes ludwie's extension for Claude Desktop, ludwie-<version>.mcpb: the manifest in packaging/claude-desktop,
 # with this version, and the icon, in a zip. Opening the file installs it in Claude Desktop, which then starts the
-# Claudius app's program as its MCP server.
+# ludwie app's program as its MCP server.
 #
 #   scripts/package/claude-desktop.sh <version> <out dir>
 
@@ -18,9 +18,9 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 sed "s/{{version}}/$version/g" "$root/packaging/claude-desktop/manifest.json" > "$tmp/manifest.json"
-cp "$root/packaging/icons/claudius-512.png" "$tmp/icon.png"
+cp "$root/packaging/icons/ludwie-512.png" "$tmp/icon.png"
 mkdir -p "$out"
-mcpb=$(cd "$out" && pwd)/claudius-$version.mcpb
+mcpb=$(cd "$out" && pwd)/ludwie-$version.mcpb
 rm -f "$mcpb"
 (cd "$tmp" && zip -q -X "$mcpb" manifest.json icon.png)
 echo "claude-desktop.sh: $mcpb"

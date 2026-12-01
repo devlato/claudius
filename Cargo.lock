@@ -1203,250 +1203,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
 
 [[package]]
-name = "claudius"
-version = "0.16.0"
-dependencies = [
- "anyhow",
- "blake3",
- "claudius-decode",
- "claudius-encode",
- "claudius-packs",
- "criterion",
- "dirs",
- "earshot",
- "fs4",
- "hound",
- "image",
- "insta",
- "png",
- "proptest",
- "rayon",
- "realfft",
- "rhai",
- "rusqlite",
- "rustfft",
- "serde",
- "serde_json",
- "sha2",
- "signalsmith-stretch",
- "web-time",
- "zip",
-]
-
-[[package]]
-name = "claudius-api"
-version = "0.16.0"
-dependencies = [
- "schemars 1.2.3",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "claudius-cli"
-version = "0.16.0"
-dependencies = [
- "anyhow",
- "assert_cmd",
- "base64 0.23.1",
- "clap",
- "claudius",
- "claudius-api",
- "claudius-decode",
- "claudius-macos",
- "claudius-packs",
- "claudius-server",
- "claudius-ui",
- "dirs",
- "earshot",
- "getrandom 0.4.3",
- "image",
- "predicates",
- "serde_json",
- "sha2",
- "tokio",
- "toml_edit",
- "ureq",
- "zip",
-]
-
-[[package]]
-name = "claudius-decode"
-version = "0.16.0"
-dependencies = [
- "anyhow",
- "hound",
- "opus-pure",
- "symphonia",
-]
-
-[[package]]
-name = "claudius-encode"
-version = "0.16.0"
-dependencies = [
- "anyhow",
- "claudius-decode",
- "flacenc",
- "hound",
- "opus-pure",
- "rusty_mp3",
- "tempfile",
- "vorbis_rs",
-]
-
-[[package]]
-name = "claudius-intent"
-version = "0.16.0"
-dependencies = [
- "claudius-api",
- "needle-core",
- "needle-infer",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "claudius-macos"
-version = "0.16.0"
-dependencies = [
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
-]
-
-[[package]]
-name = "claudius-packs"
-version = "0.16.0"
-dependencies = [
- "anyhow",
- "claudius-decode",
- "claudius-encode",
- "dirs",
- "hound",
- "rayon",
- "regex",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "ureq",
- "web-time",
- "zip",
-]
-
-[[package]]
-name = "claudius-server"
-version = "0.16.0"
-dependencies = [
- "agent-client-protocol",
- "anyhow",
- "axum",
- "claudius",
- "claudius-api",
- "claudius-decode",
- "claudius-intent",
- "claudius-packs",
- "claudius-session",
- "dirs",
- "getrandom 0.4.3",
- "image",
- "rayon",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "tower-http",
- "tracing",
- "ureq",
-]
-
-[[package]]
-name = "claudius-session"
-version = "0.16.0"
-dependencies = [
- "base64 0.23.1",
- "claudius",
- "claudius-api",
- "claudius-decode",
- "claudius-intent",
- "claudius-packs",
- "serde",
- "serde_json",
- "sha2",
- "web-time",
- "whistle",
-]
-
-[[package]]
-name = "claudius-tune"
-version = "0.16.0"
-dependencies = [
- "anyhow",
- "candle-core",
- "candle-nn",
- "claudius-intent",
- "half",
- "libm",
- "needle-core",
- "needle-infer",
- "num-traits",
- "rayon",
- "safetensors 0.6.2",
- "serde_json",
-]
-
-[[package]]
-name = "claudius-ui"
-version = "0.16.0"
-dependencies = [
- "claudius",
- "claudius-api",
- "claudius-intent",
- "claudius-macos",
- "claudius-packs",
- "claudius-session",
- "cpal",
- "eframe",
- "ehttp",
- "env_logger",
- "hound",
- "image",
- "js-sys",
- "log",
- "midir",
- "notify-rust",
- "pollster 0.4.0",
- "qrcodegen",
- "raw-window-handle",
- "rfd",
- "rodio",
- "ron",
- "serde",
- "serde_json",
- "souvlaki",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
-name = "claudius-web"
-version = "0.16.0"
-dependencies = [
- "claudius",
- "claudius-api",
- "claudius-packs",
- "claudius-session",
- "js-sys",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
 name = "clipboard-win"
 version = "5.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2341,7 +2097,7 @@ name = "earshot"
 version = "0.16.0"
 dependencies = [
  "anyhow",
- "claudius-decode",
+ "ludwie-decode",
  "ort",
  "realfft",
  "serde",
@@ -4036,6 +3792,250 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "ludwie"
+version = "0.16.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "criterion",
+ "dirs",
+ "earshot",
+ "fs4",
+ "hound",
+ "image",
+ "insta",
+ "ludwie-decode",
+ "ludwie-encode",
+ "ludwie-packs",
+ "png",
+ "proptest",
+ "rayon",
+ "realfft",
+ "rhai",
+ "rusqlite",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "sha2",
+ "signalsmith-stretch",
+ "web-time",
+ "zip",
+]
+
+[[package]]
+name = "ludwie-api"
+version = "0.16.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ludwie-cli"
+version = "0.16.0"
+dependencies = [
+ "anyhow",
+ "assert_cmd",
+ "base64 0.23.1",
+ "clap",
+ "dirs",
+ "earshot",
+ "getrandom 0.4.3",
+ "image",
+ "ludwie",
+ "ludwie-api",
+ "ludwie-decode",
+ "ludwie-macos",
+ "ludwie-packs",
+ "ludwie-server",
+ "ludwie-ui",
+ "predicates",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "toml_edit",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "ludwie-decode"
+version = "0.16.0"
+dependencies = [
+ "anyhow",
+ "hound",
+ "opus-pure",
+ "symphonia",
+]
+
+[[package]]
+name = "ludwie-encode"
+version = "0.16.0"
+dependencies = [
+ "anyhow",
+ "flacenc",
+ "hound",
+ "ludwie-decode",
+ "opus-pure",
+ "rusty_mp3",
+ "tempfile",
+ "vorbis_rs",
+]
+
+[[package]]
+name = "ludwie-intent"
+version = "0.16.0"
+dependencies = [
+ "ludwie-api",
+ "needle-core",
+ "needle-infer",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ludwie-macos"
+version = "0.16.0"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
+name = "ludwie-packs"
+version = "0.16.0"
+dependencies = [
+ "anyhow",
+ "dirs",
+ "hound",
+ "ludwie-decode",
+ "ludwie-encode",
+ "rayon",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "web-time",
+ "zip",
+]
+
+[[package]]
+name = "ludwie-server"
+version = "0.16.0"
+dependencies = [
+ "agent-client-protocol",
+ "anyhow",
+ "axum",
+ "dirs",
+ "getrandom 0.4.3",
+ "image",
+ "ludwie",
+ "ludwie-api",
+ "ludwie-decode",
+ "ludwie-intent",
+ "ludwie-packs",
+ "ludwie-session",
+ "rayon",
+ "rmcp",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tower-http",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
+name = "ludwie-session"
+version = "0.16.0"
+dependencies = [
+ "base64 0.23.1",
+ "ludwie",
+ "ludwie-api",
+ "ludwie-decode",
+ "ludwie-intent",
+ "ludwie-packs",
+ "serde",
+ "serde_json",
+ "sha2",
+ "web-time",
+ "whistle",
+]
+
+[[package]]
+name = "ludwie-tune"
+version = "0.16.0"
+dependencies = [
+ "anyhow",
+ "candle-core",
+ "candle-nn",
+ "half",
+ "libm",
+ "ludwie-intent",
+ "needle-core",
+ "needle-infer",
+ "num-traits",
+ "rayon",
+ "safetensors 0.6.2",
+ "serde_json",
+]
+
+[[package]]
+name = "ludwie-ui"
+version = "0.16.0"
+dependencies = [
+ "cpal",
+ "eframe",
+ "ehttp",
+ "env_logger",
+ "hound",
+ "image",
+ "js-sys",
+ "log",
+ "ludwie",
+ "ludwie-api",
+ "ludwie-intent",
+ "ludwie-macos",
+ "ludwie-packs",
+ "ludwie-session",
+ "midir",
+ "notify-rust",
+ "pollster 0.4.0",
+ "qrcodegen",
+ "raw-window-handle",
+ "rfd",
+ "rodio",
+ "ron",
+ "serde",
+ "serde_json",
+ "souvlaki",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "ludwie-web"
+version = "0.16.0"
+dependencies = [
+ "js-sys",
+ "ludwie",
+ "ludwie-api",
+ "ludwie-packs",
+ "ludwie-session",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
 
 [[package]]
 name = "lzma-rust2"
@@ -8383,8 +8383,8 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "claudius-intent",
  "epaint_default_fonts",
+ "ludwie-intent",
  "png",
  "serde_json",
  "sha2",

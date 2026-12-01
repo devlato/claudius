@@ -11,11 +11,11 @@ desktop app too. The app has neither a worker nor Web Audio, and its own song mu
 
 ## Decision
 
-- **The station is shared code.** `claudius_session::radio` plans as the page does, ported from it with tests: the
+- **The station is shared code.** `ludwie_session::radio` plans as the page does, ported from it with tests: the
   genres a station plays (less the few with no beat to mix on or too harsh for a radio, kept to the ones chosen),
   the first song from a set of openers, and each next one, three times in four a genre whose tempo range takes the
   playing song's tempo (or its double or half) in a key with the same notes, else another tempo and key.
-- **An engine of its own.** The app's radio runs a `claudius_session::host::Host` on a thread, as the demo does, and
+- **An engine of its own.** The app's radio runs a `ludwie_session::host::Host` on a thread, as the demo does, and
   asks it for one song at a time: `new_song` with the station's genre, seed, tempo and key, then a whole render. The
   person's song, in the studio's session, is untouched.
 - **Each change rendered as audio.** Where the page schedules gain, filter and echo changes on its clock, the app

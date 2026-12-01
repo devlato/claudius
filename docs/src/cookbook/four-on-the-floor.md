@@ -4,9 +4,9 @@ Three styles built on the same foundation, a kick on every beat, and different i
 warm and swung with piano and vocals, deep house is slower and jazzier, techno is hypnotic, dark and dry. Each recipe
 below is a complete song from a blank start, with the reasons for its choices and the critic's verdict when we
 rendered it. They use sampled instruments and drum machines, so they need the default sample packs
-(`claudius setup`).
+(`ludwie setup`).
 
-Save a recipe as a `.rhai` file and render it with `claudius script house.rhai`.
+Save a recipe as a `.rhai` file and render it with `ludwie script house.rhai`.
 
 ## House: "Glass Avenue"
 

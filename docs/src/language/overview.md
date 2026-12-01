@@ -1,6 +1,6 @@
 # Overview
 
-A claudius script is a [Rhai](https://rhai.rs) program with two kinds of functions on top:
+A ludwie script is a [Rhai](https://rhai.rs) program with two kinds of functions on top:
 
 - **Song edits** change the song that is open: `tempo(124)`, `key("A minor")`, `prog("A", "i7 VImaj7 iv7 v7")`,
   `mix("pad", #{ level: -4 })`, `form([...])`.
@@ -33,7 +33,7 @@ song:
 - `blank("house")` replaces it with an empty song: one 8-bar section, no tracks, and the tonic chord as its only
   progression; see [`blank()`](song-functions.md#blank).
 - Without either, edits apply to the song that is open: the one in the studio, the folder you pass with
-  `claudius script --on`, or, when there is none, a blank house song.
+  `ludwie script --on`, or, when there is none, a blank house song.
 
 Edits apply in order, so a later line sees what an earlier line did. `key("D minor")` after `prog()` transposes the
 progression; `prog()` after `key()` reads chord names in the new key. Where order matters, the reference says so.
@@ -45,12 +45,12 @@ describes the song.
 
 | where | how |
 |---|---|
-| command line | `claudius script song.rhai` renders into `out/<genre>-<title>-<seed>/`; `--on <folder>` edits a saved song; `--print` prints the result as a script instead of rendering |
+| command line | `ludwie script song.rhai` renders into `out/<genre>-<title>-<seed>/`; `--on <folder>` edits a saved song; `--print` prints the result as a script instead of rendering |
 | studio | the script tab runs against the open song; every change renders and is judged in the background |
 | assistants | the MCP tool `run_script` (read `script_reference` first) |
 | HTTP | `POST /api/command` with `{"cmd": "run_script", "code": "..."}` |
 
-`claudius reference` prints the compact reference that assistants get.
+`ludwie reference` prints the compact reference that assistants get.
 
 ## The examples in this reference
 

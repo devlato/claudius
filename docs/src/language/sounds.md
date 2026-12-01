@@ -1,14 +1,14 @@
 # Sounds
 
-Every sound in claudius is real audio: synthesized in code (drum voices, the synth engine) or recorded (sampled
+Every sound in ludwie is real audio: synthesized in code (drum voices, the synth engine) or recorded (sampled
 instruments and drum machines from the sample packs, Apple Loops, your own files). There is no General MIDI and no
 neural audio. A sound name appears in two places:
 
 - the words of an `s()` pattern: `s("bd*4, [~ cp]*2")`;
 - `.s(name)` on a `note()`, `n()`, `chord()` or `seq()` pattern: `note("a1 c2").s("upright_bass")`.
 
-`claudius sounds` renders every drum voice, synth preset and transition effect into `out/sounds/` so you can hear
-them; `claudius-packs aliases` lists every sampled-instrument name your installed packs answer to.
+`ludwie sounds` renders every drum voice, synth preset and transition effect into `out/sounds/` so you can hear
+them; `ludwie-packs aliases` lists every sampled-instrument name your installed packs answer to.
 
 ## How a name is resolved
 
@@ -31,11 +31,11 @@ track("x", s("bdd*4"));
 ```
 
 ```text
-Error: Runtime error: track 'x': unknown sound 'bdd' (drums: bd kick sd snare cp clap hh ch hat oh ohat rd ride cr crash lt mt ht tom rim rs sh shaker cb cowbell snap perc; synths: sub_bass 808 reese acid saw_bass pluck_bass organ_bass wobble log_drum pluck supersaw pad warm_pad stab epiano keys bell organ strings square_lead chip fm_bass rubber_bass moog_bass dist_bass deep_bass saw_lead pwm_lead whistle soft_lead glide_lead brass_lead fm_lead vox_lead solina glass_pad pwm_pad air_pad vowel_pad swell_pad tine_piano clav house_piano brass_stab rock_organ fm_marimba fm_kalimba harp_pluck mallet cowbell_lead; sampled: piano upright rhodes wurlitzer hammond string_ensemble violins cellos pizzicato brass trumpet flute harp marimba vibes kalimba upright_bass guitar choir sax ... (claudius-packs aliases)) (line 2, position 1)
+Error: Runtime error: track 'x': unknown sound 'bdd' (drums: bd kick sd snare cp clap hh ch hat oh ohat rd ride cr crash lt mt ht tom rim rs sh shaker cb cowbell snap perc; synths: sub_bass 808 reese acid saw_bass pluck_bass organ_bass wobble log_drum pluck supersaw pad warm_pad stab epiano keys bell organ strings square_lead chip fm_bass rubber_bass moog_bass dist_bass deep_bass saw_lead pwm_lead whistle soft_lead glide_lead brass_lead fm_lead vox_lead solina glass_pad pwm_pad air_pad vowel_pad swell_pad tine_piano clav house_piano brass_stab rock_organ fm_marimba fm_kalimba harp_pluck mallet cowbell_lead; sampled: piano upright rhodes wurlitzer hammond string_ensemble violins cellos pizzicato brass trumpet flute harp marimba vibes kalimba upright_bass guitar choir sax ... (ludwie-packs aliases)) (line 2, position 1)
 ```
 
 Because drum names and synth presets come first, a few names play synthesis even when a recording by that name
-exists. Ask for the recording by another name, or exactly as `pack:instrument` (`claudius-packs instruments` lists
+exists. Ask for the recording by another name, or exactly as `pack:instrument` (`ludwie-packs instruments` lists
 them):
 
 | name | plays | for the recording, write |
@@ -136,8 +136,8 @@ is below E3, and `lead` otherwise. Mono presets play one note at a time; with gl
 
 ## Sampled instruments
 
-With the default packs installed (`claudius-packs install --defaults`), these names play multi-sampled recordings
-with velocity layers and round robins. Most have several aliases; `claudius-packs aliases` prints them all.
+With the default packs installed (`ludwie-packs install --defaults`), these names play multi-sampled recordings
+with velocity layers and round robins. Most have several aliases; `ludwie-packs aliases` prints them all.
 
 | family | names |
 |---|---|
@@ -167,7 +167,7 @@ stretched far from home. Songs that play instruments from packs whose licences a
 their folder.
 
 A sampled instrument name used without its pack installed is an unknown sound, and the error ends with
-`sampled instruments need packs: claudius-packs install --defaults`. A session started with `--synth-only` (`make`,
+`sampled instruments need packs: ludwie-packs install --defaults`. A session started with `--synth-only` (`make`,
 `evolve`, `serve`, `studio` and `mcp` take it) plays no recordings at all: a sampled name ends its error with
 `sampled instruments are off in this session (--synth-only)`, and `.bank("tr909")` raises
 `bank 'tr909' plays sample packs, which are off in this session (--synth-only)`.
@@ -211,7 +211,7 @@ Error: Runtime error: track 'drums': no 'bongo' in bank 'tr909' (installed packs
 
 The bank applies to every word of the pattern. To mix kits, or a kit and a sampled instrument, in one pattern, name
 each kit sound with its bank instead: `s("tr909:bd*4, tr808:cp*2, bongo*2")`. Strudel bank names (`RolandTR909`) work
-as aliases, and Strudel sample maps added with `claudius-packs add-map` become banks too.
+as aliases, and Strudel sample maps added with `ludwie-packs add-map` become banks too.
 
 `.bank("apple")` cuts drum one-shots from installed Apple Loops (GarageBand or Logic content) instead. On a machine
 without Apple Loops it falls back to the synthesized voices, without an error.
@@ -249,12 +249,12 @@ track("vox", note("c4 ~ c4 [c4 c4]").s("/Users/me/Samples/vox.wav"));
 - Paths cannot go inside a pattern string, so a file is set with `.s()`, or with
   [`drum_sound()`](song-functions.md#drum_sound) for a drum lane of a generated song.
 - A missing file is an error: `track 'vox': /Users/me/Samples/vox.wav does not exist`.
-- When claudius is shared beyond your computer (a server reached by others), it reads files only from its own
+- When ludwie is shared beyond your computer (a server reached by others), it reads files only from its own
   folders (saved songs, its caches, the sample packs, Apple Loops) and refuses others with
-  `... is outside the folders this claudius may read`.
+  `... is outside the folders this ludwie may read`.
 
-To use a song or a loop as material, `claudius chop` cuts bar loops and drum one-shots from it into the user
-library, and `claudius make --sample <file>` flips a recording into a new song. See
+To use a song or a loop as material, `ludwie chop` cuts bar loops and drum one-shots from it into the user
+library, and `ludwie make --sample <file>` flips a recording into a new song. See
 [Remaking a song from audio](../cookbook/remake.md).
 
 ## Layered sounds

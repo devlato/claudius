@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=ludwie
+Exec=ludwie thumbnail %i %o %s
+MimeType=application/x-ludwie-project;

@@ -1,0 +1,84 @@
+<!--
+  The Windows installer, made by scripts/package/windows.ps1 with WiX 5. It installs ludwie for the user who runs
+  it, without an administrator, in %LOCALAPPDATA%\Programs\ludwie: the programs in bin (added to that user's PATH),
+  the web studio in share\ludwie\web, a Start menu entry that opens the studio, and ludwie projects (.ludwie)
+  opening in the studio when they are double-clicked. The UpgradeCode never changes, so a newer installer replaces an
+  older install.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="ludwie" Manufacturer="The ludwie authors" Version="$(Version)" Scope="perUser"
+           UpgradeCode="2FBE7A5D-672A-4B0C-84AC-C9C3ED41691D">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of ludwie is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="ludwie.ico" SourceFile="$(Icons)\ludwie.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ludwie.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/devlato/claudius" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/devlato/claudius/blob/main/docs/src/getting-started/install.md" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="ludwie">
+          <Directory Id="BinFolder" Name="bin" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="Programs" Directory="BinFolder">
+      <Component>
+        <File Source="$(Stage)\bin\ludwie.exe" />
+        <Environment Id="UserPath" Name="PATH" Value="[BinFolder]" Action="set" Part="last" System="no" />
+      </Component>
+      <Component>
+        <File Source="$(Stage)\bin\ludwie-packs.exe" />
+      </Component>
+      <!-- the studio's program, and a project (.ludwie) opening in it, double-clicked or with Open with:
+           ludwie-studio.exe "FILE" starts `ludwie studio FILE`. A per-user install writes these classes to
+           HKCU\Software\Classes; the icon is the app's, installed beside the programs, since they carry none. -->
+      <Component>
+        <File Id="StudioProgram" Source="$(Stage)\bin\ludwie-studio.exe" KeyPath="yes" />
+        <ProgId Id="ludwie.Project" Description="ludwie project" Icon="ProjectIcon" IconIndex="0">
+          <Extension Id="ludwie" ContentType="application/x-ludwie-project">
+            <Verb Id="open" TargetFile="StudioProgram" Argument="&quot;%1&quot;" />
+          </Extension>
+          <!-- a project as the app wrote them while it was claudius -->
+          <Extension Id="claudius" ContentType="application/x-claudius-project">
+            <Verb Id="openold" TargetFile="StudioProgram" Argument="&quot;%1&quot;" />
+          </Extension>
+        </ProgId>
+      </Component>
+      <!-- the icon a project shows, in a component of its own: WiX makes the GUID of a component of more than one file
+           only when its keypath is a versioned file, and the studio's program carries no version -->
+      <Component>
+        <File Id="ProjectIcon" Source="$(Icons)\ludwie.ico" />
+      </Component>
+      <!-- an entry in the user's Start menu needs a key in the user's registry to stand for it -->
+      <Component Id="StartMenuEntry">
+        <Shortcut Id="StudioShortcut" Name="ludwie" Description="The ludwie studio" Directory="ProgramMenuFolder"
+                  Target="[#StudioProgram]" WorkingDirectory="INSTALLFOLDER" Icon="ludwie.ico" />
+        <RegistryValue Root="HKCU" Key="Software\ludwie" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="WebStudio" Directory="INSTALLFOLDER" Subdirectory="share\ludwie\web">
+      <Files Include="$(Stage)\share\ludwie\web\**" />
+    </ComponentGroup>
+
+    <ComponentGroup Id="Documents" Directory="INSTALLFOLDER">
+      <Files Include="$(Stage)\*.md" />
+      <Component>
+        <File Source="$(Stage)\LICENSE" />
+      </Component>
+      <Component>
+        <File Source="$(Stage)\NOTICE" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="Programs" />
+      <ComponentGroupRef Id="WebStudio" />
+      <ComponentGroupRef Id="Documents" />
+    </Feature>
+  </Package>
+</Wix>

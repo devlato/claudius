@@ -1,12 +1,12 @@
 # Remaking a song from audio
 
-`claudius remake` listens to a recording and reworks it in any genre, so that it stays the song it is: all of it
+`ludwie remake` listens to a recording and reworks it in any genre, so that it stays the song it is: all of it
 plays through, its voice and its chords as they are, without its drums and its bass (taken apart from the rest with
 earshot's models; without them, its low end), in its own sections and on its chords, with the genre's drums, bass and
 mix under it. With `--flip` it makes a new song of the genre on the
 recording's own sound instead: its hook and passage after passage of it, its voice in them, its drums and a flip cut
 from all over it, under the genre's drums, bass, parts and mix. With `--rebuild` it makes the song itself again, every part of
-it played on claudius's sounds: its drums, its bass and the rest as the notes and hits it plays, so that each can be
+it played on ludwie's sounds: its drums, its bass and the rest as the notes and hits it plays, so that each can be
 changed. With `--skeleton` it writes a new song on the recording's skeleton only (tempo, key, chords, sections, drum
 habits, the style of its bass), with none of its audio. This recipe remakes a song whose answers we know, so you can
 see what the analysis gets right and what it gets wrong, reworks it, flips it, rebuilds it, remakes its skeleton, then
@@ -15,7 +15,7 @@ edits and evolves the result.
 ## A song to remake
 
 Any audio file ffmpeg can read works. To follow along without one, render the house recipe from
-[House, deep house and techno](four-on-the-floor.md#house-glass-avenue) first: `claudius script house.rhai` writes
+[House, deep house and techno](four-on-the-floor.md#house-glass-avenue) first: `ludwie script house.rhai` writes
 `out/house-glass-avenue-1/song.mp3`. We know exactly what is in it: 122 BPM, A minor, swing 0.58, the progression
 `Am7 Fmaj7 Dm7 Em7` (`i7 VImaj7 iv7 v7`), and six sections (intro 8, groove 16, break 8, build 8, drop 16,
 outro 8).
@@ -23,7 +23,7 @@ outro 8).
 ## What the analysis hears
 
 ```sh
-claudius analyze out/house-glass-avenue-1/song.mp3
+ludwie analyze out/house-glass-avenue-1/song.mp3
 ```
 
 ```text
@@ -66,7 +66,7 @@ works best on steady electronic music.
 ## Rework it in another genre
 
 ```sh
-claudius remake out/house-glass-avenue-1/song.mp3 --genre trap --seed 3
+ludwie remake out/house-glass-avenue-1/song.mp3 --genre trap --seed 3
 ```
 
 It prints the analysis again, then the rework:
@@ -95,7 +95,7 @@ reworked from 'song.mp3': all 64 bars of it, its voice and its chords as they ar
 - **All of it**, from its first downbeat to its end, plays through as `original`, at its own speed and pitch: the
   piano, the pad, the voice and the lead as they are, each section brought halfway to the middle of their levels (by
   9 dB at most, the gain moving over the last beat before a section), since the genre's drums keep one level: a
-  quiet verse would all but go under them, and a loud hook over them. The song keeps its shape, at half its range. With earshot's models, claudius takes the recording apart into
+  quiet verse would all but go under them, and a loud hook over them. The song keeps its shape, at half its range. With earshot's models, ludwie takes the recording apart into
   its vocals, drums, bass and the rest (Spleeter's nets, about 8 s for a four-minute song, kept for the next time).
   `original` is then the rest, cut under 80 Hz, which leaves the drums and the low end to trap's kick and 808. When the
   recording sings, its voice plays all through on a track of its own, `vocals`, mixed as a voice, so that you can
@@ -124,7 +124,7 @@ add its parts back over the recording in a script, or turn the recording down wh
 ## Flip it into another genre
 
 ```sh
-claudius remake out/house-glass-avenue-1/song.mp3 --genre deep_house --seed 3 --flip
+ludwie remake out/house-glass-avenue-1/song.mp3 --genre deep_house --seed 3 --flip
 ```
 
 It prints the analysis again, then the flip:
@@ -201,10 +201,10 @@ break anew among the good ones, the best most often, as **Another take** draws p
 ## Rebuild it, every note yours to change
 
 ```sh
-claudius remake out/house-glass-avenue-1/song.mp3 --genre house --seed 3 --rebuild
+ludwie remake out/house-glass-avenue-1/song.mp3 --genre house --seed 3 --rebuild
 ```
 
-A rebuild makes the song itself again, with every part played on claudius's sounds rather than the recording's: its
+A rebuild makes the song itself again, with every part played on ludwie's sounds rather than the recording's: its
 drums, its bass and the rest of it become notes and hits you can edit, in its own sections and on its chords. It
 prints the analysis again, then the rebuilt song:
 
@@ -256,7 +256,7 @@ does, and its history says so.
 ## On its skeleton only
 
 ```sh
-claudius remake out/house-glass-avenue-1/song.mp3 --genre deep_house --seed 3 --skeleton
+ludwie remake out/house-glass-avenue-1/song.mp3 --genre deep_house --seed 3 --skeleton
 ```
 
 It prints the analysis again, then the new song:
@@ -305,7 +305,7 @@ track("lead", n("<[4 ~ 4 2 4 ~ 6 4] [5 ~ 5 4 2 ~ 0 ~] [3 ~ 3 2 0 ~ 2 3] [4 ~ ~ 6
 ```
 
 ```sh
-claudius script fix.rhai --on out/remake-deep_house-faded-engine-3
+ludwie script fix.rhai --on out/remake-deep_house-faded-engine-3
 ```
 
 ```text
@@ -322,7 +322,7 @@ the genre, title and seed.
 ## Evolve it
 
 ```sh
-claudius evolve --genre deep_house --from out/deep_house-faded-engine-3/blueprint.json
+ludwie evolve --genre deep_house --from out/deep_house-faded-engine-3/blueprint.json
 ```
 
 starts [evolution](../learn/producers/genres-and-evolution.md#evolution) from the edited remake instead of fresh
@@ -332,11 +332,11 @@ songs. The lead, a pattern track, keeps its notes; the drums, parts, mix, form a
 
 Besides a rework, a flip and a rebuild, two commands put the recording's sound in a song:
 
-- `claudius chop song.mp3` cuts the recording into bar loops (2 bars by default, `--bars`) and drum one-shots, writes
+- `ludwie chop song.mp3` cuts the recording into bar loops (2 bars by default, `--bars`) and drum one-shots, writes
   them into `out/chops/`, and adds them to your user library, where generated songs can pick them up as drum
   sounds. `--find "a vocal chop"` also uses the ears to cut out the moments that best match a description, three per
   description (`--top`).
-- `claudius make --genre house --sample out/chops/<loop>.wav` flips a recording into a new song: warped to the song's
+- `ludwie make --genre house --sample out/chops/<loop>.wav` flips a recording into a new song: warped to the song's
   tempo, transposed to its key, re-sliced in half-beat pieces (or played straight) and placed in the high-energy
   sections, as a track named `sample1`.
 

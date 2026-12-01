@@ -1,0 +1,29 @@
+[package]
+name = "ludwie-session"
+description = "What a ludwie session does to a song: its edits, and the views of it the API shows; shared by the server and the browser's demo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+base64 = "0.23"
+ludwie = { path = "../ludwie", default-features = false }
+ludwie-api = { path = "../ludwie-api" }
+ludwie-intent = { path = "../ludwie-intent" }
+ludwie-packs = { path = "../ludwie-packs", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# the clock a change's time is read from, in a browser's worker too
+web-time = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# checking the palette's model as it downloads (`meaning`)
+sha2 = "0.11"
+# what is said to the palette, heard (`hearing`)
+whistle = { path = "../whistle" }
+ludwie-decode = { path = "../ludwie-decode" }

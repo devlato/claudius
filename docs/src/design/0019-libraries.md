@@ -4,14 +4,14 @@ Status: proposed
 
 ## Context
 
-Today claudius plays its own synth presets and effects; 27 curated packs listed in `registry.json`, 22 of them on by
-default, which `claudius setup` or the `install_packs` tool downloads from their authors
-([0007](0007-sample-licensing.md)); Strudel sample maps added with `claudius-packs add-map`; the person's sample
+Today ludwie plays its own synth presets and effects; 27 curated packs listed in `registry.json`, 22 of them on by
+default, which `ludwie setup` or the `install_packs` tool downloads from their authors
+([0007](0007-sample-licensing.md)); Strudel sample maps added with `ludwie-packs add-map`; the person's sample
 folders and Apple Loops; and recordings from online libraries anyone may use, each downloaded once into the samples
 folder with its credit ([0010](0010-online-samples.md)). People want more than that:
 
 - to bring their own sounds: recordings they made, or processed sounds they are proud of;
-- to make sounds and effects in claudius itself, and keep them;
+- to make sounds and effects in ludwie itself, and keep them;
 - to find what others made in a marketplace, free for now, and to publish their own there;
 - to keep some libraries for themselves only.
 
@@ -21,7 +21,7 @@ with one output ([0018](0018-processors.md)), which should be able to stream in 
 The constraints:
 
 - **Speed.** Scripts are Rhai, an interpreter, far too slow per sample, as 0018 explains.
-- **Strudel.** Strudel patterns run in claudius; using sounds has to stay Strudel's way.
+- **Strudel.** Strudel patterns run in ludwie; using sounds has to stay Strudel's way.
 - **Downloads.** A downloaded library must not be able to do anything but make sound.
 - **Saved songs.** They have to keep opening.
 - **Publishing.** Licences matter more once anyone can publish.
@@ -72,15 +72,15 @@ first, each move held to the tests below.
 
 **Using sounds stays Strudel's.** A library sound plays with `s("mine:glass")`, `.bank("mine")` and `n()`.
 `samples("github:user/repo")` and `samples(url)` load a Strudel sample map as a library, which is what `add-map` does
-today, so Strudel code that brings its own samples runs in claudius. The definitions (`sound`, `effect`, `process`) are
-claudius' own; the docs mark them as extensions to Strudel.
+today, so Strudel code that brings its own samples runs in ludwie. The definitions (`sound`, `effect`, `process`) are
+ludwie's own; the docs mark them as extensions to Strudel.
 
 **Where libraries live:**
 
-- **Personal libraries** are folders in `~/Music/claudius/libraries/`, beside the person's songs. They are made with
-  `claudius library new`, with the studio's *Save as sound* or *Save as effect*, or by a script's `library("mine")`.
+- **Personal libraries** are folders in `~/Music/ludwie/libraries/`, beside the person's songs. They are made with
+  `ludwie library new`, with the studio's *Save as sound* or *Save as effect*, or by a script's `library("mine")`.
   They stay on the computer.
-- **Installed libraries** come from the marketplace, a URL or GitHub, into `libraries/` in claudius' data folder,
+- **Installed libraries** come from the marketplace, a URL or GitHub, into `libraries/` in ludwie's data folder,
   beside `packs/` and `samples/` ([files](../guide/files.md)). They are pinned to a version and its SHA-256, as the
   packs are pinned to a commit or to an archive's hash.
 - **Songs** name sounds and effects as `library:item@version`, and keep a copy of the graphs they use. A song still
@@ -89,7 +89,7 @@ claudius' own; the docs mark them as extensions to Strudel.
 **The marketplace** is a small service, free for now:
 
 - a Cloudflare Worker for the API, beside the one that serves the site, with R2 for the files and D1 for the index;
-- files reached only through the API, so that they can move without a change to claudius. R2 charges $15 per TB a
+- files reached only through the API, so that they can move without a change to ludwie. R2 charges $15 per TB a
   month with free downloads; past about a terabyte, Backblaze B2 behind Cloudflare costs less than half that, its
   downloads also free;
 - sign-in with an emailed link, with no password, for publishing and for private libraries. Searching and installing
@@ -102,16 +102,16 @@ Each library has a visibility:
 - *unlisted*: anyone with the link;
 - *private*: the owner only. This is also how a person carries personal libraries to another computer.
 
-The command line has `claudius library search`, `install`, `publish` and `remove`. The studio has a library browser.
+The command line has `ludwie library search`, `install`, `publish` and `remove`. The studio has a library browser.
 MCP has the same, through `run_script` and `catalog`, plus commands for searching and installing.
 
 **Licences and safety:**
 
 - Publishing asks for a licence (CC0, CC BY, CC BY-SA, personal use only, or the author's own text) and for the
   author's word that they have the right to publish.
-- The index shows the licence, and claudius' `credits.txt` covers library sounds as it covers packs. A recording from
+- The index shows the licence, and ludwie's `credits.txt` covers library sounds as it covers packs. A recording from
   an online library goes into a library with its credit, as it goes into a song.
-- Uploads are checked: audio formats claudius decodes, sizes and lengths within limits, and safe names (no path
+- Uploads are checked: audio formats ludwie decodes, sizes and lengths within limits, and safe names (no path
   traversal, no zip bombs).
 - Samples whose terms forbid passing them on are never uploaded or hosted: the curated packs with such terms (Audio
   Realism's TR-909 and the jRhodes3d Rhodes) stay fetched from their publishers on each computer, as 0007 decided.
@@ -140,10 +140,10 @@ the work that follows then shows what it did to the sound:
 6. **Integration.**
    - The server and MCP against a fake marketplace.
    - The command line end to end.
-   - The studio's library browser through `CLAUDIUS_UI_PLAN`.
+   - The studio's library browser through `LUDWIE_UI_PLAN`.
 7. **The marketplace service.**
    - The Worker's tests: sign-in, visibility, immutability, quotas.
-   - A contract test of the schema claudius and the Worker share.
+   - A contract test of the schema ludwie and the Worker share.
 8. **Performance budgets.** Benchmarks with limits: a graph's throughput as a multiple of real time, render time per
    genre, and peak memory, checked in CI with a margin.
 
@@ -165,7 +165,7 @@ Rejected:
 - **A marketplace made only of a GitHub index.** Publishing waits for a pull request, and there is no private
   visibility.
 - **Sign-in with GitHub.** Musicians and DJs rarely have a GitHub account; everyone has an email address.
-- **Libraries in the claudius repository.** The redistribution and size problems of 0007.
+- **Libraries in the ludwie repository.** The redistribution and size problems of 0007.
 
 Kept for later: WebAssembly modules for DSP the graph's blocks cannot express. Sandboxed, portable and fast, they would
 be the one kind of code a library could carry.
@@ -174,7 +174,7 @@ be the one kind of code a library could carry.
 
 - **A service to run.** The marketplace has an operator: storage costs past R2's free tier, a service that sends the
   sign-in emails, moderation, takedowns, and backups of D1.
-- **Licences are the authors'.** The marketplace states each one, claudius credits it, and nobody reviews the audio
+- **Licences are the authors'.** The marketplace states each one, ludwie credits it, and nobody reviews the audio
   before it is published.
 - **Songs carry graphs.** A song that uses a library carries the graphs it needs, so the blueprint gets a format 2 when
   it does ([0018](0018-processors.md)).

@@ -1,8 +1,8 @@
-// claudius' usage statistics: the events claudius sends after a person turns them on (crates/claudius-cli/src/
-// telemetry.rs). Each field is checked against what claudius can send, and the event is written to Workers Analytics
+// ludwie's usage statistics: the events ludwie sends after a person turns them on (crates/ludwie-cli/src/
+// telemetry.rs). Each field is checked against what ludwie can send, and the event is written to Workers Analytics
 // Engine with those fields only: no IP address, no identifier, nothing else from the request. Analytics Engine keeps
 // data for three months. docs/src/guide/privacy.md describes it for the people who send them. Version 1 events (seven
-// fields, from claudius 0.4 and before) still count; version 2 adds `value`, 1 but for a speed (`perf`).
+// fields, from ludwie 0.4 and before) still count; version 2 adds `value`, 1 but for a speed (`perf`).
 
 const COMMANDS = new Set([
   "make", "evolve", "mutate", "analyze", "remake", "change-genre", "chop", "sample", "samples", "voice", "tune", "render", "export", "publish", "judge", "genres",
@@ -15,7 +15,7 @@ const DETAIL = {
   started: (d) => d === "",
   setup: (d) => /^(ok|models|packs:[a-z0-9-]{1,40})$/.test(d),
   panic: (d) => /^[A-Za-z0-9_.\-]{1,60}(\/[A-Za-z0-9_.\-]{1,60}){0,2}:\d{1,6}$/.test(d),
-  // how fast claudius rendered, listened (the ears) or decoded: seconds of audio a second, in `value`
+  // how fast ludwie rendered, listened (the ears) or decoded: seconds of audio a second, in `value`
   perf: (d) => d === "render" || d === "ears" || d === "decode",
 };
 
@@ -49,7 +49,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== "/v1/event") {
-      return new Response("claudius usage statistics: see docs/src/guide/privacy.md in github.com/devlato/claudius\n", {
+      return new Response("ludwie usage statistics: see docs/src/guide/privacy.md in github.com/devlato/claudius\n", {
         status: 404,
       });
     }
@@ -67,7 +67,7 @@ export default {
       return new Response("not JSON\n", { status: 400 });
     }
     if (!valid(e)) {
-      return new Response("not an event claudius sends\n", { status: 400 });
+      return new Response("not an event ludwie sends\n", { status: 400 });
     }
     if (!env.EVENTS) {
       return new Response("not stored: Analytics Engine is not bound\n", { status: 503 });

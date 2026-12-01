@@ -46,7 +46,7 @@ The studio and the web demo draw it from the same code, and the MCP's `graph` to
 Rejected: keeping a node graph with better drawing (the sound's path stays a tangle of wires to follow, and a node
 graph is a programmer's picture, not a musician's); a mixer of channel strips alone (it hides the order of the
 effects, which is half of what a chain is); bypass as a list beside each chain (it would have to follow every move of
-the effects it names); `"on": false` among an effect's settings (it reads better, but a claudius that knows nothing of
+the effects it names); `"on": false` among an effect's settings (it reads better, but a ludwie that knows nothing of
 `on` ignores a field it does not know and plays the effect switched on, without a word, where one that does not know
 `off` says so).
 
@@ -56,7 +56,7 @@ the effects it names); `"on": false` among an effect's settings (it reads better
   drawn as its name and settings, never left out).
 - Everything that reads a chain has to know `off`: the renderer passes it by, and the summaries, the critic's reading
   of a chain and the words for an effect say what it wraps and that it is off. A song saved with an effect switched off
-  does not open in a claudius older than the one that wrote it, which says why rather than playing it wrong.
+  does not open in a ludwie older than the one that wrote it, which says why rather than playing it wrong.
 - A whole song's lanes are more than a window holds; zoomed out they are blocks too small to edit, which is what the
   zoom is for.
 - The board's code goes; its parts that stay (a track's level, pan, mute, solo and sends, the right-click menus, the

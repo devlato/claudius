@@ -79,7 +79,7 @@ jobs:
           # the features the Windows release has: no ears (xtask/src/dist.rs says why)
           - os: windows-latest
             experimental: true
-            features: --exclude earshot --no-default-features --features claudius-cli/studio
+            features: --exclude earshot --no-default-features --features ludwie-cli/studio
     env:
       FEATURES: ${{ matrix.features }}
       HALF: ${{ matrix.half }}
@@ -94,7 +94,7 @@ jobs:
         with:
           tool: cargo-nextest@0.9.148
       # earshot's parity tests are sample-exact with ffmpeg, which its Python reference decoded with; the other runners
-      # test the decoding claudius does without it
+      # test the decoding ludwie does without it
       - name: ffmpeg
         if: runner.os == 'Linux'
         uses: ./.github/actions/debs
@@ -125,11 +125,11 @@ jobs:
           cache-key: features
       # the builds that leave features out, so that code behind cfg(feature = ...) keeps compiling
       - name: Studio without the ears (the Intel Mac and Windows builds)
-        run: cargo clippy --locked -p claudius-cli --no-default-features --features studio -- -D warnings
+        run: cargo clippy --locked -p ludwie-cli --no-default-features --features studio -- -D warnings
       - name: Engine without the ears
-        run: cargo clippy --locked -p claudius -p claudius-server --no-default-features -- -D warnings
+        run: cargo clippy --locked -p ludwie -p ludwie-server --no-default-features -- -D warnings
       - name: Headless (the -headless Linux archives)
-        run: cargo check --locked -p claudius-cli --no-default-features --features ears
+        run: cargo check --locked -p ludwie-cli --no-default-features --features ears
 
   intel-mac:
     name: intel mac build
@@ -144,7 +144,7 @@ jobs:
           targets: x86_64-apple-darwin
           cache-key: intel-mac
       # what the x86_64-apple-darwin release builds, cross-compiled on Apple silicon
-      - run: cargo check --locked --target x86_64-apple-darwin -p claudius-cli -p claudius-packs --no-default-features --features claudius-cli/studio
+      - run: cargo check --locked --target x86_64-apple-darwin -p ludwie-cli -p ludwie-packs --no-default-features --features ludwie-cli/studio
 
   wasm:
     name: web studio
@@ -163,14 +163,14 @@ jobs:
         with:
           tool: trunk@0.21.14
       # the native clippy job never sees the code behind cfg(target_arch = "wasm32")
-      - run: cargo clippy -p claudius-ui --target wasm32-unknown-unknown --locked -- -D warnings
+      - run: cargo clippy -p ludwie-ui --target wasm32-unknown-unknown --locked -- -D warnings
       # the engine as a browser builds it, without its native libraries, and the demo's worker that runs it
-      - run: cargo clippy -p claudius -p claudius-web --no-default-features --target wasm32-unknown-unknown --locked -- -D warnings
+      - run: cargo clippy -p ludwie -p ludwie-web --no-default-features --target wasm32-unknown-unknown --locked -- -D warnings
       - run: cargo xtask web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-studio
-          path: crates/claudius-ui/dist
+          path: crates/ludwie-ui/dist
           retention-days: 7
 
   docs:
@@ -189,7 +189,7 @@ jobs:
           tool: mdbook@0.5.4
       - run: cargo xtask docs
       - name: Examples in the docs
-        run: cargo test -p claudius --locked --test docs_examples
+        run: cargo test -p ludwie --locked --test docs_examples
       # the links in the book are checked in the site job, where the book sits at /docs/ next to the files its
       # pages link to
 
@@ -244,8 +244,8 @@ jobs:
           path: target/site
           retention-days: 7
 
-  # The studio end to end in a browser, against a claudius of its own (site/tests/claudius.mjs): the tests the site
-  # job skips, because they need claudius built and the web studio built with its plan feature. They were skipped in
+  # The studio end to end in a browser, against a ludwie of its own (site/tests/ludwie.mjs): the tests the site
+  # job skips, because they need ludwie built and the web studio built with its plan feature. They were skipped in
   # every run until November 2026, and four had gone stale unseen. Two shards, so that the job is no longer than the
   # tests job; a test that cannot find what it needs fails here rather than skipping.
   browser:
@@ -268,7 +268,7 @@ jobs:
       - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: trunk@0.21.14
-      - run: cargo build --locked --bin claudius
+      - run: cargo build --locked --bin ludwie
       - run: cargo xtask web --plan
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -279,7 +279,7 @@ jobs:
         working-directory: site
         env:
           SHARD: ${{ matrix.shard }}
-          CLAUDIUS_E2E_REQUIRED: "1"
+          LUDWIE_E2E_REQUIRED: "1"
         run: |
           npm ci
           npx playwright install --with-deps chromium
@@ -379,7 +379,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           # a deliberate slowdown is said in the description: a line `perf: render +20%`
-          CLAUDIUS_PERF_ACCEPT: ${{ github.event.pull_request.body }}
+          LUDWIE_PERF_ACCEPT: ${{ github.event.pull_request.body }}
         run: |
           if [ -n "$BASE" ]; then
             cargo xtask perf --base "$BASE"

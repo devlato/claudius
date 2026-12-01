@@ -22,7 +22,7 @@ built this way.
 
 ## The verdict
 
-This is the `verdict.json` of `claudius make --genre deep_house --seed 7 --short`, with the measures cut short:
+This is the `verdict.json` of `ludwie make --genre deep_house --seed 7 --short`, with the measures cut short:
 
 ```json
 {"total": 86.41901839224477,
@@ -247,7 +247,7 @@ from the run's number, so that no tempo lines the frames up with its beats; thei
 frames to a hundredth, at a quarter of the work. A frame whose range holds less than a ten-thousandth of its power (a
 kick, a sub or a bass alone) is left out: it has no notes there to bury, though an empty range reads as flat as noise.
 
-Over 123 of claudius's songs across the 66 genres (four of each genre near the line), a genre whose sound is clean
+Over 123 of ludwie's songs across the 66 genres (four of each genre near the line), a genre whose sound is clean
 reads 0.01 to 0.19: techno the highest, with its hats and rides, then tech house, IDM and lofi with its vinyl crackle.
 A genre whose sound is distorted reads up to 0.24 (pop punk, then nu metal). Lofi crushed to two bits reads 0.28, a
 song bitcrushed to three bits and clipped 30 dB 0.35, a song under a loud hiss 0.57. The flatness counts as noise from
@@ -260,7 +260,7 @@ and 11 with them, where it scored 96 and 37.
 
 The ears are [earshot](https://github.com/Leonxlnx/earshot), ported to Rust in `crates/earshot` with CLAP and the
 AudioSet tagger running as ONNX models; [its README](https://github.com/devlato/claudius/blob/main/crates/earshot/README.md)
-documents the port and its parity with the Python original. `ears::Ears` wraps it for claudius.
+documents the port and its parity with the Python original. `ears::Ears` wraps it for ludwie.
 
 **One embedding.** The master is downmixed to mono the way the models were calibrated (ffmpeg's −3 dB per channel)
 and embedded once with CLAP: a song up to 10 s long is one window; a longer one gets 10 s windows every 5 s, the last
@@ -314,7 +314,7 @@ production = clamp(0.5 + (production_z − worst_flaw_z) / 4)
 ```
 
 with an issue when the difference is under 0.5. The issue names the flaw in a few words and where it usually comes from
-in a song of claudius': `sounds about as much like a hissy recording as a professional mix: noise-built sounds (hats,
+in a song of ludwie': `sounds about as much like a hissy recording as a professional mix: noise-built sounds (hats,
 shakers, risers) and long reverbs are the usual cause`. It says "more like" only when the flaw leads by more than 0.5.
 Its severity is `(0.5 − difference) / 2.5`: a near tie is a faint reading, about 0.2, so the issues that name a change
 come before it, and a flaw that leads by 1.5 reaches 0.8.
@@ -344,7 +344,7 @@ or its distortion is what the production quality marks down. Each axis under hal
 7.5: a stronger hook or groove, and its genre's own sounds, usually lift it` (target `genre`), and `the listening model
 rates its production 6.6 of 10, where professional records rate about 8.3: a clearer, more balanced mix and recorded
 instruments usually lift it` (target `production`). All four readings are among the measures (`aes_ce`, `aes_cu`,
-`aes_pc`, `aes_pq`). Of 24 of claudius' 32-bar previews in 12 genres, the model rated the enjoyment 5.3 to 7.4 and the
+`aes_pc`, `aes_pq`). Of 24 of ludwie's 32-bar previews in 12 genres, the model rated the enjoyment 5.3 to 7.4 and the
 production 6.5 to 8.3, drum and bass the lowest on both and afrobeats, house and trance the highest; GarageBand's
 produced beats rate 6.7 to 7.1 and 8.0 to 8.25.
 
@@ -370,7 +370,7 @@ The critic measures; it does not have taste. A high total means no measurable pr
 reading, not a good song.
 
 - The mix, arc and theory checks are what the generator aims at: the mixer sets each track to its level, the
-  arranger writes the arc, the composer writes in key. So a song claudius makes meets most of them by construction,
+  arranger writes the arc, the composer writes in key. So a song ludwie makes meets most of them by construction,
   and they say most when something has been changed by hand or by evolution. No listener has checked yet that a
   higher total is a song people prefer.
 - The ears' genre and production readings compare the audio with descriptions (CLAP). Published audits of such
@@ -393,7 +393,7 @@ reading, not a good song.
   checks only the length, and the length is estimated at 120 BPM.
 - The evolution loop renders a preview of each candidate, 32 bars around its first drop or hook, so its mix, arc, time
   and ears are the preview's, and a change outside it is judged by its notes and its form alone.
-- The form checks hold a song to its genre's forms, which are claudius' templates of the genre rather than
+- The form checks hold a song to its genre's forms, which are ludwie's templates of the genre rather than
   measurements of its records. They count the sections named hooks and drops, so a song whose hook is a riff running
   through its verses has none to count.
 

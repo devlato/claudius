@@ -1,4 +1,4 @@
-// Infinite Radio: the studio demo's engine (claudius itself, in a Web Worker) writes and renders a song at a time,
+// Infinite Radio: the studio demo's engine (ludwie itself, in a Web Worker) writes and renders a song at a time,
 // one genre after another, and this page plays them on two decks, mixing each into the next as a DJ would.
 //
 // The next song is asked for as soon as one goes on air. Most of the time its genre is one whose tempo range takes
@@ -16,7 +16,7 @@
 // finds a few recordings through the site's search, the engine chooses those worth fetching and cuts them, and the song
 // on air credits those it plays.
 
-const ENGINE = "/studio/claudius-engine_loader.js";
+const ENGINE = "/studio/ludwie-engine_loader.js";
 const RATE = 48000;
 // what the station leaves out: no beat to mix on, or too harsh for a radio
 const LEAVE_OUT = new Set(["ambient", "breakcore", "gabber", "hard_techno", "hardstyle", "idm"]);
@@ -104,7 +104,7 @@ function nextKey(now, family) {
 // ---- the engine ----
 
 const policy = window.trustedTypes
-  ? window.trustedTypes.createPolicy("claudius-radio", { createScriptURL: (u) => (u === ENGINE ? u : "") })
+  ? window.trustedTypes.createPolicy("ludwie-radio", { createScriptURL: (u) => (u === ENGINE ? u : "") })
   : null;
 
 class Engine {

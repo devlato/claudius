@@ -1,4 +1,4 @@
-# Installs claudius from a GitHub release on Windows.
+# Installs ludwie from a GitHub release on Windows.
 #
 #   irm https://github.com/devlato/claudius/releases/latest/download/install.ps1 | iex
 #
@@ -7,14 +7,14 @@
 #   & ([scriptblock]::Create((irm https://github.com/devlato/claudius/releases/latest/download/install.ps1))) -Yes
 #
 # Options:
-#   -Yes       run `claudius setup` afterwards without asking (the sample packs, about 2.2 GB)
+#   -Yes       run `ludwie setup` afterwards without asking (the sample packs, about 2.2 GB)
 #   -NoSetup   do not offer to run it
 #
 # Environment:
-#   CLAUDIUS_VERSION       the version to install, e.g. 0.2.0 (default: the latest release)
-#   CLAUDIUS_INSTALL_DIR   where the binaries go (default: %LOCALAPPDATA%\Programs\claudius\bin); the web studio
-#                          goes to <that>\..\share\claudius\web, which is where claudius looks for it
-#   CLAUDIUS_DOWNLOAD_URL  where the archives and SHA256SUMS are, an https:// address (default: the GitHub release)
+#   LUDWIE_VERSION       the version to install, e.g. 0.2.0 (default: the latest release)
+#   LUDWIE_INSTALL_DIR   where the binaries go (default: %LOCALAPPDATA%\Programs\ludwie\bin); the web studio
+#                          goes to <that>\..\share\ludwie\web, which is where ludwie looks for it
+#   LUDWIE_DOWNLOAD_URL  where the archives and SHA256SUMS are, an https:// address (default: the GitHub release)
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'an installer talks to the person running it')]
 param(
@@ -23,7 +23,7 @@ param(
 )
 
 function Write-Step([string]$Message) {
-    Write-Host "claudius: $Message"
+    Write-Host "ludwie: $Message"
 }
 
 # Adds a directory to the user's PATH in the registry, keeping %VARIABLES% in it unexpanded
@@ -40,12 +40,12 @@ function Add-UserPath([string]$Dir) {
         $key.Close()
     }
     # setting any user variable through .NET tells Explorer, and the terminals it starts, that PATH changed
-    [Environment]::SetEnvironmentVariable('CLAUDIUS_PATH_CHANGED', '1', 'User')
-    [Environment]::SetEnvironmentVariable('CLAUDIUS_PATH_CHANGED', $null, 'User')
+    [Environment]::SetEnvironmentVariable('LUDWIE_PATH_CHANGED', '1', 'User')
+    [Environment]::SetEnvironmentVariable('LUDWIE_PATH_CHANGED', $null, 'User')
     return $true
 }
 
-function Install-Claudius([bool]$Yes, [bool]$NoSetup) {
+function Install-Ludwie([bool]$Yes, [bool]$NoSetup) {
     $ErrorActionPreference = 'Stop'
     # Invoke-WebRequest downloads many times slower while it draws a progress bar
     $ProgressPreference = 'SilentlyContinue'
@@ -60,31 +60,31 @@ function Install-Claudius([bool]$Yes, [bool]$NoSetup) {
     }
     $target = 'x86_64-pc-windows-msvc'
 
-    $version = "$env:CLAUDIUS_VERSION" -replace '^v', ''
-    if ($env:CLAUDIUS_DOWNLOAD_URL) {
-        $base = $env:CLAUDIUS_DOWNLOAD_URL.TrimEnd('/')
+    $version = "$env:LUDWIE_VERSION" -replace '^v', ''
+    if ($env:LUDWIE_DOWNLOAD_URL) {
+        $base = $env:LUDWIE_DOWNLOAD_URL.TrimEnd('/')
         if (-not $base.StartsWith('https://')) {
-            throw 'CLAUDIUS_DOWNLOAD_URL has to be an https:// address'
+            throw 'LUDWIE_DOWNLOAD_URL has to be an https:// address'
         }
     } elseif ($version) {
         $base = "https://github.com/$repo/releases/download/v$version"
     } else {
         $base = "https://github.com/$repo/releases/latest/download"
     }
-    if ($env:CLAUDIUS_INSTALL_DIR) {
-        $binDir = [IO.Path]::GetFullPath($env:CLAUDIUS_INSTALL_DIR.TrimEnd('\', '/'))
+    if ($env:LUDWIE_INSTALL_DIR) {
+        $binDir = [IO.Path]::GetFullPath($env:LUDWIE_INSTALL_DIR.TrimEnd('\', '/'))
     } else {
-        $binDir = Join-Path $env:LOCALAPPDATA 'Programs\claudius\bin'
+        $binDir = Join-Path $env:LOCALAPPDATA 'Programs\ludwie\bin'
     }
-    $webDir = Join-Path (Split-Path -Parent $binDir) 'share\claudius\web'
+    $webDir = Join-Path (Split-Path -Parent $binDir) 'share\ludwie\web'
 
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) "claudius-$([Guid]::NewGuid())"
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "ludwie-$([Guid]::NewGuid())"
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         $sums = Join-Path $tmp 'SHA256SUMS'
         Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $sums
         $archive = $null
-        $pattern = '^([0-9a-fA-F]{64}) +\*?(claudius-(.+)-' + [regex]::Escape($target) + '\.zip)$'
+        $pattern = '^([0-9a-fA-F]{64}) +\*?(ludwie-(.+)-' + [regex]::Escape($target) + '\.zip)$'
         foreach ($line in Get-Content $sums) {
             if ($line -match $pattern) {
                 $expected, $archive, $version = $Matches[1], $Matches[2], $Matches[3]
@@ -95,7 +95,7 @@ function Install-Claudius([bool]$Yes, [bool]$NoSetup) {
             throw "the release at $base has no build for $target; build from source: https://github.com/$repo"
         }
 
-        Write-Step "downloading claudius $version for $target"
+        Write-Step "downloading ludwie $version for $target"
         $zip = Join-Path $tmp $archive
         Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $zip
         $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash
@@ -106,15 +106,15 @@ function Install-Claudius([bool]$Yes, [bool]$NoSetup) {
 
         Expand-Archive -Path $zip -DestinationPath $tmp
         $unpacked = Join-Path $tmp ($archive -replace '\.zip$', '')
-        if (-not (Test-Path (Join-Path $unpacked 'bin\claudius.exe'))) {
-            throw "$archive has no bin\claudius.exe"
+        if (-not (Test-Path (Join-Path $unpacked 'bin\ludwie.exe'))) {
+            throw "$archive has no bin\ludwie.exe"
         }
 
         New-Item -ItemType Directory -Force -Path $binDir, (Split-Path -Parent $webDir) | Out-Null
         foreach ($file in Get-ChildItem (Join-Path $unpacked 'bin')) {
             $dest = Join-Path $binDir $file.Name
             if (Test-Path $dest) {
-                # a running claudius.exe cannot be overwritten, but it can be renamed out of the way
+                # a running ludwie.exe cannot be overwritten, but it can be renamed out of the way
                 Remove-Item -Force "$dest.old" -ErrorAction SilentlyContinue
                 Move-Item -Force $dest "$dest.old"
             }
@@ -123,51 +123,51 @@ function Install-Claudius([bool]$Yes, [bool]$NoSetup) {
         if (Test-Path $webDir) {
             Remove-Item -Recurse -Force $webDir
         }
-        Copy-Item -Recurse (Join-Path $unpacked 'share\claudius\web') $webDir
+        Copy-Item -Recurse (Join-Path $unpacked 'share\ludwie\web') $webDir
     } finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
 
-    $exe = Join-Path $binDir 'claudius.exe'
+    $exe = Join-Path $binDir 'ludwie.exe'
     & $exe --version | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "claudius is installed in $binDir but does not start (exit code $LASTEXITCODE)"
+        throw "ludwie is installed in $binDir but does not start (exit code $LASTEXITCODE)"
     }
 
-    Write-Step "installed claudius $version"
+    Write-Step "installed ludwie $version"
     # the Windows build has no ears for now (xtask/src/dist.rs, NO_EARS)
     Write-Step 'this build has no ears: ONNX Runtime for Windows needs DirectML, which is not verified yet, so verdicts use meters and music theory'
-    Write-Host "  $binDir\claudius.exe"
-    Write-Host "  $binDir\claudius-packs.exe"
+    Write-Host "  $binDir\ludwie.exe"
+    Write-Host "  $binDir\ludwie-packs.exe"
     Write-Host "  $webDir (the web studio)"
     if (Add-UserPath $binDir) {
         $env:Path = "$binDir;$env:Path"
-        Write-Step "added $binDir to your PATH; terminals opened from now on find claudius"
+        Write-Step "added $binDir to your PATH; terminals opened from now on find ludwie"
     }
 
     $run = $Yes
     if (-not $Yes -and -not $NoSetup -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
-        $answer = Read-Host 'claudius: download the sample packs now (about 2.2 GB)? [Y/n]'
+        $answer = Read-Host 'ludwie: download the sample packs now (about 2.2 GB)? [Y/n]'
         $run = $answer -notmatch '^[nN]'
     }
     if ($run -and -not $NoSetup) {
         & $exe setup --yes
     } else {
         Write-Host ''
-        Write-Host 'Next: `claudius setup` downloads the sample packs (about 2.2 GB),'
-        Write-Host '`claudius doctor` checks the installation, and `claudius studio` opens the studio.'
+        Write-Host 'Next: `ludwie setup` downloads the sample packs (about 2.2 GB),'
+        Write-Host '`ludwie doctor` checks the installation, and `ludwie studio` opens the studio.'
     }
 
     Write-Host ''
-    Write-Host "To uninstall: Remove-Item '$binDir\claudius.exe', '$binDir\claudius-packs.exe'; Remove-Item -Recurse '$webDir'"
+    Write-Host "To uninstall: Remove-Item '$binDir\ludwie.exe', '$binDir\ludwie-packs.exe'; Remove-Item -Recurse '$webDir'"
     Write-Host "and take $binDir out of your PATH (Settings, System, About, Advanced system settings, Environment Variables)."
-    Write-Host 'What `claudius setup` downloaded is in the packs folder `claudius doctor` shows.'
+    Write-Host 'What `ludwie setup` downloaded is in the packs folder `ludwie doctor` shows.'
 }
 
 try {
-    Install-Claudius -Yes $Yes.IsPresent -NoSetup $NoSetup.IsPresent
+    Install-Ludwie -Yes $Yes.IsPresent -NoSetup $NoSetup.IsPresent
 } catch {
-    Write-Host "claudius: error: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "ludwie: error: $($_.Exception.Message)" -ForegroundColor Red
     # as a script file, fail the process; under `irm | iex`, leave the PowerShell session open
     if ($PSCommandPath) {
         exit 1

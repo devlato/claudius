@@ -72,7 +72,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           git diff --stat
           {
-            echo "Merging this releases claudius $version: release.yml tags v$version on the merge commit, builds the"
+            echo "Merging this releases ludwie $version: release.yml tags v$version on the merge commit, builds the"
             echo "archives, publishes the GitHub release and deploys the site."
             echo
             echo "To change the notes, edit CHANGELOG.md on this branch before merging."

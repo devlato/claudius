@@ -8,10 +8,10 @@ listening critically, finding what is wrong, and fixing it until the song is don
 Save the song from the [mixing page](mixing.md) as `song.rhai` and render it:
 
 ```sh
-claudius script song.rhai
+ludwie script song.rhai
 ```
 
-This is what claudius printed for it:
+This is what ludwie printed for it:
 
 ```text
 track kick: bd
@@ -39,7 +39,7 @@ First Light — house at 120 BPM in A minor, 60 bars (2:00)
 Line by line:
 
 - **track ...**: each track and the sounds it found.
-- **ears loaded**: claudius loaded its listening models (the first run downloads them; later runs take a few seconds
+- **ears loaded**: ludwie loaded its listening models (the first run downloads them; later runs take a few seconds
   on an idle machine, longer on a busy one).
 - **First Light**: title, style, tempo, key, length.
 - **progression**: your chords, written as [Roman numerals](chords.md#the-numbers-in-the-progression).
@@ -47,7 +47,7 @@ Line by line:
 - **tracks**: every track and what plays it. The last five are the transition sounds your section flags asked for:
   the riser in the build, a reversed cymbal swelling into the drop, and a crash, an impact and a falling
   "downlifter" on the drop's first beat.
-- **master**: how loud the finished song is. claudius makes it as loud as songs in the style usually are.
+- **master**: how loud the finished song is. ludwie makes it as loud as songs in the style usually are.
 - **ears** and **sounds like**: what the listening model hears. More below.
 - **verdict**: the critic's score, and what to fix first.
 
@@ -73,7 +73,7 @@ When the listening models are loaded (they are by default), two more:
 - **genre**: does it sound like the style you chose, more than the styles it is usually confused with?
 - **production**: does it sound like a professionally produced record, more than like a cheap or broken recording?
 
-With `--no-ears`, or on a computer the listening models cannot run on (claudius then says `earshot is unavailable`),
+With `--no-ears`, or on a computer the listening models cannot run on (ludwie then says `earshot is unavailable`),
 the critic judges with the first three only, and the score is out of those.
 
 The total out of 100 combines them. The **Fix first** list names the problems that cost the most, with numbers and a
@@ -157,11 +157,11 @@ synthesizers, because the genre model hears it as closer to drum and bass. Wheth
 ## Keep and share it
 
 - **The audio**: `song.mp3` and `song.wav` in the song's folder are the finished, mastered song.
-- **The script**: `song.rhai` in that folder is the song as claudius prints it, which you can read and edit. Your own
+- **The script**: `song.rhai` in that folder is the song as ludwie prints it, which you can read and edit. Your own
   `song.rhai` stays the clearest description of what you made.
 - **The rest**: `blueprint.json` is the song in full detail, `verdict.json` the critic's whole report.
 
-To see your song as claudius describes it, print it instead of rendering: `claudius script song.rhai --print`. You
+To see your song as ludwie describes it, print it instead of rendering: `ludwie script song.rhai --print`. You
 will find your progressions as Roman numerals and your tracks exactly as you wrote them.
 
 ## Where to go next

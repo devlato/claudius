@@ -1,4 +1,4 @@
-// The feedback page: what a person writes, sent to claudius' feedback Worker (feedback/ in the repository) as the
+// The feedback page: what a person writes, sent to ludwie's feedback Worker (feedback/ in the repository) as the
 // studio sends it: what they wrote, where to answer them if they gave it, and that it came from the site.
 const ENDPOINT = "https://claudius-feedback.devlato.workers.dev/v1/feedback";
 const $ = (id) => document.getElementById(id);

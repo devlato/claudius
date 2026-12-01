@@ -1,4 +1,4 @@
-//! The book's list of every library claudius is built of (`docs/src/credits/libraries.md`), written before the book is
+//! The book's list of every library ludwie is built of (`docs/src/credits/libraries.md`), written before the book is
 //! built: each crate the workspace depends on, on every target, as a normal or a build dependency, with its versions,
 //! its licence and where its source is, as `cargo tree` reads them from Cargo.lock. It is not kept in the repository,
 //! so it is never out of date.
@@ -33,7 +33,7 @@ pub fn libraries(sh: &Shell) -> Result<()> {
         // a crate met again is marked so at the end of its line
         let mut cols = line.trim_end_matches(" (*)").splitn(3, '|');
         let (Some(package), Some(licence), Some(source)) = (cols.next(), cols.next(), cols.next()) else { continue };
-        // the workspace's own crates, which are path dependencies: "claudius v0.8.0 (/Users/...)"
+        // the workspace's own crates, which are path dependencies: "ludwie v0.8.0 (/Users/...)"
         if package.contains(" (/") || package.contains(" (file:") || package.contains(":\\") {
             continue;
         }
@@ -48,11 +48,11 @@ pub fn libraries(sh: &Shell) -> Result<()> {
     let mut page = format!(
         "<!-- written by `cargo xtask docs` from Cargo.lock each time the book is built: edits here are lost -->\n\n\
          # Libraries\n\n\
-         Every Rust crate claudius is built of, {} of them: those of the app, the command line, the server and the \
+         Every Rust crate ludwie is built of, {} of them: those of the app, the command line, the server and the \
          studio in the browser, on every platform it runs on, as normal and build dependencies. Each has the versions \
-         Cargo.lock holds and the licence it comes under, and links to its source. claudius uses them as they are \
+         Cargo.lock holds and the licence it comes under, and links to its source. ludwie uses them as they are \
          published, changing none. The book writes this page from Cargo.lock each time it is built, so it never goes \
-         out of date; the rest of what claudius is built on is in [Credits](../credits.md).\n\n\
+         out of date; the rest of what ludwie is built on is in [Credits](../credits.md).\n\n\
          | Crate | Version | Licence |\n|---|---|---|\n",
         crates.len()
     );

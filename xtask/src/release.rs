@@ -4,7 +4,7 @@
 //! the link definitions. Preparing a release turns the commits since the last tag into notes with git-cliff
 //! (cliff.toml), puts them under a new version heading together with anything written under Unreleased by hand, and
 //! leaves Unreleased empty. It also writes the songs the version saves, with a song's folder and its history, into
-//! crates/claudius/tests/compat, which every later version has to open.
+//! crates/ludwie/tests/compat, which every later version has to open.
 
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,7 +19,7 @@ const REPO_URL: &str = "https://github.com/devlato/claudius";
 const NEW_CHANGELOG: &str = "\
 # Changelog
 
-All notable changes to claudius are listed here. The format follows
+All notable changes to ludwie are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -77,13 +77,13 @@ pub fn prepare(sh: &Shell, bump: &str) -> Result<()> {
     }
     sh.write_file(CHANGELOG, with_release(&changelog, &next, &today(), &notes))?;
     sh.write_file(PLUGIN, plugin.replacen(&old_plugin, &format!("\"version\": \"{next}\""), 1))?;
-    // the songs this version saves, which every later claudius has to open (crates/claudius/tests/compat.rs)
-    let songs = format!("crates/claudius/tests/compat/v{next}");
-    cmd!(sh, "cargo run --quiet --offline -p claudius --no-default-features --features native --example compat_fixtures -- {songs}")
+    // the songs this version saves, which every later ludwie has to open (crates/ludwie/tests/compat.rs)
+    let songs = format!("crates/ludwie/tests/compat/v{next}");
+    cmd!(sh, "cargo run --quiet --offline -p ludwie --no-default-features --features native --example compat_fixtures -- {songs}")
         .run()
         .context("could not write the songs of this version for tests/compat")?;
-    // and the history its song folder keeps (crates/claudius-session/tests/compat.rs)
-    cmd!(sh, "cargo run --quiet --offline -p claudius-session --example compat_history -- {songs}/folder")
+    // and the history its song folder keeps (crates/ludwie-session/tests/compat.rs)
+    cmd!(sh, "cargo run --quiet --offline -p ludwie-session --example compat_history -- {songs}/folder")
         .run()
         .context("could not write the history of this version for tests/compat")?;
     let root = crate::root();

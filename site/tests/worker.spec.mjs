@@ -272,7 +272,7 @@ test.describe("the samples Worker", () => {
     ]);
   });
 
-  test("leaves out a paper's supplementary recordings, as claudius does, and not music with numbers", () => {
+  test("leaves out a paper's supplementary recordings, as ludwie does, and not music with numbers", () => {
     for (const name of [
       "Human-Vocal-Attractiveness-as-Signaled-by-Body-Size-Projection-pone.0062397.s008.oga",
       "Birdsong-Learning-pbio.1001234.s012.ogg",

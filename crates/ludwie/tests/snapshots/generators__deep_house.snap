@@ -1,0 +1,33 @@
+---
+source: crates/ludwie/tests/generators.rs
+expression: summary(&bp)
+---
+deep_house at 123.0 BPM in G minor, swing 0.55
+prog A: i9 iv9 IIImaj9 VImaj9
+prog B: i9 IVsus4 IIImaj9 VImaj9
+bars per chord: 1
+section intro (intro) 16 bars, energy 0.39, prog A, sparse [filter_in]: kick hat shaker perc top
+section groove (groove) 16 bars, energy 0.70, prog A, main [fills]: kick clap hat shaker perc bass chords top pad
+section break (break) 8 bars, energy 0.35, prog B, main []: pad chords lead shaker
+section build (build) 8 bars, energy 0.46, prog B, main [build]: clap hat shaker chords lead
+section drop (drop) 32 bars, energy 0.94, prog A, main [fills]: kick clap hat shaker perc bass chords lead pad top
+section outro (outro) 4 bars, energy 0.23, prog A, sparse []: hat shaker bass
+drum kick main (drum kick): X...X...X...X...|X...X...X...X...|X...X...X...X...|X...X...X...X...
+drum kick sparse (drum kick): X...X...X...X...|X...X...X...X...|X...X...X...X...|X...X...X...X...
+drum clap main (drum clap): ....X.......X...|....X.......X...|....X.......X...|....X.......X...
+drum hat main (drum closed_hat): x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx
+drum hat sparse (drum closed_hat): ..x...x...x...x.|..x...x...x...x.|..x...x...x...x.|..x...x...x...x.
+drum shaker main (drum shaker): o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.
+drum perc main (drum rim): ..x.x.x..x.x.x.x|..x.x.x..x.x.x.x|..x.x.x..x.x.x.x|..x.x.x..x.x.x.x
+drum perc sparse (drum rim): ....x....x.....x|....x....x.....x|....x....x.....x|....x....x.....x
+part bass (bass): disco a rack of synth patch 'sub_bass', register 33..50, density 0.59
+part chords (chords): gospel synth organ, register 52..73, density 0.60
+part pad (pad): sustain synth strings, register 50..76, density 0.52
+mix kick: +0.0 dB, pan +0.00, reverb 0.00, delay 0.00, duck 0.00, bus drums
+mix clap: +0.0 dB, pan +0.00, reverb 0.30, delay 0.00, duck 0.00, bus drums
+mix hat: +0.0 dB, pan +0.18, reverb 0.00, delay 0.00, duck 0.00, bus drums
+mix shaker: +0.0 dB, pan -0.30, reverb 0.00, delay 0.00, duck 0.00, bus drums
+mix perc: +0.0 dB, pan +0.40, reverb 0.10, delay 0.20, duck 0.00, bus drums
+mix bass: +0.0 dB, pan +0.00, reverb 0.00, delay 0.00, duck 0.45, bus bass
+mix chords: +0.0 dB, pan +0.00, reverb 0.40, delay 0.08, duck 0.35, bus music
+mix pad: +0.0 dB, pan +0.00, reverb 0.33, delay 0.00, duck 0.40, bus music

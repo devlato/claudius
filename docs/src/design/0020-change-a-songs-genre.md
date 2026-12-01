@@ -15,7 +15,7 @@ second.
 
 ## Decision
 
-`claudius::regenre::change` builds the song again in the new genre (`compose::generate`, at the song's key, unsampled so
+`ludwie::regenre::change` builds the song again in the new genre (`compose::generate`, at the song's key, unsampled so
 that no phrase of a library brings other chords) and carries the song over:
 
 - **Kept as they are:** the title, the form (each section's name, kind, length, energy, progression and transitions,
@@ -37,7 +37,7 @@ that no phrase of a library brings other chords) and carries the song over:
 
 It is one edit (`Command::ChangeGenre`), so undo brings the song back; the reply and the history say what was kept.
 The studio (the genre under the title, and Variations), MCP (`change_genre`), the HTTP API and the command line
-(`claudius change-genre`) all reach it.
+(`ludwie change-genre`) all reach it.
 
 ## Rejected
 

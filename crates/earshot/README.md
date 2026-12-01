@@ -1,7 +1,7 @@
 # earshot (Rust port)
 
 A Rust port of **[earshot](https://github.com/Leonxlnx/earshot)** by Leon Lin (MIT, commit
-`108763c62648c78dbac14f5bebcd3c61ac7931cd`): "ears" for code that cannot listen. It gives claudius calibrated
+`108763c62648c78dbac14f5bebcd3c61ac7931cd`): "ears" for code that cannot listen. It gives ludwie calibrated
 CLAP text matching, AudioSet tags, a real-vs-synthesized judgement, objective measurements and a beat grid,
 with **no Python at runtime**. The two neural models run as fp32 ONNX exports on ONNX Runtime (via `ort`, linked
 statically). All the DSP (mel front ends, resampling, loudness, onsets, tempo, key, ...) is reimplemented.
@@ -170,7 +170,7 @@ Because the 500 MB text encoder only loads on a cache miss, a warm start never l
 
 ## Parity with the Python earshot
 
-`parity/make_fixtures.py` (dev only, run with the claudius venv) writes synthetic media into `parity/media/`:
+`parity/make_fixtures.py` (dev only, run with the ludwie venv) writes synthetic media into `parity/media/`:
 sine, noise burst, click, sweep, kick, harmonic tone, and a 15 s drum loop (1.5 MB in total). It also uses four
 Apple Loops by absolute path (`4th Dimension Beat 01`, `Phantom Pulse Bass`, `Anders - Verse` (24 s),
 `Dusky Blues Guitar Chords`), skipped when missing. It dumps the Python results to `parity/fixtures/*.json`.
@@ -247,7 +247,7 @@ Downloading the 1.13 GB of models took 28 s on this connection.
 
 ## Build, run, test
 
-The crate is a member of the claudius workspace; run these from the repository root.
+The crate is a member of the ludwie workspace; run these from the repository root.
 
 ```sh
 cargo build --release -p earshot                            # library + target/release/earshot
@@ -265,7 +265,7 @@ cargo run --release -p earshot --example inspect_onnx -- ~/.cache/earshot-rs/mod
 Apple targets: ONNX Runtime's prebuilt static library calls `__isPlatformVersionAtLeast` from its CoreML
 provider, and rustc does not link that runtime. The directive propagates to any binary using the crate.
 
-## Integrating into claudius
+## Integrating into ludwie
 
 - **Dependency**: `earshot = { path = "../earshot" }`. The root workspace excludes this crate, and a path
   dependency on it works as is.

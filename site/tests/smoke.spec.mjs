@@ -284,7 +284,7 @@ test.describe("assembled site", () => {
     expect(messages).toEqual([]);
   });
 
-  test("the feedback page sends what is written to claudius' feedback Worker under the site's policy, and says it went", async ({ page }) => {
+  test("the feedback page sends what is written to ludwie's feedback Worker under the site's policy, and says it went", async ({ page }) => {
     const violations = await cspViolations(page);
     const sent = [];
     await page.route("https://claudius-feedback.devlato.workers.dev/v1/feedback", async (route) => {
@@ -332,7 +332,7 @@ test.describe("assembled site", () => {
     await page.addInitScript(() => localStorage.setItem("settings", JSON.stringify({ version: 2, look: "light" })));
     // the program waits, so the page stays as it is until it arrives
     const held = [];
-    await page.route(/claudius-ui-[^/]*_bg\.wasm$/, (r) => held.push(r));
+    await page.route(/ludwie-ui-[^/]*_bg\.wasm$/, (r) => held.push(r));
     await page.goto("/studio/?mock");
     await expect(page.locator("#loading")).toHaveCSS("background-color", "rgb(229, 232, 238)");
     for (const r of held) await r.abort();
@@ -340,7 +340,7 @@ test.describe("assembled site", () => {
 
   test("the studio's page is not taken for failed by an error that is not the studio's", async ({ page }) => {
     const held = [];
-    await page.route(/claudius-ui-[^/]*_bg\.wasm$/, (r) => held.push(r));
+    await page.route(/ludwie-ui-[^/]*_bg\.wasm$/, (r) => held.push(r));
     await page.goto("/studio/?mock");
     await page.evaluate(() => {
       setTimeout(() => {
@@ -359,7 +359,7 @@ test.describe("assembled site", () => {
     await page.addInitScript(() => {
       const real = window.fetch;
       window.fetch = (input, init) => {
-        if (!/claudius-ui-[^/]*_bg\.wasm/.test(input instanceof Request ? input.url : String(input))) {
+        if (!/ludwie-ui-[^/]*_bg\.wasm/.test(input instanceof Request ? input.url : String(input))) {
           return real(input, init);
         }
         let sent = false;
@@ -378,7 +378,7 @@ test.describe("assembled site", () => {
   });
 
   test("the studio's page says why when the studio's program does not arrive", async ({ page }) => {
-    await page.route(/claudius-ui-[^/]*_bg\.wasm$/, (r) => r.abort());
+    await page.route(/ludwie-ui-[^/]*_bg\.wasm$/, (r) => r.abort());
     await page.goto("/studio/?mock");
     const said = page.locator("#loading .said");
     await expect(said).toHaveText(/^The studio could not start: \S/);
@@ -389,7 +389,7 @@ test.describe("assembled site", () => {
     await expect.poll(async () => new Set(await widths()).size, { timeout: 5_000 }).toBe(1);
     await expect(page.locator("#loading .help a")).toHaveAttribute(
       "href",
-      "https://claudius.devlato.com/docs/guide/troubleshooting.html#the-studio-in-a-browser-does-not-start",
+      "https://ludwie.com/docs/guide/troubleshooting.html#the-studio-in-a-browser-does-not-start",
     );
   });
 
@@ -456,7 +456,7 @@ test.describe("assembled site", () => {
       const version = (await page.locator(".tagline .chip").textContent()).trim().replace(/^v/, "");
       const links = await page.locator(".get-all a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
       for (const f of files) {
-        const name = `/releases/download/v${version}/claudius-${version}-${f}`;
+        const name = `/releases/download/v${version}/ludwie-${version}-${f}`;
         expect(links.some((h) => h.endsWith(name)), `${os}: ${name} in ${links}`).toBe(true);
       }
       await context.close();

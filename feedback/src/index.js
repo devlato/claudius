@@ -1,7 +1,7 @@
-// People's feedback on claudius: what they write in the studio's Send feedback window (crates/claudius-ui/src/panels/
+// People's feedback on ludwie: what they write in the studio's Send feedback window (crates/ludwie-ui/src/panels/
 // feedback.rs), the web demo's, the site's form (site/feedback/), or what an assistant passes on with their OK (the MCP
 // tool send_feedback). Each message is checked (what they wrote, 1 to 4000 characters; where to answer them, at most
-// 200; claudius' version; the system; where it was sent from; the song's genre) and kept in D1 with those fields and the
+// 200; ludwie's version; the system; where it was sent from; the song's genre) and kept in D1 with those fields and the
 // day it came: no IP address, nothing else from the request. Five a minute from one address at most: the limiter sees
 // the address and nothing keeps it. docs/src/guide/privacy.md describes it for the people who send it. To read it:
 //   npx wrangler d1 execute claudius-feedback --remote --command "select * from feedback order by id desc limit 20"
@@ -12,12 +12,12 @@ const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-[0-9A-Za-z.]{1,20})?$/;
 const GENRE = /^[a-z0-9_]{1,40}(\+[a-z0-9_]{1,40})*$/;
 const FIELDS = new Set(["v", "text", "contact", "version", "os", "where", "song"]);
 /** the pages that may send it from a browser */
-const ORIGINS = new Set(["https://claudius.devlato.com"]);
+const ORIGINS = new Set(["https://ludwie.com"]);
 
-/** how many characters `s` holds as claudius counts them (Unicode scalar values): an emoji is one, not two */
+/** how many characters `s` holds as ludwie counts them (Unicode scalar values): an emoji is one, not two */
 const chars = (s) => [...s].length;
 
-/** whether `m` is a message claudius sends: its text, and nothing it does not know */
+/** whether `m` is a message ludwie sends: its text, and nothing it does not know */
 function valid(m) {
   if (m === null || typeof m !== "object" || Array.isArray(m) || m.v !== 1) return false;
   if (!Object.keys(m).every((k) => FIELDS.has(k))) return false;
@@ -40,7 +40,7 @@ export default {
       return new Response(null, { status: 204, headers: { ...cors, ...allow, "access-control-max-age": "86400" } });
     }
     if (url.pathname !== "/v1/feedback") {
-      return new Response("claudius feedback: see docs/src/guide/privacy.md in github.com/devlato/claudius\n", { status: 404 });
+      return new Response("ludwie feedback: see docs/src/guide/privacy.md in github.com/devlato/claudius\n", { status: 404 });
     }
     if (request.method !== "POST") {
       return new Response("POST feedback\n", { status: 405, headers: { ...cors, allow: "POST" } });
@@ -49,7 +49,7 @@ export default {
       const { success } = await env.LIMIT.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
       if (!success) return new Response("too many at once: try again in a minute\n", { status: 429, headers: cors });
     }
-    // room for any message claudius sends (4000 characters and a 200 of where to answer, each up to two UTF-16 units,
+    // room for any message ludwie sends (4000 characters and a 200 of where to answer, each up to two UTF-16 units,
     // and JSON's escapes), and no more
     const text = await request.text();
     if (text.length > 32768) {
@@ -62,7 +62,7 @@ export default {
       return new Response("not JSON\n", { status: 400, headers: cors });
     }
     if (!valid(m)) {
-      return new Response("not a message claudius sends\n", { status: 400, headers: cors });
+      return new Response("not a message ludwie sends\n", { status: 400, headers: cors });
     }
     if (!env.FEEDBACK) {
       return new Response("not kept: the database is not bound\n", { status: 503, headers: cors });

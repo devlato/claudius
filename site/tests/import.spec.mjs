@@ -1,15 +1,15 @@
 // Adding a recording of one's own, end to end: a song dropped on the studio, or chosen in the Add a recording window,
-// goes into the song whole as a track, in the demo and with a claudius. It needs what claudius.mjs says:
+// goes into the song whole as a track, in the demo and with a ludwie. It needs what ludwie.mjs says:
 //
-//   cargo build --bin claudius && cargo xtask web --plan
+//   cargo build --bin ludwie && cargo xtask web --plan
 //   npx playwright test tests/import.spec.mjs      (in site/)
 import { test, expect, chromium } from "@playwright/test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudius, heard, ready, repo, tone, why } from "./claudius.mjs";
+import { ludwie, heard, ready, repo, tone, why } from "./ludwie.mjs";
 
-const song = join(mkdtempSync(join(tmpdir(), "claudius-import-")), "my song.wav");
+const song = join(mkdtempSync(join(tmpdir(), "ludwie-import-")), "my song.wav");
 tone(song, 6);
 
 /** A band, as a mono 16-bit WAV at 24 kHz: 120 BPM, sixteen bars of a kick on every beat and a hat on every off-beat,
@@ -53,9 +53,9 @@ function band(path, { tonal = true } = {}) {
   writeFileSync(path, b);
 }
 
-/** the takes a claudius kept with its songs */
+/** the takes a ludwie kept with its songs */
 const takes = (home) => {
-  const dir = join(home, "Music", "claudius", "takes");
+  const dir = join(home, "Music", "ludwie", "takes");
   return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".flac")) : [];
 };
 
@@ -77,7 +77,7 @@ test.describe("adding a recording", () => {
 
   test("in the demo, a song dropped on the studio goes in whole as a track, kept in the page", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
@@ -87,7 +87,7 @@ test.describe("adding a recording", () => {
       await page.waitForTimeout(8_000);
       await drop(page, song);
       await expect.poll(() => said.join("\n"), { timeout: 60_000 }).toMatch(/^take1: a take of [\d.]+ bars from the start of /m);
-      expect(takes(c.home), "the claudius serving the page keeps nothing").toHaveLength(0);
+      expect(takes(c.home), "the ludwie serving the page keeps nothing").toHaveLength(0);
     } finally {
       await b.close();
       c.stop();
@@ -96,13 +96,13 @@ test.describe("adding a recording", () => {
 
   test("in the demo, a recording a free library offers is found, used and goes in whole as a track", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
       const listed = heard(page, "library");
       const said = heard(page, "import");
-      // claudius' site, which the demo searches the libraries through, as its Worker answers
+      // ludwie's site, which the demo searches the libraries through, as its Worker answers
       const rain = {
         id: "freesound:629052", provider: "freesound", title: "Rain on a window", creator: "Someone",
         license: "by", license_version: "4.0", license_url: "https://creativecommons.org/licenses/by/4.0/",
@@ -120,15 +120,15 @@ test.describe("adding a recording", () => {
     }
   });
 
-  test("with a claudius, a recording a search found is added by its id, which claudius downloads", async () => {
+  test("with a ludwie, a recording a search found is added by its id, which ludwie downloads", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
       const listed = heard(page, "library");
       const said = heard(page, "import");
-      // the search, as claudius answers it; this claudius has searched nothing itself, so it cannot download it
+      // the search, as ludwie answers it; this ludwie has searched nothing itself, so it cannot download it
       const rain = {
         id: "freesound:629052", title: "Rain on a window", creator: "Someone", licence: "CC BY 4.0", seconds: 6,
         page: "https://freesound.org/s/629052/", audio: "/api/library/audio?id=freesound%3A629052",
@@ -147,7 +147,7 @@ test.describe("adding a recording", () => {
 
   test("in the demo, the Sample window offers pieces of a recording dropped, and one kept treated plays in the song", async () => {
     test.setTimeout(150_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
@@ -167,12 +167,12 @@ test.describe("adding a recording", () => {
 
   test("in the demo, under the site's policy, the Sample window's pieces play to be heard, as cut and treated", async () => {
     test.setTimeout(150_000);
-    const c = await claudius();
+    const c = await ludwie();
     // a page that starts audio without a person's click, as a plan does
     const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
     try {
       const page = await b.newPage();
-      // the policy the site serves the studio under (the upgrade to https left out, for a claudius on http)
+      // the policy the site serves the studio under (the upgrade to https left out, for a ludwie on http)
       const rules = readFileSync(join(repo, "site", "_headers"), "utf8");
       const policy = /^\/studio\/\*\n(?: .*\n)*?  Content-Security-Policy: (.+)$/m.exec(rules)[1].replace(/; upgrade-insecure-requests/, "");
       await page.route((url) => url.pathname === "/", async (route) => {
@@ -197,14 +197,14 @@ test.describe("adding a recording", () => {
 
   test("in the demo, Pieces of it offers a recording's drum break and a loop of its hook, each by its kind", async () => {
     test.setTimeout(150_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
       const offered = heard(page, "pieces");
       await page.goto(`${c.base}/?mock&plan=${encodeURIComponent("wait:3;import:pieces;wait:80")}`);
       await page.waitForTimeout(8_000);
-      const file = join(mkdtempSync(join(tmpdir(), "claudius-import-")), "band.wav");
+      const file = join(mkdtempSync(join(tmpdir(), "ludwie-import-")), "band.wav");
       band(file);
       await drop(page, file);
       await expect.poll(() => offered.join("\n"), { timeout: 60_000 }).toMatch(/^take 0: .*\d\. break: bars? [\d-]+/m);
@@ -217,7 +217,7 @@ test.describe("adding a recording", () => {
 
   test("in the demo, a drum break kept on pads is drum lanes that play it as it was", async () => {
     test.setTimeout(150_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
@@ -227,7 +227,7 @@ test.describe("adding a recording", () => {
       const keep = JSON.stringify({ cmd: "keep_pieces", keep: [{ id: 1, chopped: true }] });
       await page.goto(`${c.base}/?mock&plan=${encodeURIComponent(`wait:3;import:pieces;wait:70;cmd:${keep};wait:30`)}`);
       await page.waitForTimeout(8_000);
-      const file = join(mkdtempSync(join(tmpdir(), "claudius-import-")), "drums.wav");
+      const file = join(mkdtempSync(join(tmpdir(), "ludwie-import-")), "drums.wav");
       band(file, { tonal: false });
       await drop(page, file);
       await expect.poll(() => offered.join("\n"), { timeout: 70_000 }).toMatch(/^take 0: 1\. break: /m);
@@ -240,14 +240,14 @@ test.describe("adding a recording", () => {
 
   test("in the demo, Pieces of it of drums alone offers their break and says why there is no phrase", async () => {
     test.setTimeout(150_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
       const offered = heard(page, "pieces");
       await page.goto(`${c.base}/?mock&plan=${encodeURIComponent("wait:3;import:pieces;wait:80")}`);
       await page.waitForTimeout(8_000);
-      const file = join(mkdtempSync(join(tmpdir(), "claudius-import-")), "drums.wav");
+      const file = join(mkdtempSync(join(tmpdir(), "ludwie-import-")), "drums.wav");
       band(file, { tonal: false });
       await drop(page, file);
       await expect.poll(() => offered.join("\n"), { timeout: 60_000 }).toMatch(/^take 0: .*\b\d\. break: bars? [\d-]+.* \| no phrase: \w/m);
@@ -257,9 +257,9 @@ test.describe("adding a recording", () => {
     }
   });
 
-  test("with a claudius, the Sample window offers pieces of a recording, and one kept treated plays in the song", async () => {
+  test("with a ludwie, the Sample window offers pieces of a recording, and one kept treated plays in the song", async () => {
     test.setTimeout(150_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
@@ -267,7 +267,7 @@ test.describe("adding a recording", () => {
       const keep = JSON.stringify({ cmd: "keep_pieces", keep: [{ id: 1, treated: true }] });
       const plan = `wait:3;pick:recording;import:sample;wait:40;cmd:${keep};wait:30`;
       await page.goto(`${c.base}/?plan=${encodeURIComponent(plan)}`);
-      const input = page.locator('input[data-claudius-pick="recording"]');
+      const input = page.locator('input[data-ludwie-pick="recording"]');
       await input.waitFor({ state: "attached", timeout: 30_000 });
       await input.setInputFiles(song);
       await expect.poll(() => offered.join("\n"), { timeout: 40_000 }).toMatch(/^take 0: 1\. bars? [\d-]+, 0:\d\d \(dusty/m);
@@ -281,15 +281,15 @@ test.describe("adding a recording", () => {
     }
   });
 
-  test("with a claudius, a song chosen goes in whole as a track, kept with the songs", async () => {
+  test("with a ludwie, a song chosen goes in whole as a track, kept with the songs", async () => {
     test.setTimeout(120_000);
-    const c = await claudius();
+    const c = await ludwie();
     const b = await chromium.launch();
     try {
       const page = await b.newPage();
       const said = heard(page, "import");
       await page.goto(`${c.base}/?plan=${encodeURIComponent("wait:3;pick:recording;import:whole;wait:60")}`);
-      const input = page.locator('input[data-claudius-pick="recording"]');
+      const input = page.locator('input[data-ludwie-pick="recording"]');
       await input.waitFor({ state: "attached", timeout: 30_000 });
       await input.setInputFiles(song);
       await expect.poll(() => said.join("\n"), { timeout: 60_000 }).toMatch(/^take1: a take of [\d.]+ bars from the start of /m);

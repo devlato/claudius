@@ -26,7 +26,7 @@ and answers without a key.
 
 ## Decision
 
-`claudius samples` (`claudius_packs::online`) searches Openverse, Wikimedia Commons and ccMixter, and downloads into a
+`ludwie samples` (`ludwie_packs::online`) searches Openverse, Wikimedia Commons and ccMixter, and downloads into a
 samples folder of its own, with a `.json` beside each sound naming its title, author, licence and page.
 
 - **Licences** follow 0007: CC0, an author's public domain mark and CC BY are kept; recordings in the public domain by
@@ -38,18 +38,18 @@ samples folder of its own, with a `.json` beside each sound naming its title, au
 - **Credits** are automatic: a song that plays a downloaded sound names it in its `credits.txt`, with the licence and
   the page.
 - **No keys**: Openverse's anonymous limits (20 searches a minute, 200 a day) are enough for a person searching, and
-  nothing claudius ships holds a secret.
+  nothing ludwie ships holds a secret.
 
 Rejected: grabbing from YouTube, Spotify, Apple Music or SoundCloud (their terms, and the records' owners); a
-Freesound key in claudius' source (Freesound asks that keys stay secret, and a shared one would hit its daily limit
+Freesound key in ludwie's source (Freesound asks that keys stay secret, and a shared one would hit its daily limit
 for everyone); the Internet Archive's Musopen recordings, which it offers only as ZIP archives of whole albums.
 
 ## Consequences
 
-- Sampled genres can be built from material people may publish, and claudius says where every sound came from.
+- Sampled genres can be built from material people may publish, and ludwie says where every sound came from.
 - Openverse serves Freesound's previews, MP3s of about 128 kbps; the originals need a Freesound login (OAuth2), which
-  claudius does not ask for.
-- claudius depends on the libraries' APIs staying up and keeping their shape; a library that does not answer is
+  ludwie does not ask for.
+- ludwie depends on the libraries' APIs staying up and keeping their shape; a library that does not answer is
   reported and the others still answer.
 - A licence is what the uploader chose. The suspect filter catches only uploads that say what they are, so a sound
   to publish is worth a look at its page.

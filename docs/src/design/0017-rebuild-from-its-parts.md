@@ -19,7 +19,7 @@ it can be changed. People who tried it heard almost nothing of the recording in 
 
 Rebuild from better parts, and measure every step.
 
-1. **Measure first.** An evaluation of the whole rebuild on songs claudius renders itself, whose notes are known
+1. **Measure first.** An evaluation of the whole rebuild on songs ludwie renders itself, whose notes are known
    exactly: each part's note F1 (onset, pitch and offset, as `mir_eval` counts them), and how near the rebuilt song's
    chords, tempo and drums come to the original's. Each later step has to raise these numbers, and CI keeps them from
    falling.
@@ -34,7 +34,7 @@ Rebuild from better parts, and measure every step.
 3. **Transcription** by YourMT3+ (F1 0.59 on the same test), ported to Rust from its paper: its weights are
    Apache-2.0, and its code GPL-3.0, so the port follows the paper and not the code. It writes each instrument's notes
    with its General MIDI program.
-4. **Instruments of their own.** Each instrument transcribed becomes a part, played on the claudius sound nearest its
+4. **Instruments of their own.** Each instrument transcribed becomes a part, played on the ludwie sound nearest its
    program (a guitar on a guitar), rather than the rest on the genre's chords. The genre still gives the mix and the
    master, and any sound can still be changed.
 5. **Chords from the notes** of every instrument, rather than from the mix, whose drums and voice blur them.

@@ -1,0 +1,44 @@
+[package]
+name = "ludwie-server"
+description = "The ludwie engine as a service: a session with undo, renders and verdicts, the HTTP API the UI talks to, and the MCP tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1.0.104"
+axum = "0.8.9"
+ludwie = { path = "../ludwie", default-features = false, features = ["native"] }
+ludwie-api = { path = "../ludwie-api", features = ["schema"] }
+ludwie-intent = { path = "../ludwie-intent" }
+ludwie-session = { path = "../ludwie-session" }
+ludwie-packs = { version = "0.16.0", path = "../ludwie-packs" }
+dirs = "7"
+getrandom = "0.4"
+# the agents ludwie starts itself and talks to in the studio's chat (Claude Code, Gemini CLI, Codex)
+agent-client-protocol = { version = "5.2", features = ["process"] }
+rayon = "1"
+rmcp = { version = "3.9", features = ["server", "macros", "transport-io", "transport-streamable-http-server", "schemars"] }
+schemars = "1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "io-std"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["fs", "cors", "compression-br", "compression-gzip"] }
+tracing = "0.1.44"
+ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+ludwie-decode = { version = "0.16.0", path = "../ludwie-decode" }
+image = { version = "0.25", default-features = false, features = ["png"] }
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros"] }
+tower = { version = "0.5", features = ["util"] }
+
+[features]
+default = ["ears"]
+ears = ["ludwie/ears"]

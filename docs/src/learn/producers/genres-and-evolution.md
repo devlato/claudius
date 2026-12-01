@@ -1,12 +1,12 @@
 # Genres, mutation and evolution
 
-A genre in claudius is a data file: the production knowledge of a style written down as tempo ranges, harmonic
+A genre in ludwie is a data file: the production knowledge of a style written down as tempo ranges, harmonic
 styles, forms, drum grammars, part writers, sounds, transitions and mix targets. The generator composes from it,
 the critic judges against it, and evolution mutates songs within it. This page covers all three.
 
 ## The genres
 
-`claudius genres` lists them:
+`ludwie genres` lists them:
 
 | genre | BPM | swing | modes | master | kits used | ears listen for (and against) |
 |---|---|---|---|---|---|---|
@@ -109,7 +109,7 @@ the like), which every genre is measured against.
 ## Fusing genres
 
 Any number of genres joined by `+` are one genre: `trip_hop+idm` or `trip_hop+neo_soul+dub_techno+idm` in `song()`,
-`claudius make --genre`, `new_song`, `remake`, or **Fused with** in the studio's New song dialog, its remakes of a
+`ludwie make --genre`, `new_song`, `remake`, or **Fused with** in the studio's New song dialog, its remakes of a
 recording and Change the genre. `genres::fuse` makes two into one from their profiles:
 
 | from the first genre | from the second |
@@ -129,11 +129,11 @@ sounds are the first genre's. The [Fusions](../../cookbook/fusions.md) recipes h
 
 ## What a profile contains
 
-Each profile (`crates/claudius/data/genres/*.json`) has:
+Each profile (`crates/ludwie/data/genres/*.json`) has:
 
 | field | what it decides |
 |---|---|
-| `family`, `aliases` | the family the studio and `claudius genres` list it under (`hip hop`, `house`), and the other names, eras, scenes and artists a search finds it by (`90s hip hop`, `golden age`); `new_song` takes an alias no other genre has |
+| `family`, `aliases` | the family the studio and `ludwie genres` list it under (`hip hop`, `house`), and the other names, eras, scenes and artists a search finds it by (`90s hip hop`, `golden age`); `new_song` takes an alias no other genre has |
 | `bpm`, `swing`, `humanize` | tempo and feel ranges |
 | `modes`, `harmony`, `markov`, `ext`, `bars_per_chord` | keys, [harmonic styles](harmony.md#the-generators-harmony), how often a fresh Markov progression is written, chord extensions, chord lengths |
 | `forms` | the section plans, with layers, energies and flags; each song plays one [its own way](../../engineering/theory.md#a-form-and-a-mix-of-its-own) |
@@ -149,19 +149,19 @@ Each profile (`crates/claudius/data/genres/*.json`) has:
 | `accepted_flaws` | flaws the ears may hear that are the genre's sound, such as lofi's hiss, so they do not count against it |
 | `complexity` | how [layered](#how-layered-a-song-is) its songs are when nobody says: 0.5, the genre as its profile writes it, unless it is a layered genre |
 
-To add a genre or change one, drop a JSON file with the same fields into the `claudius/genres` folder of your
-configuration directory (`~/Library/Application Support/claudius/genres/` on macOS, `~/.config/claudius/genres/` on
+To add a genre or change one, drop a JSON file with the same fields into the `ludwie/genres` folder of your
+configuration directory (`~/Library/Application Support/ludwie/genres/` on macOS, `~/.config/ludwie/genres/` on
 Linux). A file whose `name` matches a built-in genre replaces it. A good start is a copy of the built-in file
 closest to what you want.
 
 ## Making songs
 
 ```sh
-claudius make --genre techno                          # a new song, seeded from the clock
-claudius make --genre trap --key "F# minor" --bpm 142 --seed 7 --stems
-claudius make --genre deep_house --loops              # built around an Apple Loops family
-claudius make --genre lofi --synth-only               # no recordings at all
-claudius make --genre house --sample chop.wav         # flip a recording into the song
+ludwie make --genre techno                          # a new song, seeded from the clock
+ludwie make --genre trap --key "F# minor" --bpm 142 --seed 7 --stems
+ludwie make --genre deep_house --loops              # built around an Apple Loops family
+ludwie make --genre lofi --synth-only               # no recordings at all
+ludwie make --genre house --sample chop.wav         # flip a recording into the song
 ```
 
 In a script, `song("trap", #{ seed: 7, bpm: 142, key: "F# minor" })` makes the same song, and the edits after it
@@ -196,8 +196,8 @@ form and patterns do not move with the complexity. The history says what was lay
 chords doubled an octave up on bell; a clap on the snare; ...`).
 
 ```sh
-claudius make --genre neo_soul --complexity 0.9     # keys on keys, a counter-melody, a pad, a shaker
-claudius make --genre techno --complexity 0.1       # the kick, the hats and the bass
+ludwie make --genre neo_soul --complexity 0.9     # keys on keys, a counter-melody, a pad, a shaker
+ludwie make --genre techno --complexity 0.1       # the kick, the hats and the bass
 ```
 
 A double is a part that plays another part's notes on a sound of its own (`doubles` and `octave` in
@@ -225,13 +225,13 @@ list as its lineage.
 Mutation edits what the generator writes: drum lanes, parts, loops and their mix. Pattern tracks are moved between
 sections and follow tempo, key and swing, but their code is never changed.
 
-`claudius mutate out/house-crimson-tide-9/blueprint.json -n 4` writes four mutated variants into `mutations/` next
+`ludwie mutate out/house-crimson-tide-9/blueprint.json -n 4` writes four mutated variants into `mutations/` next
 to it, each rendered and judged, with what changed. The MCP tool `mutate` tries a few variations of the open song and
 keeps the best if it beats the current one.
 
 ## Evolution
 
-`claudius evolve` runs a (μ + λ) evolution: it starts from fresh songs (or `--from` a blueprint), and in each
+`ludwie evolve` runs a (μ + λ) evolution: it starts from fresh songs (or `--from` a blueprint), and in each
 generation the best songs so far are parents of new children, each made by one or two mutations or by a crossover of
 two parents (drums and form from one, harmony and parts from the other) followed by mutations. A child identical to
 one already heard is skipped. Each candidate is judged on a preview, the build-up into the first drop and the drop
@@ -249,7 +249,7 @@ one already heard is skipped. Each candidate is judged on a preview, the build-u
 A short run, two generations of four children from two deep house songs:
 
 ```sh
-claudius evolve --genre deep_house --seed 4 --start 2 --generations 2 --children 4 --keep 1
+ludwie evolve --genre deep_house --seed 4 --start 2 --generations 2 --children 4 --keep 1
 ```
 
 ```text

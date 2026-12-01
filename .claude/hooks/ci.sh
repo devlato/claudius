@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs cargo xtask ci on a checkout of claudius the way GitHub's runners see a machine: no sample packs and no models,
+# Runs cargo xtask ci on a checkout of ludwie the way GitHub's runners see a machine: no sample packs and no models,
 # in a home of its own, because what is installed here changes what some tests do, and with the settings CI builds
 # with. It remembers each tree it passed on, in whichever worktree of the repository, so that a push of the same tree
 # from any of them, which .claude/hooks/guard.sh holds until this has passed, goes out at once.
@@ -52,14 +52,14 @@ fi
 
 mkdir -p target
 log=$top/target/claude-ci.log
-home=${TMPDIR:-/tmp}/claudius-ci-home
+home=${TMPDIR:-/tmp}/ludwie-ci-home
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
 rustup_home=${RUSTUP_HOME:-$HOME/.rustup}
 mkdir -p "$home"
 echo "running cargo xtask ci in $top; the log is $log"
 # CI's settings (.github/workflows/ci.yml) unless the environment has its own; the jobs and test threads cargo and
 # nextest take from it as they always do
-if HOME=$home CARGO_HOME=$cargo_home RUSTUP_HOME=$rustup_home PATH=$cargo_home/bin:$PATH CLAUDIUS_PACKS=/nonexistent \
+if HOME=$home CARGO_HOME=$cargo_home RUSTUP_HOME=$rustup_home PATH=$cargo_home/bin:$PATH LUDWIE_PACKS=/nonexistent \
     CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-0} CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only} \
     cargo xtask ci > "$log" 2>&1; then
     mkdir -p "${passed%/*}" && : > "$passed"

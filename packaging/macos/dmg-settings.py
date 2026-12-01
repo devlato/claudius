@@ -1,9 +1,9 @@
-# dmgbuild's settings for Claudius' disk image (scripts/package/macos.sh): the app beside a link to Applications, on
+# dmgbuild's settings for ludwie's disk image (scripts/package/macos.sh): the app beside a link to Applications, on
 # a background that says to drag one onto the other (dmg-background.png and @2x, from scripts/icons.py, which draws
 # the arrow between these two places).
 #
-#   dmgbuild -s packaging/macos/dmg-settings.py -D app=.../Claudius.app -D icon=.../claudius.icns \
-#       -D background=packaging/macos/dmg-background.png "Claudius 0.3.0" claudius.dmg
+#   dmgbuild -s packaging/macos/dmg-settings.py -D app=.../ludwie.app -D icon=.../ludwie.icns \
+#       -D background=packaging/macos/dmg-background.png "ludwie 0.3.0" ludwie.dmg
 import os.path
 
 app = defines["app"]  # noqa: F821 (dmgbuild runs this file with `defines` set)

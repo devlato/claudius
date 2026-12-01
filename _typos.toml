@@ -13,7 +13,7 @@ calle = "calle"       # Spanish "street", in song names (titles.rs: "Calle 9")
 existant = "existant" # mdBook's own CSS variable, --sidebar-non-existant
 fo = "fo"             # fade-out length
 formant = "formant"   # a resonance of the vocal tract, which shapes a voice's timbre
-genrate = "genrate"   # a word typed with a slip, which the palette reads as "generate" (claudius_intent::typos)
+genrate = "genrate"   # a word typed with a slip, which the palette reads as "generate" (ludwie_intent::typos)
 lsat = "lsat"         # a slip the palette reads as "last", in its tests
 nam = "nam"           # Juhan Nam, who made All-In-One with Taejun Kim (Kim and Nam 2023), cited in design record 0022
 nd = "nd"             # a new scale degree; the ordinal suffix
@@ -33,7 +33,7 @@ whistel = "whistel"   # a slip the palette reads as "whistle", in its tests and 
 [files]
 extend-exclude = [
     # a list of English words, from SCOWL, among them rare forms the checker takes for slips ("knifes", "larges")
-    "crates/claudius-intent/data/english.txt",
+    "crates/ludwie-intent/data/english.txt",
     "crates/earshot/data/",
     "crates/earshot/parity/fixtures/",
     # the plain English skill's linter, vendored as it is: word endings in its patterns ("ment") and a flag its own test

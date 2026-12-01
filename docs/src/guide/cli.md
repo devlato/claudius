@@ -1,19 +1,19 @@
 # Command line
 
-`claudius` is one program with a subcommand per task. `claudius --help` lists them and `claudius <command> --help`
-shows the flags of one. The sample packs have a second program, `claudius-packs`, described in
+`ludwie` is one program with a subcommand per task. `ludwie --help` lists them and `ludwie <command> --help`
+shows the flags of one. The sample packs have a second program, `ludwie-packs`, described in
 [Sample packs](packs.md).
 
 Every command that fails prints `Error: ` and the reason on stderr and exits with status 1.
 
 ## Make a song
 
-### `claudius make`
+### `ludwie make`
 
 Composes, arranges, mixes, masters and judges a new song, and writes it into a folder.
 
 ```sh
-claudius make --genre deep_house --seed 7 --short
+ludwie make --genre deep_house --seed 7 --short
 ```
 
 ```text
@@ -36,7 +36,7 @@ them.
 
 | flag | default | what it does |
 |---|---|---|
-| `-g`, `--genre` | `house` | a genre from `claudius genres` |
+| `-g`, `--genre` | `house` | a genre from `ludwie genres` |
 | `-s`, `--seed` | the clock | the same genre, seed and options give the same song |
 | `--bpm` | from the genre's range | tempo |
 | `--key` | from the genre | `"Am"`, `"F# minor"`, `"Eb"`, `"D dorian"` |
@@ -64,25 +64,25 @@ The song folder is `<out>/<genre>-<title>-<seed>`, for example `out/deep_house-g
 | file | what it is |
 |---|---|
 | `song.wav` | the master, 48 kHz, 24-bit |
-| `song.mp3` | a 256 kbps copy; `claudius export` writes other formats |
+| `song.mp3` | a 256 kbps copy; `ludwie export` writes other formats |
 | `blueprint.json` | the song's genome: open it, edit it, render it again |
-| `song.rhai` | the song as a script, for `claudius script` or the studio's script editor |
+| `song.rhai` | the song as a script, for `ludwie script` or the studio's script editor |
 | `project.json` | the arranged session the blueprint expanded into |
 | `report.json` | tempo, key, form, loudness and every track's level and gain |
 | `verdict.json` | the critic's scores, measures and issues |
 | `credits.txt` | attributions, when the song plays sample-pack instruments |
 | `stems/` | with `--stems` |
 
-[Files and settings](files.md#song-folders) compares this with the folders `claudius script` and the studio write.
+[Files and settings](files.md#song-folders) compares this with the folders `ludwie script` and the studio write.
 
-### `claudius script`
+### `ludwie script`
 
 Runs a [script](../language/overview.md) and renders the song it makes or edits.
 
 ```sh
-claudius script song.rhai                       # a script that starts its own song
-claudius script edit.rhai --on out/house-glass-haze-9
-echo 'tempo(120); mute("lead");' | claudius script - --on out/house-glass-haze-9 --print
+ludwie script song.rhai                       # a script that starts its own song
+ludwie script edit.rhai --on out/house-glass-haze-9
+echo 'tempo(120); mute("lead");' | ludwie script - --on out/house-glass-haze-9 --print
 ```
 
 | flag | default | what it does |
@@ -107,7 +107,7 @@ Script errors come back with the line and position; [Errors and limits](../langu
 Error: Runtime error: tempo between 40 and 240 BPM (line 1, position 1)
 ```
 
-### `claudius render`
+### `ludwie render`
 
 Renders a `blueprint.json` again, for example after you edited it by hand.
 
@@ -118,12 +118,12 @@ Renders a `blueprint.json` again, for example after you edited it by hand.
 | `--no-ears`, `--refs`, `--tags` | | as for `make` |
 | `-o`, `--out` | the blueprint's folder | where to write; without it the song files next to the blueprint are replaced |
 
-### `claudius mutate`
+### `ludwie mutate`
 
 Writes variations of a blueprint, each rendered in full, with what changed.
 
 ```sh
-claudius mutate out/house-glass-haze-9/blueprint.json -n 4
+ludwie mutate out/house-glass-haze-9/blueprint.json -n 4
 ```
 
 Each variation goes into `<blueprint folder>/mutations/<n>/` (or `-o`), and one line per variation reports the
@@ -138,14 +138,14 @@ are not steered by the critic's issues.
 | `--no-ears`, `--refs`, `--tags` | | as for `make` |
 | `-o`, `--out` | `<blueprint folder>/mutations` | where they go |
 
-### `claudius change-genre`
+### `ludwie change-genre`
 
 Writes the song in another genre, rendered and judged: its form, chords and key, the recordings it plays, the notes
 written on its parts, its lead's melody and its pattern tracks kept, the genre's drums, bass, parts, sounds, swing and
 mix playing it ([Changing the genre](../getting-started/studio.md#changing-the-genre)).
 
 ```sh
-claudius change-genre out/house-glass-haze-9/blueprint.json --genre lofi
+ludwie change-genre out/house-glass-haze-9/blueprint.json --genre lofi
 ```
 
 It says what it kept, then `-> <score> (<folder>)`, as `make` does.
@@ -158,13 +158,13 @@ It says what it kept, then `-> <score> (<folder>)`, as `make` does.
 | `--no-ears`, `--refs`, `--tags` | | as for `make` |
 | `-o`, `--out` | beside the song's folder, named after it and the genre | where it goes |
 
-### `claudius evolve`
+### `ludwie evolve`
 
 Runs an evolutionary search: mutation and crossover over generations, each candidate judged on a preview of its
 build-up and first drop. [Evolution and analysis](../engineering/evolution-and-analysis.md) explains the search.
 
 ```sh
-claudius evolve --genre techno --seed 4 --start 2 --generations 2 --children 3 --preview-bars 16 --keep 0 --no-ears
+ludwie evolve --genre techno --seed 4 --start 2 --generations 2 --children 3 --preview-bars 16 --keep 0 --no-ears
 ```
 
 ```text
@@ -201,7 +201,7 @@ are rendered in full into numbered folders next to it, with their history printe
 | `--no-ears`, `--refs`, `--tags` | | as for `make` |
 | `-o`, `--out` | `out` | where the run folder goes |
 
-### `claudius remake`
+### `ludwie remake`
 
 Analyses an audio file and reworks it in a genre, so that it stays the song it is: all of it plays through, its voice
 and its chords as they are, without its drums and its bass (taken apart from the rest with earshot's models; without
@@ -209,37 +209,37 @@ them, its low end), in its own sections and on its chords, with the genre's
 drums, bass and mix under it ([Remaking a song from audio](../cookbook/remake.md)). With `--flip` it makes a new
 song of the genre on the recording's sound instead: its hook without its drums in the hooks, another passage of it in
 the other sections, its drums as the break where the genre plays one, a flip of it cut from all over it, and its sung
-phrases. With `--rebuild` it makes the song itself again on claudius's sounds, every note of it editable: its drums,
+phrases. With `--rebuild` it makes the song itself again on ludwie's sounds, every note of it editable: its drums,
 its bass and the rest as the hits and notes it plays (heard with earshot's models), in its own sections and on its
 chords, its voice kept on a track of its own. The recording, its pieces or its voice, go into `takes/` in `--out`. It
 prints the analysis (as `analyze` does) and the new song.
 
 | flag | default | what it does |
 |---|---|---|
-| `<file>` | | any audio file claudius can decode |
+| `<file>` | | any audio file ludwie can decode |
 | `-g`, `--genre` | `house` | the genre of the new song. A rework plays at the recording's own tempo, or double or half it when that is nearer the genre's range (half only where the recording holds its chords two bars); `--bpm` stretches it. A flip plays it at its own tempo when the genre does, else at a multiple of it, faster or slower by whole semitones as a sampler plays a record, or chopped onto the song's grid at two thirds to three halves of it |
 | `-s`, `--seed` | the clock | the new song's own choices |
 | `--bpm` | as above | the new song's tempo |
 | `--flip` | off | a new song of the genre on the recording's hook and pieces of it, rather than a rework of all of it |
-| `--rebuild` | off | the song itself, every part of it played on claudius's sounds: its drums struck as it strikes them, its bass and the rest as the notes the ears hear them play, its voice kept on a track of its own and its melody written out ([Rebuild it](../cookbook/remake.md#rebuild-it-every-note-yours-to-change)) |
+| `--rebuild` | off | the song itself, every part of it played on ludwie's sounds: its drums struck as it strikes them, its bass and the rest as the notes the ears hear them play, its voice kept on a track of its own and its melody written out ([Rebuild it](../cookbook/remake.md#rebuild-it-every-note-yours-to-change)) |
 | `--skeleton` | off | a new song on the recording's skeleton only (tempo, key, swing, form, progressions, drum habits, bass style), none of its sound; a skeleton remake out of the genre's range plays at half or double the tempo when that falls in it, else at its nearest end |
 | `--no-ears`, `--refs`, `--tags` | | as for `make` |
 | `-o`, `--out` | `out` | the folder is `remake-<genre>-<title>-<seed>` |
 
 ## Listen and judge
 
-### `claudius export`
+### `ludwie export`
 
 Writes a song's master in other formats: WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus and Ogg Vorbis.
 [Exporting](export.md) has every format and what each is for. `-f project` writes a song folder as a project file
-instead, a `.claudius` to open in claudius anywhere: the song, the recordings it plays, and its release (the
+instead, a `.ludwie` to open in ludwie anywhere: the song, the recordings it plays, and its release (the
 `release.json` and the cover) when it has one. It needs no render. Apple loops and a pack's sounds stay out of it, as
-their licences ask, and claudius says so: a computer that has them plays them.
+their licences ask, and ludwie says so: a computer that has them plays them.
 
 ```sh
-claudius export out/deep_house-liquid-avenue-21 -f mp3,flac,wav:16
-claudius export ~/Music/mix.wav -f opus:96 -o ~/Desktop/mix.opus
-claudius export ~/Music/claudius/house-glass-garden-12 -f project -o ~/Desktop
+ludwie export out/deep_house-liquid-avenue-21 -f mp3,flac,wav:16
+ludwie export ~/Music/mix.wav -f opus:96 -o ~/Desktop/mix.opus
+ludwie export ~/Music/ludwie/house-glass-garden-12 -f project -o ~/Desktop
 ```
 
 | flag | default | what it does |
@@ -250,7 +250,7 @@ claudius export ~/Music/claudius/house-glass-garden-12 -f project -o ~/Desktop
 | `--title`, `--artist`, `--album` | the song's title | the tags the files carry; the files are named after the title |
 | `--list` | | lists the formats, and any this machine cannot write |
 
-### `claudius publish`
+### `ludwie publish`
 
 Checks a rendered song as stores and distributors check a release (its artwork, its audio, the licences of its sounds
 and its details), and writes a release kit: the WAVs and the cover a distributor takes, and `release.txt` with every
@@ -258,8 +258,8 @@ answer its form asks for. What you give is kept in the song's `release.json`. [P
 and the kit.
 
 ```sh
-claudius publish out/lofi-hollow-harbor-5 --artwork cover.jpg --artist "Ana Lima" --writer "Ana Lima" --made written
-claudius publish out/lofi-hollow-harbor-5 --check --json
+ludwie publish out/lofi-hollow-harbor-5 --artwork cover.jpg --artist "Ana Lima" --writer "Ana Lima" --made written
+ludwie publish out/lofi-hollow-harbor-5 --check --json
 ```
 
 | flag | default | what it does |
@@ -279,17 +279,17 @@ claudius publish out/lofi-hollow-harbor-5 --check --json
 
 It fails while a check finds a problem, so a script can tell.
 
-### `claudius thumbnail`
+### `ludwie thumbnail`
 
 Writes a project file's cover as a PNG, at most `SIZE` pixels on a side (256 when not given), for a file manager to
-show the file by. The cover is the one you gave in Publish, which a [project file](../getting-started/studio.md#carrying-on-in-claudius)
+show the file by. The cover is the one you gave in Publish, which a [project file](../getting-started/studio.md#carrying-on-in-ludwie)
 carries. The `.deb` and the `.rpm` install a thumbnailer
-(`/usr/share/thumbnailers/claudius.thumbnailer`) that runs it, so GNOME's Files, KDE's Dolphin and the other file
+(`/usr/share/thumbnailers/ludwie.thumbnailer`) that runs it, so GNOME's Files, KDE's Dolphin and the other file
 managers that read thumbnailers show a project by its cover. A project without a cover writes nothing and fails, and
 the file manager shows the usual icon.
 
 ```sh
-claudius thumbnail "Glass Garden.claudius" cover.png 512
+ludwie thumbnail "Glass Garden.ludwie" cover.png 512
 ```
 
 | argument | default | what it is |
@@ -298,13 +298,13 @@ claudius thumbnail "Glass Garden.claudius" cover.png 512
 | `<out>` | | the PNG to write |
 | `[size]` | 256 | its largest side, in pixels |
 
-### `claudius judge`
+### `ludwie judge`
 
 Gives the critic's verdict on any audio file. When the file has a `project.json` next to it (as `make` writes), the
 arrangement and theory checks run too; without one, only the meters on the master and the ears do.
 
 ```sh
-claudius judge out/deep_house-glass-garden-7/song.wav --no-ears
+ludwie judge out/deep_house-glass-garden-7/song.wav --no-ears
 ```
 
 ```text
@@ -343,12 +343,12 @@ out/deep_house-glass-garden-7/song.wav: 95/100 (arc 0.94, mix 0.93, theory 1.00)
 
 [The critic and the ears](../engineering/critic.md) explains every measure and score.
 
-### `claudius analyze`
+### `ludwie analyze`
 
 Reads a song the way a producer does before remaking it.
 
 ```sh
-claudius analyze out/deep_house-glass-garden-7/song.wav --genre deep_house
+ludwie analyze out/deep_house-glass-garden-7/song.wav --genre deep_house
 ```
 
 ```text
@@ -366,7 +366,7 @@ claudius analyze out/deep_house-glass-garden-7/song.wav --genre deep_house
   bass style: syncopated
 ```
 
-This is claudius reading its own D minor song, whose sections are an intro of 4 bars, a groove of 8, a break of 8, a
+This is ludwie reading its own D minor song, whose sections are an intro of 4 bars, a groove of 8, a break of 8, a
 build of 4, two drops of 16 and an outro of 8, on `i7 iv7 v7 i7` (`iv9 v7 i7 VImaj7` in the break and the build). The
 tempo, the key and the swing are right. It hears each section where it starts, but three beats late, as it took the
 song's fourth beat for its first (its bars start at 1.52 s), and the two drops, the same music twice, as one of 33
@@ -385,13 +385,13 @@ grids, `X` is a hit in almost every bar, `x` a common one, `.` a rare one and `-
 | `-g`, `--genre` | none | a genre whose tempo range guides the beat tracker (else 70 to 180 BPM, centred on 120) |
 | `--json` | off | the whole analysis as JSON, including the chord of every bar |
 
-### `claudius voice`
+### `ludwie voice`
 
 Hears how a recording of one voice is sung: the notes it means, how near each came, and the singer (see
 [Your voice](voice.md#how-a-take-is-sung)).
 
 ```sh
-claudius voice vocal.wav --key "A minor" --notes
+ludwie voice vocal.wav --key "A minor" --notes
 ```
 
 | flag | default | what it does |
@@ -401,13 +401,13 @@ claudius voice vocal.wav --key "A minor" --notes
 | `--notes` | off | every note too: where it starts, the note meant, how far off it was sung, how long, how sure |
 | `--json` | off | the whole assessment as JSON, the singer and every note |
 
-### `claudius tune`
+### `ludwie tune`
 
 Tunes a recording of one voice to the notes it means and writes the tuned recording (see
 [Your voice](voice.md#tuning-a-voice)).
 
 ```sh
-claudius tune vocal.wav --key "A minor" --speed 20
+ludwie tune vocal.wav --key "A minor" --speed 20
 ```
 
 | flag | default | what it does |
@@ -423,13 +423,13 @@ claudius tune vocal.wav --key "A minor" --speed 20
 
 ## Make material
 
-### `claudius chop`
+### `ludwie chop`
 
 Cuts a recording into material: one bar loop per section it finds and a kick, clap and hat one-shot, saved as WAV
 files and added to the user library, where `make` and scripts find them.
 
 ```sh
-claudius chop out/deep_house-glass-garden-7/song.wav --bars 2
+ludwie chop out/deep_house-glass-garden-7/song.wav --bars 2
 ```
 
 ```text
@@ -455,7 +455,7 @@ The analysis is printed first, as `analyze` prints it.
 
 [Apple Loops and your own samples](samples.md#chopping-a-song) shows how to use the chops.
 
-### `claudius sample`
+### `ludwie sample`
 
 Samples a recording's vocals into a song: its best sung phrases, cut on the bars it plays from its vocals apart (with
 earshot's models; else cleaned of its drums),
@@ -464,7 +464,7 @@ fitted to the song's tempo and key, placed where they agree with its chords and 
 phrases in its `takes/`, and rendered and judged.
 
 ```sh
-claudius sample ~/Music/a-cappella.wav --on out/deep_house-velvet-orbit-4 --count 2
+ludwie sample ~/Music/a-cappella.wav --on out/deep_house-velvet-orbit-4 --count 2
 ```
 
 | flag | default | what it does |
@@ -479,15 +479,15 @@ claudius sample ~/Music/a-cappella.wav --on out/deep_house-velvet-orbit-4 --coun
 | `--no-ears` | | find the phrases by pitch and stereo picture alone |
 | `-o`, `--out` | `out` | the song goes into `<out>/<genre>-<title>-<seed>/` |
 
-### `claudius samples`
+### `ludwie samples`
 
 Finds sounds in free online libraries and downloads them, keeping only what their licences let you publish music made
 with ([Samples from free online libraries](online-samples.md)).
 
 ```sh
-claudius samples search "drum break" --limit 4
-claudius samples get freesound:629052
-claudius samples list
+ludwie samples search "drum break" --limit 4
+ludwie samples get freesound:629052
+ludwie samples list
 ```
 
 ```text
@@ -495,7 +495,7 @@ freesound:51247  "Silly Drum Break 1.wav" by RutgerMuller, CC0 1.0, 3 s
 commons:Bauchamp - 130 old drum break.ogg  "Bauchamp - 130 old drum break" by Bauchamp, CC0
 ccmixter:37792  "Drops of H2O ( The Filtered Water Treatment )" by J.Lang, CC BY 3.0, 315 s
 freesound:629052  "Crunchy Drum Break 2 [128bpm]" by deadrobotmusic, CC0 1.0, 15 s
-`claudius samples get <id>` downloads one
+`ludwie samples get <id>` downloads one
 ```
 
 `get` prints where the sound went and the credit a song that plays it gives.
@@ -513,7 +513,7 @@ freesound:629052  "Crunchy Drum Break 2 [128bpm]" by deadrobotmusic, CC0 1.0, 15
 | `--us-public-domain` | | `search` and `get` also keep recordings in the public domain by age |
 | `--share-alike` | | `search` and `get` also keep CC BY-SA sounds |
 
-### `claudius sounds`
+### `ludwie sounds`
 
 Renders every built-in synthesized sound to WAV files, so you can hear them: the 13 drum voices in `drums/`, the 20
 synth presets playing a phrase in `synth/`, and five transition effects in `fx/`.
@@ -526,15 +526,15 @@ synth presets playing a phrase in `synth/`, and five transition effects in `fx/`
 
 | command | prints |
 |---|---|
-| `claudius genres` | every genre by family, with its tempo range and description, including your own genre files (under "your own" when they name no family) |
-| `claudius genres WORDS` | the genres that answer a search, best first: a name or another name, an era, a scene, an artist or a sound (`claudius genres west coast`, `claudius genres 90s`) |
-| `claudius examples` | the [example songs](../cookbook/examples.md) by decade, then the classics remade, the songs built of layered sounds and the studies of famous records: each one's name, title, style and the artists the style is heard on (of a classic, the piece; of a study, the record) |
-| `claudius examples NAME` | that example's script, with the notes on how its style is made: `claudius examples flashbulb > flashbulb.rhai`, then `claudius script flashbulb.rhai` renders it |
-| `claudius reference` | the script language reference, the same text `/api/reference` and the MCP tool `script_reference` return |
-| `claudius --version` | the version |
+| `ludwie genres` | every genre by family, with its tempo range and description, including your own genre files (under "your own" when they name no family) |
+| `ludwie genres WORDS` | the genres that answer a search, best first: a name or another name, an era, a scene, an artist or a sound (`ludwie genres west coast`, `ludwie genres 90s`) |
+| `ludwie examples` | the [example songs](../cookbook/examples.md) by decade, then the classics remade, the songs built of layered sounds and the studies of famous records: each one's name, title, style and the artists the style is heard on (of a classic, the piece; of a study, the record) |
+| `ludwie examples NAME` | that example's script, with the notes on how its style is made: `ludwie examples flashbulb > flashbulb.rhai`, then `ludwie script flashbulb.rhai` renders it |
+| `ludwie reference` | the script language reference, the same text `/api/reference` and the MCP tool `script_reference` return |
+| `ludwie --version` | the version |
 
 ```text
-$ claudius genres
+$ ludwie genres
 afro and latin
   afrobeats        100-115 BPM  Afrobeats: 100 to 115 BPM, a rolling West African groove ...
 ...
@@ -542,7 +542,7 @@ hip hop
   alt_hip_hop       76-98  BPM  Alternative hip hop: 76 to 98 BPM, lush ninth and eleventh chords ...
   boom_bap          86-96  BPM  Boom bap: 90s hip hop at 86 to 96 BPM, built on samples: ...
 ...
-$ claudius genres golden age
+$ ludwie genres golden age
 boom_bap          86-96  BPM  Boom bap: 90s hip hop at 86 to 96 BPM, built on samples: ...
 ```
 
@@ -553,62 +553,62 @@ assistants and the HTTP API share. They take the same session flags:
 
 | flag | default | what it does |
 |---|---|---|
-| `--port` | `7878` (`CLAUDIUS_PORT`) | the port the HTTP server listens on |
+| `--port` | `7878` (`LUDWIE_PORT`) | the port the HTTP server listens on |
 | `--no-ears` | off | no earshot models; verdicts use meters and theory |
 | `--synth-only` | off | synthesizes every sound: no sample packs, Apple Loops or user library |
 | `--no-library` | off | no Apple Loops or user library; the sample packs, and the samples a genre built on them gathered, still play |
 | `--offline` | off | gathers no samples: a [song built on samples](online-samples.md#songs-built-on-samples) plays what was gathered before, or what stands in for it |
 | `--no-auto-render` | off | renders only when asked, instead of after every change |
-| `--web <dir>` | found automatically (`CLAUDIUS_WEB`) | the built web studio; see [Files and settings](files.md#the-web-studio) |
+| `--web <dir>` | found automatically (`LUDWIE_WEB`) | the built web studio; see [Files and settings](files.md#the-web-studio) |
 
-### `claudius studio`
+### `ludwie studio`
 
 Opens the studio window. It first asks `http://127.0.0.1:<port>` what answers there:
 
-- a claudius: the window opens on that session, says `a claudius is already running on port 7878: opening the studio
+- a ludwie: the window opens on that session, says `a ludwie is already running on port 7878: opening the studio
   on it`, and ignores the session flags;
-- a claudius older than this one, such as one an assistant set up with an earlier version starts: the window runs
-  beside it, since this version's studio would drive it wrong. It says `the claudius on port 7878 is 0.2.0, older than
+- a ludwie older than this one, such as one an assistant set up with an earlier version starts: the window runs
+  beside it, since this version's studio would drive it wrong. It says `the ludwie on port 7878 is 0.2.0, older than
   this one (an assistant set up before this version may have started it): the studio runs beside it`, opens on a
-  claudius as new as itself on one of the twenty ports after it if there is one, or else starts a session on the
+  ludwie as new as itself on one of the twenty ports after it if there is one, or else starts a session on the
   first free one of them, and shows a banner that says how to connect the assistant again;
-- a claudius that asks for a token: it stops, since the window cannot send one, and says to open
+- a ludwie that asks for a token: it stops, since the window cannot send one, and says to open
   `http://127.0.0.1:<port>/?token=<token>` in a browser or to start another studio with `--port`;
 - nothing: it starts a session and an HTTP server on 127.0.0.1 and `--port` (which also serves the web studio and
   MCP), then opens the window on it. A port taken by another program stops it with `port 7878 is taken, by another
-  claudius or another program (--port picks another)`.
+  ludwie or another program (--port picks another)`.
 
-`claudius studio FILE` opens a song in the window once it is open, as **Open** would: a project (a `.claudius` file,
+`ludwie studio FILE` opens a song in the window once it is open, as **Open** would: a project (a `.ludwie` file,
 or the `.zip` an earlier demo saved), a `blueprint.json` or a `.rhai` script. A project double-clicked on Windows or
 on Linux starts the studio so; on a Mac the system hands the file to the app, starting it first if it is not running.
 
-A `claudius` built without the `studio` feature prints the address to open in a browser and keeps serving.
+A `ludwie` built without the `studio` feature prints the address to open in a browser and keeps serving.
 
-### `claudius serve`
+### `ludwie serve`
 
 Runs the session and the HTTP server without a window: the web studio at `/`, the [HTTP API](http-api.md) under
 `/api`, and [MCP](mcp.md) at `/mcp`.
 
 ```text
-$ claudius serve
-claudius at http://127.0.0.1:7878: web UI at /, API at /api, MCP at /mcp
+$ ludwie serve
+ludwie at http://127.0.0.1:7878: web UI at /, API at /api, MCP at /mcp
 ```
 
-It prints the address once the port is bound; a taken port stops it with `port 7878 is taken, by another claudius
+It prints the address once the port is bound; a taken port stops it with `port 7878 is taken, by another ludwie
 or another program (--port picks another)`.
 
 | flag | default | what it does |
 |---|---|---|
 | `--host` | `127.0.0.1` | the address to listen on; `0.0.0.0` listens on every interface. Any address but loopback requires a token and limits file access, as `--public` does |
-| `--public` | off | answers requests addressed to any host name (a tunnel, your LAN), requires a token (one is made when `--token` is not given), and limits file access to claudius' own folders |
-| `--token <secret>` | none (`CLAUDIUS_TOKEN`) | requires this token on every request; a blank one counts as none |
-| `--files <dir>` | none | a folder commands and scripts may read and write, besides `~/Music/claudius`, claudius' caches and the sound libraries; repeatable |
+| `--public` | off | answers requests addressed to any host name (a tunnel, your LAN), requires a token (one is made when `--token` is not given), and limits file access to ludwie's own folders |
+| `--token <secret>` | none (`LUDWIE_TOKEN`) | requires this token on every request; a blank one counts as none |
+| `--files <dir>` | none | a folder commands and scripts may read and write, besides `~/Music/ludwie`, ludwie's caches and the sound libraries; repeatable |
 
 `--public` without `--token` makes a random token and prints how to use it:
 
 ```text
-$ claudius serve --public --port 7920
-claudius at http://127.0.0.1:7920: web UI at /, API at /api, MCP at /mcp (token required)
+$ ludwie serve --public --port 7920
+ludwie at http://127.0.0.1:7920: web UI at /, API at /api, MCP at /mcp (token required)
 shared with a new token: open http://127.0.0.1:7920/?token=<token> (through your tunnel, its address with ?token=<token>), or send Authorization: Bearer <token>. --token sets your own.
 ```
 
@@ -618,41 +618,41 @@ model](../engineering/security.md) what each flag protects. `--host` with any ad
 the same way, with or without `--public`: browsers on the network are refused by the host-name check, and the token
 keeps out programs that send `Host: localhost`.
 
-`--public`, `--host` with an address other than loopback, or `--files` limits file access to `~/Music/claudius`,
-claudius' caches and the sound libraries, plus the `--files` folders; without any of them, commands read and write
-wherever you can. [What a shared claudius may read and
-write](samples.md#what-a-shared-claudius-may-read-and-write) has the details.
+`--public`, `--host` with an address other than loopback, or `--files` limits file access to `~/Music/ludwie`,
+ludwie's caches and the sound libraries, plus the `--files` folders; without any of them, commands read and write
+wherever you can. [What a shared ludwie may read and
+write](samples.md#what-a-shared-ludwie-may-read-and-write) has the details.
 
-### `claudius mcp`
+### `ludwie mcp`
 
-Speaks MCP over stdin and stdout, for assistants that start claudius themselves (Claude Desktop, Claude Code,
-Cursor). It first asks the address in `--url`, or `http://127.0.0.1:<port>`, whether a claudius is running there:
+Speaks MCP over stdin and stdout, for assistants that start ludwie themselves (Claude Desktop, Claude Code,
+Cursor). It first asks the address in `--url`, or `http://127.0.0.1:<port>`, whether a ludwie is running there:
 
 - if one answers, every tool works on that session: the song open in your studio;
-- if the one on the port is older than this one, and `--url` was not given, it runs beside it, as `claudius studio`
-  does: it drives a claudius as new as itself on one of the twenty ports after it (the studio, which stepped round the
+- if the one on the port is older than this one, and `--url` was not given, it runs beside it, as `ludwie studio`
+  does: it drives a ludwie as new as itself on one of the twenty ports after it (the studio, which stepped round the
   same one), or else starts a session of its own on the first free one of them. With `--url` it drives the older one,
   and says so;
 - if one answers but asks for a token that `--token` did not give (or gave wrong), it fails with
-  `Error: the claudius at <url> asks for a token: pass --token or set CLAUDIUS_TOKEN (a wrong one is refused too)`;
-- if none answers and `--url` was given, it fails with `Error: no claudius answers at <url>`;
+  `Error: the ludwie at <url> asks for a token: pass --token or set LUDWIE_TOKEN (a wrong one is refused too)`;
+- if none answers and `--url` was given, it fails with `Error: no ludwie answers at <url>`;
 - otherwise it starts a session of its own and serves the web studio on `--port`, so you can open it to listen.
 
 What it decided goes to stderr, which MCP clients show in their logs:
 
 ```text
-claudius mcp: driving the claudius app at http://127.0.0.1:7878
+ludwie mcp: driving the ludwie app at http://127.0.0.1:7878
 ```
 
 | flag | default | what it does |
 |---|---|---|
-| `--url` | `http://127.0.0.1:<port>` | a claudius elsewhere |
-| `--token` | none (`CLAUDIUS_TOKEN`) | the token of that claudius |
+| `--url` | `http://127.0.0.1:<port>` | a ludwie elsewhere |
+| `--token` | none (`LUDWIE_TOKEN`) | the token of that ludwie |
 | session flags | | used only when it runs a session of its own |
 
 ## Set up and check
 
-### `claudius setup`
+### `ludwie setup`
 
 Downloads what does not ship with the program: the default sample packs and earshot's listening models. On a
 terminal it asks before each download; elsewhere (and with `--yes`) it does not ask.
@@ -671,88 +671,88 @@ drums and bass (the prompt says about 1.1 GB, or 1.4 GB with `--tags`). An inter
 downloads again from its start, and the files that finished are kept. After the models arrive, the first load spends
 about 30 s embedding earshot's vocabulary once.
 
-### `claudius doctor`
+### `ludwie doctor`
 
 Checks the installation and says what is missing.
 
 ```text
-$ claudius doctor
-claudius 0.1.0 (macos aarch64)
-  ok  web studio      ~/.local/share/claudius/web
-  ok  sample packs    22 default packs (1.5 GB) in ~/Library/Application Support/claudius/packs
+$ ludwie doctor
+ludwie 0.1.0 (macos aarch64)
+  ok  web studio      ~/.local/share/ludwie/web
+  ok  sample packs    22 default packs (1.5 GB) in ~/Library/Application Support/ludwie/packs
   ok  ears            models in ~/.cache/earshot-rs
   ok  Apple Loops     14096 loops and samples
-  ok  ffmpeg          9.0.2 (reads the formats claudius cannot)
+  ok  ffmpeg          9.0.2 (reads the formats ludwie cannot)
   ok  port 7878       free
-  ..  Claude Desktop  not connected: `claudius connect claude-desktop`
-  ..  Cursor          not connected: `claudius connect cursor`
-  ..  statistics      off (`claudius telemetry` explains them)
+  ..  Claude Desktop  not connected: `ludwie connect claude-desktop`
+  ..  Cursor          not connected: `ludwie connect cursor`
+  ..  statistics      off (`ludwie telemetry` explains them)
 
-Everything claudius needs is here.
+Everything ludwie needs is here.
 ```
 
-`ok` is fine, `--` counts as a problem, `..` is optional. The port line says whether `--port` (or `CLAUDIUS_PORT`) is
-free, already serving claudius (`claudius is running here`, also for one that asks for a token), or taken by another
+`ok` is fine, `--` counts as a problem, `..` is optional. The port line says whether `--port` (or `LUDWIE_PORT`) is
+free, already serving ludwie (`ludwie is running here`, also for one that asks for a token), or taken by another
 program.
 
-### `claudius connect`
+### `ludwie connect`
 
-Adds claudius to an assistant, or removes it: its MCP configuration, and the [skills](../getting-started/assistants.md#skills)
-that teach it claudius. [MCP tools](mcp.md#setting-up-a-client) covers each client.
+Adds ludwie to an assistant, or removes it: its MCP configuration, and the [skills](../getting-started/assistants.md#skills)
+that teach it ludwie. [MCP tools](mcp.md#setting-up-a-client) covers each client.
 
 | argument or flag | what it does |
 |---|---|
-| `claude-desktop` | edits `claude_desktop_config.json`, and writes the skills as zips into `~/Music/claudius/skills/` to upload in Claude's settings |
+| `claude-desktop` | edits `claude_desktop_config.json`, and writes the skills as zips into `~/Music/ludwie/skills/` to upload in Claude's settings |
 | `claude-code` | runs `claude mcp add --scope user ...`, and installs the skills in `~/.claude/skills/` |
 | `cursor` | edits `~/.cursor/mcp.json`, and installs the skills in `~/.cursor/skills/` |
-| `codex` | edits `[mcp_servers.claudius]` in `~/.codex/config.toml`, and installs the skills in `~/.codex/skills/` |
-| `print` | prints each assistant's own command for setting it up by hand (`claude mcp add`, `codex mcp add`, Cursor's install link), and the configuration for any other client, with the full path of this claudius |
-| `--http` | connects over HTTP to a running studio instead of starting `claudius mcp` (not for Claude Desktop or Codex) |
+| `codex` | edits `[mcp_servers.ludwie]` in `~/.codex/config.toml`, and installs the skills in `~/.codex/skills/` |
+| `print` | prints each assistant's own command for setting it up by hand (`claude mcp add`, `codex mcp add`, Cursor's install link), and the configuration for any other client, with the full path of this ludwie |
+| `--http` | connects over HTTP to a running studio instead of starting `ludwie mcp` (not for Claude Desktop or Codex) |
 | `--no-skills` | connects the MCP server only |
-| `--remove` | takes claudius, and its skills, out again |
-| `--port` | the port the `--http` URL uses (`CLAUDIUS_PORT`) |
+| `--remove` | takes ludwie, and its skills, out again |
+| `--port` | the port the `--http` URL uses (`LUDWIE_PORT`) |
 
-Every configuration file it edits keeps a `.bak` copy of the old one. Installing the skills replaces only claudius'
-own skill folders (`claudius-songs`, `claudius-remix`, `claudius-setup`). An assistant reads its configuration when
+Every configuration file it edits keeps a `.bak` copy of the old one. Installing the skills replaces only ludwie's
+own skill folders (`ludwie-songs`, `ludwie-remix`, `ludwie-setup`). An assistant reads its configuration when
 it starts, so `connect` ends by saying how to restart it: quit and reopen Claude Desktop, restart Cursor or reload its
 window, start a new Codex or Claude Code session.
 
 `claude-code` runs the `claude` command, found on `PATH` or where its installers put it (`~/.local/bin`,
-`~/.claude/local`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin`), and replaces a claudius Claude Code
-already has. The studio's **Connect an assistant** does what `connect` does, and `claudius doctor` lists the
+`~/.claude/local`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin`), and replaces a ludwie Claude Code
+already has. The studio's **Connect an assistant** does what `connect` does, and `ludwie doctor` lists the
 assistants that are connected.
 
-### `claudius update`
+### `ludwie update`
 
 ```sh
-claudius update             # downloads the latest release, and installs it after asking
-claudius update --check     # only says whether there is a newer release
-claudius update --auto off  # the studio stops looking for updates (on turns it back on)
+ludwie update             # downloads the latest release, and installs it after asking
+ludwie update --check     # only says whether there is a newer release
+ludwie update --auto off  # the studio stops looking for updates (on turns it back on)
 ```
 
-It installs the latest release the way this claudius was installed: the Mac app, an AppImage, the install script's
+It installs the latest release the way this ludwie was installed: the Mac app, an AppImage, the install script's
 programs, or the Windows installer, from the release's file for this computer, checked against its `SHA256SUMS`.
 Installed with Homebrew, cargo, a `.deb` or `.rpm`, or built from source, it says how to update instead. `--yes`
 does not ask. [Updates](updates.md) has the details.
 
-### `claudius telemetry`
+### `ludwie telemetry`
 
 ```sh
-claudius telemetry        # whether anonymous usage statistics are on, and an event exactly as it is sent
-claudius telemetry on
-claudius telemetry off
+ludwie telemetry        # whether anonymous usage statistics are on, and an event exactly as it is sent
+ludwie telemetry on
+ludwie telemetry off
 ```
 
 Anonymous usage statistics are off until you turn them on, here or when the studio's tour asks. When they are on,
-claudius sends each kind of event at most once a day: which command started it, the version and the system, and
-where a setup or a panic failed. `DO_NOT_TRACK=1`, `CLAUDIUS_TELEMETRY=0` and `CI` keep them off whatever the answer.
+ludwie sends each kind of event at most once a day: which command started it, the version and the system, and
+where a setup or a panic failed. `DO_NOT_TRACK=1`, `LUDWIE_TELEMETRY=0` and `CI` keep them off whatever the answer.
 [Privacy and usage statistics](privacy.md) lists every field and where they go.
 
-### `claudius skills`
+### `ludwie skills`
 
 ```sh
-claudius skills --out ~/my-project/.claude/skills
+ludwie skills --out ~/my-project/.claude/skills
 ```
 
-Writes the skills that teach an assistant claudius into a folder (`claudius-skills` by default): a folder with a
+Writes the skills that teach an assistant ludwie into a folder (`ludwie-skills` by default): a folder with a
 `SKILL.md` for each, and a zip of each for the Claude apps. They are built into the binary, so they match it.

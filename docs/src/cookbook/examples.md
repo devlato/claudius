@@ -1,6 +1,6 @@
 # Example songs, the 1990s to the 2020s
 
-claudius comes with example songs, each in the style of the hits of one scene of a decade: Bristol trip hop, big
+ludwie comes with example songs, each in the style of the hits of one scene of a decade: Bristol trip hop, big
 beat, boom bap, G-funk and piano house; French house, electropop, UK garage, trance, crunk and art rock; festival
 EDM, future bass, dubstep, tropical house, trap and alternative R&B; the 80s revival in synth-pop, the disco
 revival, afrobeats, reggaeton, amapiano and tech house. Ten more remake famous music in the public domain, from
@@ -12,11 +12,11 @@ built, to read how, and to start a song from it.
 
 None of them copies a record or a song anyone still owns. A style is named for the artists it is heard on, so you
 know what to expect, but every melody, bass line, chord voicing and drum pattern of a song in a style is its own: a
-hit's melody and words belong to the people who wrote it, and claudius plays only what it is free to. A classic
+hit's melody and words belong to the people who wrote it, and ludwie plays only what it is free to. A classic
 remade is named for the piece and plays its composer's music note for note, which belongs to everyone now, in an
-arrangement of its own. The examples play claudius' own synths and
+arrangement of its own. The examples play ludwie's own synths and
 drum voices, so they sound the same without the sample packs, offline and in the
-[online demo](https://claudius.devlato.com/studio/?mock).
+[online demo](https://ludwie.com/studio/?mock).
 
 ## Opening one
 
@@ -24,15 +24,15 @@ drum voices, so they sound the same without the sample packs, offline and in the
   It replaces the song that is open, which undo brings back, and the **Script** tab shows the script with its notes.
 - **With an assistant:** `examples` lists them and, given a name, says how that one is made; `open_example` opens one
   in the studio, rendered and judged. Ask for "the 90s trip hop example" or "show me how French house is made".
-- **On the command line:** `claudius examples` lists them, and `claudius examples NAME` prints one's script:
+- **On the command line:** `ludwie examples` lists them, and `ludwie examples NAME` prints one's script:
 
 ```sh
-claudius examples blue_hour_static > blue_hour_static.rhai
-claudius script blue_hour_static.rhai --out ~/Music/claudius
+ludwie examples blue_hour_static > blue_hour_static.rhai
+ludwie script blue_hour_static.rhai --out ~/Music/ludwie
 ```
 
 The scripts are in the repository too, under
-[`crates/claudius-api/songs`](https://github.com/devlato/claudius/tree/main/crates/claudius-api/songs).
+[`crates/ludwie-api/songs`](https://github.com/devlato/claudius/tree/main/crates/ludwie-api/songs).
 
 ## The songs
 

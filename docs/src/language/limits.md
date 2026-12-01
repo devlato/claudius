@@ -5,7 +5,7 @@ errors look like, lists the mistakes that do *not* raise an error, and gives the
 
 ## What an error looks like
 
-`claudius script` prints the error and exits with status 1:
+`ludwie script` prints the error and exits with status 1:
 
 ```js error
 song("house", 9);
@@ -26,7 +26,7 @@ Errors come in four kinds:
 | `Syntax error:` | the script is not valid Rhai | `Expecting ')' to close the arguments list of this function call 'track'` |
 | `Function not found:` | no function by that name takes these argument types | `Function not found: octave (Pattern, f64)` |
 | `Variable not found:` | a name without quotes | `s(bd)` instead of `s("bd")` |
-| `Runtime error:` | a claudius function refused its arguments | `unknown sound 'bdd'`, `no track 'x'` |
+| `Runtime error:` | a ludwie function refused its arguments | `unknown sound 'bdd'`, `no track 'x'` |
 
 "Function not found" covers typos (`trak`, `gian`), a decimal where an integer is needed (`octave(4.5)`,
 `bars_per_chord(1.5)`), a missing or extra argument, and a method called on the wrong thing. The last one is common:
@@ -54,9 +54,9 @@ The messages, as printed after `Runtime error:`.
 | `track()` | `track 'x': unknown sound 'bdd' (drums: ...; synths: ...; sampled: ...)` |
 | `track()`, unreadable words | `track 'x': cannot read 'h3' as a note (...)`; `track 'x': cannot read 'Xyz' as a chord (...)`; `track 'x': n() takes scale degrees (0 1 2 -1 ...), not 'e'` |
 | `track()` with `.bank()` | `track 'x': no 'bongo' in bank 'tr909' (installed packs: ...; kits: tr909 tr808 tr707 acoustic uzu synthdrums sonicpi body)` |
-| `track()` without packs | `track 'x': no sample packs are installed for bank 'tr909' (install them with: claudius-packs install --defaults)`; a sampled name: `unknown sound 'rhodes' (...; sampled instruments need packs: claudius-packs install --defaults)` |
+| `track()` without packs | `track 'x': no sample packs are installed for bank 'tr909' (install them with: ludwie-packs install --defaults)`; a sampled name: `unknown sound 'rhodes' (...; sampled instruments need packs: ludwie-packs install --defaults)` |
 | `track()` under `--synth-only` | `track 'x': bank 'tr909' plays sample packs, which are off in this session (--synth-only)`; a sampled name: `unknown sound 'rhodes' (...; sampled instruments are off in this session (--synth-only))` |
-| `track()` with a file | `track 'x': /path/vox.wav does not exist`; `track 'x': /path/vox.wav is outside the folders this claudius may read` |
+| `track()` with a file | `track 'x': /path/vox.wav does not exist`; `track 'x': /path/vox.wav is outside the folders this ludwie may read` |
 | `track()`, dense patterns | `track 'x': this pattern is too dense to play: it makes more than 262144 events`; `track 'x': this pattern is too dense to play: it needs more than 4000000 steps of work`; `track 'x' plays 2048 notes per bar; the limit is 1024` |
 | `form()` | `form() takes sec(...) items`; `section 'drop' uses 'snare', which is not a track (tracks: ...)`; `section 'drop' plays progression 'C', which the song does not have (progressions: A B; prog() adds one)` |
 | `sec()` | `unknown section kind 'party' (intro verse build drop break hook groove outro bridge)`; `layers are a string ("kick hats") or an array of names` |
@@ -92,7 +92,7 @@ These run without an error and do something you may not expect.
 
 ## Limits
 
-A script runs under these limits, so a mistake cannot hang claudius or fill its memory:
+A script runs under these limits, so a mistake cannot hang ludwie or fill its memory:
 
 | limit | value | error |
 |---|---|---|
@@ -111,8 +111,8 @@ A script runs under these limits, so a mistake cannot hang claudius or fill its 
 | a pattern string | 4096 characters, brackets 64 deep, 1024 steps per sequence, `!` 256 times, 256 euclid slots | see [Mini-notation errors](mini-notation.md#errors) |
 | modules and `eval` | not available | `Module not found`, `reserved keyword 'eval' is disabled` |
 
-A script reads no files except the audio files named in `.s()`, and writes none. When claudius is shared beyond your
-computer, `.s()` reads only inside claudius's own folders (see [Your own files](sounds.md#your-own-files)).
+A script reads no files except the audio files named in `.s()`, and writes none. When ludwie is shared beyond your
+computer, `.s()` reads only inside ludwie's own folders (see [Your own files](sounds.md#your-own-files)).
 
 ## What the language does not do
 

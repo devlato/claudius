@@ -1,7 +1,7 @@
 # Coming from Strudel or TidalCycles
 
-claudius borrows Strudel's mini-notation and many of its pattern methods, so most of your patterns carry over. The
-model around them is different: a Strudel program is a live loop, and a claudius script describes a *song* (sections,
+ludwie borrows Strudel's mini-notation and many of its pattern methods, so most of your patterns carry over. The
+model around them is different: a Strudel program is a live loop, and a ludwie script describes a *song* (sections,
 an arrangement, a mix) that is rendered and judged. This page lists every difference that changes what you write.
 
 ## The same groove in both
@@ -17,7 +17,7 @@ stack(
 )
 ```
 
-claudius:
+ludwie:
 
 ```js packs
 blank("house");
@@ -27,7 +27,7 @@ track("bass",  note("<a1 f1 d2 e2>").struct("~ x ~ x ~ x ~ [x x]").s("saw_bass")
 track("keys",  n("<0 2 4 6>").scale("A:minor").octave(4).s("piano").room(0.5));
 ```
 
-Each pattern becomes a named track, the tempo is in BPM, and the sounds are claudius's: `saw_bass` is a synth preset,
+Each pattern becomes a named track, the tempo is in BPM, and the sounds are ludwie's: `saw_bass` is a synth preset,
 `piano` a sampled grand, and the Strudel bank name `RolandTR909` is an alias of the `tr909` pack.
 
 ## Time
@@ -43,7 +43,7 @@ Each pattern becomes a named track, the tempo is in BPM, and the sounds are clau
 
 ## Syntax
 
-| Strudel (JavaScript) | claudius (Rhai) |
+| Strudel (JavaScript) | ludwie (Rhai) |
 |---|---|
 | `x => x.fast(2)` | `\|x\| x.fast(2)` |
 | `stack(a, b, c)` | `stack([a, b, c])` |
@@ -51,7 +51,7 @@ Each pattern becomes a named track, the tempo is in BPM, and the sounds are clau
 | `silence` | `silence()` |
 | `$: s("bd*4")` | `track("kick", s("bd*4"))` |
 | `'single quotes'` | `"double quotes"` |
-| `samples('github:user/repo')` | `claudius-packs add-map github:user/repo` on the command line |
+| `samples('github:user/repo')` | `ludwie-packs add-map github:user/repo` on the command line |
 
 ## Mini-notation
 
@@ -71,22 +71,22 @@ chords and applied chords, which stay one word: `chord("<Am F/A C G>")`, `chord(
 ## Values and controls
 
 - **`n()` is always scale degrees.** In Strudel, `n()` without `.scale()` is a sample index (or a note number). In
-  claudius, `n("0 2 4")` without a scale uses the song's key, and the sample index is `bd:3` or the method
+  ludwie, `n("0 2 4")` without a scale uses the song's key, and the sample index is `bd:3` or the method
   `.n("0 3")` on an `s()` pattern.
 - **`.transpose()` is always semitones; `.add()` adds to the value.** On `note()` both move semitones; on `n()`,
   `.add(2)` moves two scale degrees and `.transpose(12)` moves an octave. On `chord()`, `.add()` moves the voicing range
   and `.transpose()` the voiced notes (see
   [`add()` and `transpose()`](../../language/pattern-functions.md#add-and-transpose)).
-- **`.gain()` is velocity.** It is how hard a note is played (0 to 1), not an amplitude multiplier: claudius levels
+- **`.gain()` is velocity.** It is how hard a note is played (0 to 1), not an amplitude multiplier: ludwie levels
   every track to its mixing role, so the track's loudness is set with `.level(dB)` or [`mix()`](../../language/mixing.md#mix).
   `.velocity()` is the same control and wins when both are set.
 - **Note names default to octave 3**, as in Strudel: `note("c")` is C3, MIDI 48.
 
 ## Effects are per track
 
-Strudel effects are controls on each event; claudius effects belong to the track:
+Strudel effects are controls on each event; ludwie effects belong to the track:
 
-| Strudel | claudius |
+| Strudel | ludwie |
 |---|---|
 | `.room(0.5)`, `.size(0.8)` | `.room(0.5)` is a send to the song's reverb, whose size the genre sets |
 | `.delay(0.5)`, `.delaytime()`, `.delayfeedback()` | `.delay(0.5)` is a send to a tempo-synced delay set by the genre |
@@ -104,7 +104,7 @@ the arrangement instead (an intro's `filter_in`, a build's highpass sweep).
   switch instruments from event to event. Use two tracks.
 - `sawtooth`, `square`, `triangle` and `sine` are not sounds; use a [synth preset](../../language/sounds.md#synth-presets)
   (`saw_bass`, `pluck`, `square_lead`, `sub_bass` ...).
-- Drum names are the usual `bd sd cp hh oh rd cr lt mt ht rim cb sh`. Without `.bank()` they play claudius's
+- Drum names are the usual `bd sd cp hh oh rd cr lt mt ht rim cb sh`. Without `.bank()` they play ludwie's
   synthesized drum voices; with `.bank("tr909")` (or `RolandTR909`, `808`, `acoustic` ...) the recorded machines.
   A bank can also go in the word, `s("tr909:bd*4, tr808:cp*2")`, to mix machines in one pattern; a number after the
   last colon is the sample index (`tr808:sd:3`).
@@ -126,7 +126,7 @@ Not available: continuous signals (`sine`, `saw`, `rand`, `perlin`, `range`, `se
 (`chop`, `striate`, `slice`, `splice`, `begin`, `end`, `speed`, `loopAt`, `fit`), `chunk`, `iter`, `palindrome`,
 `echo`/`stut`, `when`, ADSR and filter-envelope controls, `vowel`, and the live-coding commands (`hush`, `setcps`).
 
-## What claudius adds
+## What ludwie adds
 
 - A song: [sections](../../language/form.md) with energies, builds, gaps, impacts and fills.
 - Harmony the song knows about: [`prog()`](../../language/song-functions.md#prog), Roman numerals, `chord("prog")`,

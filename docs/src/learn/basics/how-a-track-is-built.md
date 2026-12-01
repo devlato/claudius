@@ -2,14 +2,14 @@
 
 This course takes you from no music knowledge to a finished song you understand, one page at a time. Each page adds
 one layer to the same song, explains the musical idea behind it in plain words, and gives you something to listen
-to. You need claudius installed (see [Install](../../getting-started/install.md)) and a text editor.
+to. You need ludwie installed (see [Install](../../getting-started/install.md)) and a text editor.
 
 ## Listen first
 
-Before writing anything, listen to a track claudius makes on its own:
+Before writing anything, listen to a track ludwie makes on its own:
 
 ```sh
-claudius make --genre house --seed 9
+ludwie make --genre house --seed 9
 ```
 
 It takes under a minute. When it finishes, it prints where it wrote the song; open the `song.mp3` in that
@@ -43,8 +43,8 @@ Notes and keys ([Notes, scales and keys](notes-and-keys.md)) come between drums 
 melody all need them. The last page, [Listening, judging, finishing](finishing.md), is about hearing what is wrong
 and fixing it.
 
-In claudius, a song is a set of **tracks** (one per layer, or more) and a list of **sections**, each saying which
-tracks play in it. You describe both in a **script**, a short text file, and claudius turns it into audio.
+In ludwie, a song is a set of **tracks** (one per layer, or more) and a list of **sections**, each saying which
+tracks play in it. You describe both in a **script**, a short text file, and ludwie turns it into audio.
 
 ## Your first script
 
@@ -62,10 +62,10 @@ four times in every bar. You will learn what a bar is on the next page.
 Render it:
 
 ```sh
-claudius script song.rhai
+ludwie script song.rhai
 ```
 
-claudius prints a summary and writes the song into a folder such as `out/house-untitled-1/`. Open `song.mp3` there:
+ludwie prints a summary and writes the song into a folder such as `out/house-untitled-1/`. Open `song.mp3` there:
 eight bars of a steady kick drum, about fifteen seconds. That is the start of the song you will build. The studio
 does the same with no files at all: paste the script into its script tab (see [The studio](../../getting-started/studio.md)).
 

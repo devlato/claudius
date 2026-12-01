@@ -1,14 +1,14 @@
 // What is said to the command palette, heard: the browser's microphone plays a request said aloud once
-// (CLAUDIUS_SPEECH, a 16-bit WAV file), the palette's microphone is clicked, and the words come back into its field
-// (CLAUDIUS_SPEECH_WORDS, as the palette reads them) with the row they find. The speech model is CLAUDIUS_WHISTLE_MODEL,
-// copied into the claudius' cache, so that it does not download.
+// (LUDWIE_SPEECH, a 16-bit WAV file), the palette's microphone is clicked, and the words come back into its field
+// (LUDWIE_SPEECH_WORDS, as the palette reads them) with the row they find. The speech model is LUDWIE_WHISTLE_MODEL,
+// copied into the ludwie's cache, so that it does not download.
 import { chromium, expect, test } from "@playwright/test";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudius, heard, ready, why } from "./claudius.mjs";
+import { ludwie, heard, ready, why } from "./ludwie.mjs";
 
-const [speech, words, model] = ["CLAUDIUS_SPEECH", "CLAUDIUS_SPEECH_WORDS", "CLAUDIUS_WHISTLE_MODEL"].map((v) => process.env[v]);
+const [speech, words, model] = ["LUDWIE_SPEECH", "LUDWIE_SPEECH_WORDS", "LUDWIE_WHISTLE_MODEL"].map((v) => process.env[v]);
 
 /** `wav` (16-bit) with a second of silence before it, as a person pauses after clicking: the browser's fake
  * microphone plays its file from when the page asks for it, before the palette's recorder hears */
@@ -27,18 +27,18 @@ function paused(wav) {
   const head = Buffer.from(b.subarray(0, data));
   head.writeUInt32LE(size + silence.length, data - 4);
   head.writeUInt32LE(head.length - 8 + size + silence.length, 4);
-  const out = join(mkdtempSync(join(tmpdir(), "claudius-speech-")), "said.wav");
+  const out = join(mkdtempSync(join(tmpdir(), "ludwie-speech-")), "said.wav");
   writeFileSync(out, Buffer.concat([head, silence, b.subarray(data, data + size)]));
   return out;
 }
 
 test.describe("saying what to do", () => {
   test.skip(!ready, why);
-  test.skip(!speech || !words || !model, "needs CLAUDIUS_SPEECH, CLAUDIUS_SPEECH_WORDS and CLAUDIUS_WHISTLE_MODEL");
+  test.skip(!speech || !words || !model, "needs LUDWIE_SPEECH, LUDWIE_SPEECH_WORDS and LUDWIE_WHISTLE_MODEL");
 
   test("what is said to the palette goes into its field, with the row it finds", async () => {
     test.setTimeout(180_000);
-    const c = await claudius();
+    const c = await ludwie();
     const models = join(c.home, "cache", "models");
     mkdirSync(models, { recursive: true });
     copyFileSync(model, join(models, "whistle.cact"));
@@ -50,7 +50,7 @@ test.describe("saying what to do", () => {
       const lines = heard(page, "palette");
       await page.goto(`${c.base}/?plan=${encodeURIComponent("wait:3;palette;palette:say;wait:30")}`);
       await expect.poll(() => lines.join("\n"), { timeout: 60_000 }).toContain(`${words} -> `).catch((e) => {
-        throw new Error(`${e.message}\nclaudius said:\n${c.log()}`);
+        throw new Error(`${e.message}\nludwie said:\n${c.log()}`);
       });
       // it opened the microphone, listened until a pause, then heard what was said, and nothing went wrong between
       expect(lines.indexOf("listening")).toBeGreaterThan(lines.indexOf("opening the microphone"));

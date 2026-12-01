@@ -1,4 +1,4 @@
-# Where people's feedback on claudius goes (src/index.js): the studio's Send feedback window, the web demo's, the site's
+# Where people's feedback on ludwie goes (src/index.js): the studio's Send feedback window, the web demo's, the site's
 # form, and assistants passing on what a person says with their OK. Once: `npx wrangler d1 create claudius-feedback`
 # (its id below) and `npx wrangler d1 execute claudius-feedback --remote --file schema.sql`; then `npx wrangler deploy`
 # in this folder publishes it.

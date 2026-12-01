@@ -1,6 +1,6 @@
 # Code of conduct
 
-claudius is a project for people who like music and code. Be the collaborator you would want on your own project:
+ludwie is a project for people who like music and code. Be the collaborator you would want on your own project:
 patient with newcomers, direct about problems in the work, and kind about the person who made it.
 
 Not acceptable, in issues, pull requests, discussions or anywhere else the project is represented: harassment,

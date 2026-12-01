@@ -36,7 +36,7 @@ commit_preprocessors = [
     { pattern = '\(#([0-9]+)\)', replace = "([#${1}](https://github.com/devlato/claudius/pull/${1}))" },
 ]
 # The numbers in the comments order the sections; the first parser that matches wins. Types that change nothing
-# for people using claudius are left out unless they are breaking.
+# for people using ludwie are left out unless they are breaking.
 commit_parsers = [
     { message = "^release", skip = true },
     { message = "^feat", group = "<!-- 0 -->Added" },

@@ -1,7 +1,7 @@
 # Builds the website with `cargo xtask site` (the landing page, the book at /docs/, the studio at /studio/ and the
 # install scripts) and deploys main's to Cloudflare, as the static assets of the Worker in site/wrangler.toml.
 #
-# The build makes the instruments the studio demo plays (`claudius-packs web`), downloading the notes they keep from
+# The build makes the instruments the studio demo plays (`ludwie-packs web`), downloading the notes they keep from
 # the packs' sources on GitHub with the run's own read-only token for its API. It runs without a cache and without
 # secrets, and hands the site to the
 # deploy job as an artifact. Deploying needs the site's address in the repository variable SITE_URL (https://...),
@@ -19,12 +19,12 @@ on:
       - scripts/install.sh
       - scripts/install.ps1
       # the studio at /studio/, its demo's engine, and the instruments it plays
-      - crates/claudius-ui/**
-      - crates/claudius-api/**
-      - crates/claudius-web/**
-      - crates/claudius/src/synth/**
-      - crates/claudius-packs/src/web.rs
-      - crates/claudius-packs/src/registry.json
+      - crates/ludwie-ui/**
+      - crates/ludwie-api/**
+      - crates/ludwie-web/**
+      - crates/ludwie/src/synth/**
+      - crates/ludwie-packs/src/web.rs
+      - crates/ludwie-packs/src/registry.json
       - xtask/src/site.rs
   pull_request:
     paths: *paths

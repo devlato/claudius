@@ -1,8 +1,8 @@
 # Sample packs
 
-`crates/claudius-packs` turns freely licensed sample libraries, published in a dozen different layouts, into
+`crates/ludwie-packs` turns freely licensed sample libraries, published in a dozen different layouts, into
 instruments the engine can play by name. It is a library (used by the engine, the server and the CLI) and the
-`claudius-packs` binary. [Sample packs](../guide/packs.md) is the user's side; this page is how it works.
+`ludwie-packs` binary. [Sample packs](../guide/packs.md) is the user's side; this page is how it works.
 
 | file | what it does |
 |---|---|
@@ -142,8 +142,8 @@ into a 48 kHz stereo buffer:
 - **Speed.** Voices render in parallel batches of 64 and are summed in a fixed order.
 
 Decoded samples come from the cache in `decode.rs`: WAV through hound (keeping its loop points), everything else
-through `claudius-decode`, at the file's own rate, with the silent tail trimmed and a short fade. The cache is shared
-by the whole process and bounded by `CLAUDIUS_PACKS_CACHE_MB` (3072): over budget, the least recently used samples
+through `ludwie-decode`, at the file's own rate, with the silent tail trimmed and a short fade. The cache is shared
+by the whole process and bounded by `LUDWIE_PACKS_CACHE_MB` (3072): over budget, the least recently used samples
 that no voice holds are dropped until it is at 80 %. Concurrent requests for one file wait for a single decode.
 
 ## Credits
@@ -155,7 +155,7 @@ URL. The engine calls it with the instruments of a project's tracks, so a song c
 
 ## Web editions
 
-A browser has no folder to install a pack in. `claudius-packs web <out> <base url> <pack>:<instrument>[=alias]...`
+A browser has no folder to install a pack in. `ludwie-packs web <out> <base url> <pack>:<instrument>[=alias]...`
 makes a web edition of installed instruments (`web::edition`): of each, its first variants, one velocity layer (two
 for a keyboard and a drum), its first round robin, a root every three semitones with its keys reaching halfway to the
 next, and a few seconds of each note (`web::Limits`), as Ogg Vorbis, with an index that is a pack's like any other and
@@ -169,7 +169,7 @@ from its file once that comes, so a sound asked for before it does is not held a
 
 ## Checking a pack
 
-`claudius-packs audition` renders every instrument (an arpeggio and a held chord for pitched instruments, a few hits
+`ludwie-packs audition` renders every instrument (an arpeggio and a held chord for pitched instruments, a few hits
 for drums, a beat for every kit with `bd`, `sd` and `hh`) and checks each pitched one for octave mistakes in its
 mapping: a correctly mapped harmonic sound has nothing at half its fundamental, and its fundamental is not tens of dB
 below the octave above. That is how a mapping at written pitch shows up; the registry corrects the ones it knows with
@@ -184,8 +184,8 @@ are skipped, since a chime has no partial at its nominal pitch.
 2. Pin the source: a commit for GitHub (`rev`); for an archive its `size` and `sha256`
    (`shasum -a 256 <file>`); for a Strudel map, its URL at a commit, and `map_base` at a commit when its `_base` names
    a branch of another repository. `every_download_is_pinned` checks the registry.
-3. Write the instruments, start with `claudius-packs install <name>`, and listen with
-   `claudius-packs audition /tmp/audition --pack <name>`, fixing the mapping until the audition reports no problems.
-4. Check the names: `claudius-packs resolve` and `aliases`, and whether the new pack should be a candidate in
+3. Write the instruments, start with `ludwie-packs install <name>`, and listen with
+   `ludwie-packs audition /tmp/audition --pack <name>`, fixing the mapping until the audition reports no problems.
+4. Check the names: `ludwie-packs resolve` and `aliases`, and whether the new pack should be a candidate in
    `ALIASES` or `KIT_PREFERENCE`.
-5. Run `cargo test -p claudius-packs`, and the network test with `cargo test -p claudius-packs -- --ignored`.
+5. Run `cargo test -p ludwie-packs`, and the network test with `cargo test -p ludwie-packs -- --ignored`.

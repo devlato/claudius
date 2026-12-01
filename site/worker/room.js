@@ -1,4 +1,4 @@
-// The relay between the studio demo and a phone (`/relay/<room>`). The demo runs claudius in a browser tab, which a
+// The relay between the studio demo and a phone (`/relay/<room>`). The demo runs ludwie in a browser tab, which a
 // phone cannot reach, so both open a WebSocket to the same room here, and this Durable Object passes their messages
 // on. A room is one demo tab (the host) and the phones that scanned its code; its name is 128 random bits the tab
 // makes, which only its QR code carries. The room keeps nothing: what passes through it goes straight on, and while

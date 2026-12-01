@@ -84,17 +84,17 @@
     <div class="hero-copy">
       <p class="tagline"><span class="chip">v{{version}}</span> Open source, MIT licence. macOS and Linux, with Windows in preview.</p>
       <h1 id="hero-title">A music producer that listens to its own&nbsp;songs.</h1>
-      <p class="renamed" id="renamed">claudius is now <strong>ludwie</strong>. Until its next release, the app, its downloads and its command keep the name claudius.</p>
+      <p class="renamed" id="renamed">claudius is now <strong>ludwie</strong>.</p>
       <p class="lede">ludwie writes, arranges, mixes and masters a song as a producer would, then listens to it with a critic that has ears, says what to fix, and fixes it. Make songs with it in the studio, in plain words, or through Claude, ChatGPT or Cursor while you hear every change. Every layer stays yours to edit: it helps you write music, and never makes a whole song in one shot.</p>
 
       <div class="get" data-get>
-        <a class="btn btn-primary btn-get" data-get-for="mac" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-aarch64-apple-darwin.dmg">Download for Mac</a>
-        <a class="btn btn-primary btn-get" data-get-for="windows" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-pc-windows-msvc.msi" hidden>Download for Windows</a>
+        <a class="btn btn-primary btn-get" data-get-for="mac" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-aarch64-apple-darwin.dmg">Download for Mac</a>
+        <a class="btn btn-primary btn-get" data-get-for="windows" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-pc-windows-msvc.msi" hidden>Download for Windows</a>
         <a class="btn btn-primary btn-get" data-get-for="linux" href="#install" hidden>Download for Linux</a>
         <ul class="get-all" aria-label="Downloads for every system">
-          <li><span class="get-os">Mac</span> <a href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-aarch64-apple-darwin.dmg">Apple silicon</a> <a href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-apple-darwin.dmg">Intel</a></li>
-          <li><span class="get-os">Windows</span> <a href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-pc-windows-msvc.msi">Installer</a></li>
-          <li><span class="get-os">Linux</span> <a href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-unknown-linux-gnu.deb">.deb</a> <a href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-unknown-linux-gnu.rpm">.rpm</a> <a href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-unknown-linux-gnu.AppImage">AppImage</a></li>
+          <li><span class="get-os">Mac</span> <a href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-aarch64-apple-darwin.dmg">Apple silicon</a> <a href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-apple-darwin.dmg">Intel</a></li>
+          <li><span class="get-os">Windows</span> <a href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-pc-windows-msvc.msi">Installer</a></li>
+          <li><span class="get-os">Linux</span> <a href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-unknown-linux-gnu.deb">.deb</a> <a href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-unknown-linux-gnu.rpm">.rpm</a> <a href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-unknown-linux-gnu.AppImage">AppImage</a></li>
           <li><a href="#install">Requirements and the terminal</a></li>
         </ul>
       </div>
@@ -207,7 +207,7 @@
           <h4 id="made-golden-pulse-h">How Golden Pulse was made</h4>
           <p>One command. It generated four deep house songs, then bred them for four generations of eight children each. Every child was auditioned on its build-up and first drop, and the four the critic liked best became the next parents. <code>--no-library</code> keeps Apple Loops and your own samples out; the sample packs still play.</p>
           <p class="code-label">Command</p>
-          <pre class="code"><code class="language-sh">claudius evolve --genre deep_house --seed 5 --generations 4 --no-library</code></pre>
+          <pre class="code"><code class="language-sh">ludwie evolve --genre deep_house --seed 5 --generations 4 --no-library</code></pre>
           <p class="code-label">What it printed <span>(… marks lines left out)</span></p>
           <pre class="code code-out"><code>evolving deep_house (4 start, 4 generations x 8 children, 32-bar previews, with ears)
   g0-0  86.1  Hollow Harbor
@@ -320,7 +320,7 @@ mix("fx", #{ level: -3, reverb: 0.3 });</code></pre>
           <h4 id="made-paper-lanterns-h">How Paper Lanterns was made</h4>
           <p>A script with real instruments: a Rhodes, an upright bass, a vibraphone and a string section over a recorded kit. This is its third version; <a href="#revise">the revision log</a> shows what the critic asked for each time.</p>
           <p class="code-label">Command</p>
-          <pre class="code"><code class="language-sh">claudius script paper-lanterns.rhai</code></pre>
+          <pre class="code"><code class="language-sh">ludwie script paper-lanterns.rhai</code></pre>
           <p class="code-label">The script</p>
           <pre class="code"><code class="language-rhai">// lofi in D minor at 82 BPM: a Rhodes, an upright bass, a vibraphone and strings over a recorded kit
 blank("lofi"); title("Paper Lanterns"); tempo(82); key("D minor"); swing(0.6); humanize(0.35);
@@ -393,7 +393,7 @@ Paper Lanterns — lofi at 82 BPM in D minor, 56 bars (2:44)
           <h4 id="made-night-shift-h">How Night Shift was made</h4>
           <p>A script: a real TR-909, a bass rolling between the kicks, an acid line, a chord stab and recorded congas. The excerpt starts four bars before the second drop, so you hear the beat of silence that <code>.gap()</code> leaves in front of it. The critic still hears a mix close to mono; that note stayed in.</p>
           <p class="code-label">Command</p>
-          <pre class="code"><code class="language-sh">claudius script night-shift.rhai</code></pre>
+          <pre class="code"><code class="language-sh">ludwie script night-shift.rhai</code></pre>
           <p class="code-label">The script</p>
           <pre class="code"><code class="language-rhai">// techno in F minor at 130 BPM: a TR-909, a rolling bass between the kicks, an acid line and a chord stab
 blank("techno"); title("Night Shift"); tempo(130); key("F minor");
@@ -468,7 +468,7 @@ Night Shift — techno at 130 BPM in F minor, 80 bars (2:28)
           <h4 id="made-low-light-h">How Low Light was made</h4>
           <p>A script for liquid drum and bass: the Yamaha grand and a string section on a slow progression, a flute on top, and a two-step beat with a recorded snare, hats and ride, and ghost snares between the backbeats. The excerpt runs from the last four bars of the build into the drop.</p>
           <p class="code-label">Command</p>
-          <pre class="code"><code class="language-sh">claudius script low-light.rhai</code></pre>
+          <pre class="code"><code class="language-sh">ludwie script low-light.rhai</code></pre>
           <p class="code-label">The script</p>
           <pre class="code"><code class="language-rhai">// liquid drum and bass in C minor at 174 BPM: a grand piano, strings and a flute over a recorded kit
 blank("dnb"); title("Low Light"); tempo(174); key("C minor");
@@ -542,17 +542,17 @@ Low Light — dnb at 174 BPM in C minor, 112 bars (2:34)
         <h3>Claude Code</h3>
         <p>The plugin brings the MCP server and the skills that teach Claude the craft:</p>
         <pre class="code"><code class="language-sh">claude plugin marketplace add devlato/claudius
-claude plugin install claudius@claudius</code></pre>
+claude plugin install ludwie@ludwie</code></pre>
         <p>Or the server alone:</p>
-        <pre class="code"><code class="language-sh">claude mcp add --scope user claudius -- claudius mcp</code></pre>
+        <pre class="code"><code class="language-sh">claude mcp add --scope user ludwie -- ludwie mcp</code></pre>
         <h3>Codex</h3>
-        <pre class="code"><code class="language-sh">codex mcp add claudius -- claudius mcp</code></pre>
+        <pre class="code"><code class="language-sh">codex mcp add ludwie -- ludwie mcp</code></pre>
         <h3>Claude Desktop</h3>
-        <p>On a Mac, open <code>claudius-{{version}}.mcpb</code> from the <a href="{{repo_url}}/releases/latest">latest release</a>, after installing the app: Claude Desktop installs it as an extension. Or, in Claude's settings, Developer, Edit Config opens <code class="long">claude_desktop_config.json</code>: add this and restart Claude, with the full path that <code>which claudius</code> prints.</p>
+        <p>On a Mac, open <code>ludwie-{{version}}.mcpb</code> from the <a href="{{repo_url}}/releases/latest">latest release</a>, after installing the app: Claude Desktop installs it as an extension. Or, in Claude's settings, Developer, Edit Config opens <code class="long">claude_desktop_config.json</code>: add this and restart Claude, with the full path that <code>which ludwie</code> prints.</p>
         <pre class="code"><code class="language-json">{
   "mcpServers": {
-    "claudius": {
-      "command": "/Users/you/.local/bin/claudius",
+    "ludwie": {
+      "command": "/Users/you/.local/bin/ludwie",
       "args": ["mcp"]
     }
   }
@@ -560,23 +560,23 @@ claude plugin install claudius@claudius</code></pre>
       </article>
       <article class="client">
         <h3>Cursor</h3>
-        <p><a class="btn" href="cursor://anysphere.cursor-deeplink/mcp/install?name=claudius&amp;config=eyJjb21tYW5kIjoiY2xhdWRpdXMiLCJhcmdzIjpbIm1jcCJdfQ==">Add to Cursor</a></p>
+        <p><a class="btn" href="cursor://anysphere.cursor-deeplink/mcp/install?name=ludwie&amp;config=eyJjb21tYW5kIjoiY2xhdWRpdXMiLCJhcmdzIjpbIm1jcCJdfQ==">Add to Cursor</a></p>
         <p>Cursor asks before it adds it. Or put the same command and arguments in <code>~/.cursor/mcp.json</code>:</p>
         <pre class="code"><code class="language-json">{
   "mcpServers": {
-    "claudius": { "command": "claudius", "args": ["mcp"] }
+    "ludwie": { "command": "ludwie", "args": ["mcp"] }
   }
 }</code></pre>
-        <p><code>claudius connect claude-code</code> (or <code>claude-desktop</code>, <code>cursor</code>, <code>codex</code>) does the same with the full path, and adds the skills that teach the assistant claudius; so does Connect an assistant, in the studio.</p>
-        <p><code>claudius mcp</code> drives the studio when one is running on the port, so you and the assistant share the song. When none is running, it starts a session of its own and serves the web studio on the port, so you can still open it.</p>
-        <p>Clients that speak Streamable HTTP can use <code>http://127.0.0.1:7878/mcp</code> while the studio or <code>claudius serve</code> runs.</p>
+        <p><code>ludwie connect claude-code</code> (or <code>claude-desktop</code>, <code>cursor</code>, <code>codex</code>) does the same with the full path, and adds the skills that teach the assistant ludwie; so does Connect an assistant, in the studio.</p>
+        <p><code>ludwie mcp</code> drives the studio when one is running on the port, so you and the assistant share the song. When none is running, it starts a session of its own and serves the web studio on the port, so you can still open it.</p>
+        <p>Clients that speak Streamable HTTP can use <code>http://127.0.0.1:7878/mcp</code> while the studio or <code>ludwie serve</code> runs.</p>
       </article>
       <article class="client client-wide">
         <h3>ChatGPT</h3>
-        <p>Assistants in the cloud need a public HTTPS address. Run ludwie (the command <code>claudius</code>) with a token behind a tunnel:</p>
+        <p>Assistants in the cloud need a public HTTPS address. Run ludwie (the command <code>ludwie</code>) with a token behind a tunnel:</p>
         <pre class="code"><code class="language-sh">TOKEN=$(openssl rand -hex 16)
 echo "$TOKEN"
-claudius serve --public --token "$TOKEN"
+ludwie serve --public --token "$TOKEN"
 cloudflared tunnel --url http://127.0.0.1:7878</code></pre>
         <p>Then add a custom connector in ChatGPT’s developer mode with the URL <code>https://&lt;tunnel&gt;/mcp?token=&lt;token&gt;</code>. The studio is at <code>https://&lt;tunnel&gt;/?token=&lt;token&gt;</code>.</p>
       </article>
@@ -678,7 +678,7 @@ verdict: 94/100 (arc 0.91, genre 0.95, mix 1.00, production 0.76, theory 1.00)</
       </li>
       <li class="module">
         <h3><span class="module-num">4</span>Revise</h3>
-        <p>Every issue names what to change. You change it in the studio or the script, an assistant changes it over MCP, or <code>claudius evolve</code> mutates the song and keeps the children the critic prefers.</p>
+        <p>Every issue names what to change. You change it in the studio or the script, an assistant changes it over MCP, or <code>ludwie evolve</code> mutates the song and keeps the children the critic prefers.</p>
         <pre class="readout"><code>Fix first: no air above 8 kHz: hats and cymbals too quiet or too dark (air -35.4 dB, healthy from -30)</code></pre>
       </li>
     </ol>
@@ -776,12 +776,12 @@ form([sec("intro", 4, "keys pad"), sec("groove", 8, "kick snare hats keys bass")
       <div class="script-run">
         <h3>Run it, or read any song</h3>
         <pre class="code"><code class="language-sh"># render it, judge it and write the song folder
-claudius script paper-lanterns.rhai
+ludwie script paper-lanterns.rhai
 # run a script on a saved song: it changes only what the script names
-claudius script tweak.rhai --on out/lofi-paper-lanterns-1
+ludwie script tweak.rhai --on out/lofi-paper-lanterns-1
 # the whole language
-claudius reference</code></pre>
-        <p>Every song prints as a script: the studio’s script tab shows it, <code>GET /api/script</code> returns it, <code>claudius script</code> writes it to <code>song.rhai</code> beside the render, and <code>--print</code> prints it for a saved song. Running that script on the song changes nothing, so a script is also how you read a song. Golden Pulse came out of evolution, and <a href="#made-golden-pulse" data-open-made="golden-pulse">its script</a> was printed this way.</p>
+ludwie reference</code></pre>
+        <p>Every song prints as a script: the studio’s script tab shows it, <code>GET /api/script</code> returns it, <code>ludwie script</code> writes it to <code>song.rhai</code> beside the render, and <code>--print</code> prints it for a saved song. Running that script on the song changes nothing, so a script is also how you read a song. Golden Pulse came out of evolution, and <a href="#made-golden-pulse" data-open-made="golden-pulse">its script</a> was printed this way.</p>
         <p class="links"><a href="/docs/language/overview.html">Language reference</a> <a href="/docs/language/mini-notation.html">Mini-notation</a> <a href="/docs/learn/producers/strudel.html">Coming from Strudel</a></p>
       </div>
     </div>
@@ -793,7 +793,7 @@ claudius reference</code></pre>
     <header class="section-head">
       <p class="channel"><span>07</span>Studio</p>
       <h2 id="studio-title">A studio, native and in the browser</h2>
-      <p>Three views of one song: the arrangement, the signal flow, where every track runs through its effects and buses into the master and is changed where it is, and the song as a script. A knob is heard as it moves, and every change renders and is judged in the background, a few seconds for a full song. <code>claudius studio</code> opens the native window; <code>claudius serve</code> serves the same app, compiled to WebAssembly, at <code>http://127.0.0.1:7878</code>. Both are clients of one session, so the window, a browser tab and an assistant can work on the same song at once.</p>
+      <p>Three views of one song: the arrangement, the signal flow, where every track runs through its effects and buses into the master and is changed where it is, and the song as a script. A knob is heard as it moves, and every change renders and is judged in the background, a few seconds for a full song. <code>ludwie studio</code> opens the native window; <code>ludwie serve</code> serves the same app, compiled to WebAssembly, at <code>http://127.0.0.1:7878</code>. Both are clients of one session, so the window, a browser tab and an assistant can work on the same song at once.</p>
     </header>
 
     <figure class="shot shot-main">
@@ -818,7 +818,7 @@ claudius reference</code></pre>
 
     <div class="studio-cta">
       <p><a class="btn btn-primary" href="/studio/?mock">Open the studio demo</a></p>
-      <p>The demo runs ludwie itself in your browser: the same composer, script language and renderer as the app, on ludwie's own synths. A new song plays its first bars in a few seconds and the whole of it soon after, and the download button hands it to you. The app adds the sample packs' instruments, the ears that judge a song, recording, evolution and publishing: run <code>claudius studio</code>.</p>
+      <p>The demo runs ludwie itself in your browser: the same composer, script language and renderer as the app, on ludwie's own synths. A new song plays its first bars in a few seconds and the whole of it soon after, and the download button hands it to you. The app adds the sample packs' instruments, the ears that judge a song, recording, evolution and publishing: run <code>ludwie studio</code>.</p>
     </div>
   </div>
 </section>
@@ -834,11 +834,11 @@ claudius reference</code></pre>
     <div class="sound-kinds">
       <div class="kind">
         <h3>Synthesized</h3>
-        <p>13 drum voices; a polyphonic and monophonic synth engine with polyBLEP oscillators, unison with analog drift, SVF and ladder filters, FM and glide, and 20 presets; risers, downlifters, impacts and reverse cymbals. <code>claudius sounds</code> renders every one of them to WAV.</p>
+        <p>13 drum voices; a polyphonic and monophonic synth engine with polyBLEP oscillators, unison with analog drift, SVF and ladder filters, FM and glide, and 20 presets; risers, downlifters, impacts and reverse cymbals. <code>ludwie sounds</code> renders every one of them to WAV.</p>
       </div>
       <div class="kind">
         <h3>Recorded</h3>
-        <p>22 sample packs with 253 instruments, multi-sampled with velocity layers and round robins, all under licences that allow making and publishing music with them. <code>claudius-packs install --defaults</code> downloads them, about 3.1 GB. Songs that use CC BY packs get a <code>credits.txt</code>.</p>
+        <p>22 sample packs with 253 instruments, multi-sampled with velocity layers and round robins, all under licences that allow making and publishing music with them. <code>ludwie-packs install --defaults</code> downloads them, about 3.1 GB. Songs that use CC BY packs get a <code>credits.txt</code>.</p>
       </div>
     </div>
 
@@ -872,7 +872,7 @@ claudius reference</code></pre>
       </div>
       <div class="kind">
         <h3>Your own sounds</h3>
-        <p><code>claudius chop</code> cuts any recording into bar loops and drum one-shots for your library, <code>make --sample</code> flips a chop into a song, and scripts play any file with <code>.s("/path/to/sound.wav")</code>.</p>
+        <p><code>ludwie chop</code> cuts any recording into bar loops and drum one-shots for your library, <code>make --sample</code> flips a chop into a song, and scripts play any file with <code>.s("/path/to/sound.wav")</code>.</p>
       </div>
     </div>
     <p class="links"><a href="/docs/guide/packs.html">Sample packs</a> <a href="/docs/design/0007-sample-licensing.html">Which samples we ship, and why</a></p>
@@ -891,26 +891,26 @@ claudius reference</code></pre>
       <article class="platform">
         <h3>Mac</h3>
         <p class="get-buttons">
-          <a class="btn btn-primary" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-aarch64-apple-darwin.dmg">Apple silicon</a>
-          <a class="btn" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-apple-darwin.dmg">Intel</a>
+          <a class="btn btn-primary" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-aarch64-apple-darwin.dmg">Apple silicon</a>
+          <a class="btn" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-apple-darwin.dmg">Intel</a>
         </p>
-        <p class="platform-note">Open the disk image and drag Claudius into Applications. It is signed and notarized by Apple, so it opens like any other app. macOS 11 or later. The Intel build has no ears: its verdicts come from the meters and the theory checks.</p>
+        <p class="platform-note">Open the disk image and drag ludwie into Applications. It is signed and notarized by Apple, so it opens like any other app. macOS 11 or later. The Intel build has no ears: its verdicts come from the meters and the theory checks.</p>
       </article>
       <article class="platform">
         <h3>Windows <span class="chip">preview</span></h3>
         <p class="get-buttons">
-          <a class="btn btn-primary" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-pc-windows-msvc.msi">Installer</a>
+          <a class="btn btn-primary" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-pc-windows-msvc.msi">Installer</a>
         </p>
-        <p class="platform-note">Run it: it needs no administrator, and puts Claudius in the Start menu. It is not signed yet, so SmartScreen may say Windows protected your PC: click More info, then Run anyway. An x64 build, which also runs on ARM64 Windows; it is newer and less tested than the others, so please <a href="{{repo_url}}/issues">report</a> what breaks.</p>
+        <p class="platform-note">Run it: it needs no administrator, and puts ludwie in the Start menu. It is not signed yet, so SmartScreen may say Windows protected your PC: click More info, then Run anyway. An x64 build, which also runs on ARM64 Windows; it is newer and less tested than the others, so please <a href="{{repo_url}}/issues">report</a> what breaks.</p>
       </article>
       <article class="platform">
         <h3>Linux</h3>
         <p class="get-buttons">
-          <a class="btn btn-primary" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-unknown-linux-gnu.deb">.deb</a>
-          <a class="btn" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-unknown-linux-gnu.rpm">.rpm</a>
-          <a class="btn" href="{{repo_url}}/releases/download/v{{version}}/claudius-{{version}}-x86_64-unknown-linux-gnu.AppImage">AppImage</a>
+          <a class="btn btn-primary" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-unknown-linux-gnu.deb">.deb</a>
+          <a class="btn" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-unknown-linux-gnu.rpm">.rpm</a>
+          <a class="btn" href="{{repo_url}}/releases/download/v{{version}}/ludwie-{{version}}-x86_64-unknown-linux-gnu.AppImage">AppImage</a>
         </p>
-        <p class="platform-note">For x86_64, with glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39 and later); the ARM64 ones are on the <a href="{{repo_url}}/releases/latest">releases page</a>. Each puts Claudius in your app menu.</p>
+        <p class="platform-note">For x86_64, with glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39 and later); the ARM64 ones are on the <a href="{{repo_url}}/releases/latest">releases page</a>. Each puts ludwie in your app menu.</p>
       </article>
       <article class="platform">
         <h3>From a terminal</h3>
@@ -928,23 +928,23 @@ claudius reference</code></pre>
             <button type="button" class="copy" data-copy="irm {{repo_url}}/releases/latest/download/install.ps1 | iex">Copy</button>
           </div>
         </div>
-        <p class="platform-note">The scripts download the latest release, check it against the release’s <code>SHA256SUMS</code>, and install it, with its commands: on a Mac the app, linked into <code>~/.local/bin</code>; on Linux under <code>~/.local</code>; on Windows in <code class="long">%LOCALAPPDATA%\Programs\claudius</code>, on your PATH. Without ALSA, Linux gets the headless build, which serves the studio to your browser.</p>
+        <p class="platform-note">The scripts download the latest release, check it against the release’s <code>SHA256SUMS</code>, and install it, with its commands: on a Mac the app, linked into <code>~/.local/bin</code>; on Linux under <code>~/.local</code>; on Windows in <code class="long">%LOCALAPPDATA%\Programs\ludwie</code>, on your PATH. Without ALSA, Linux gets the headless build, which serves the studio to your browser.</p>
       </article>
       <article class="platform platform-wide">
         <h3>From source</h3>
         <p class="platform-note">With a Rust toolchain, in a clone of <a href="{{repo_url}}">the repository</a>:</p>
-        <pre class="code"><code class="language-sh">cargo install --path crates/claudius-cli       # the claudius command
-cargo install --path crates/claudius-packs     # the claudius-packs command
-(cd crates/claudius-ui &amp;&amp; NO_COLOR=true trunk build --release)   # the web studio (optional; needs trunk)</code></pre>
+        <pre class="code"><code class="language-sh">cargo install --path crates/ludwie-cli       # the ludwie command
+cargo install --path crates/ludwie-packs     # the ludwie-packs command
+(cd crates/ludwie-ui &amp;&amp; NO_COLOR=true trunk build --release)   # the web studio (optional; needs trunk)</code></pre>
       </article>
     </div>
 
     <div class="first-steps">
       <h3>Then</h3>
-      <pre class="code"><code class="language-sh">claudius setup                  # the sample packs (about 3.1 GB) and the listening models (about 1.1 GB)
-claudius doctor                 # checks the installation: studio, packs, models, ffmpeg, the port
-claudius make --genre house     # a full song in out/house-&lt;title&gt;-&lt;seed&gt;/
-claudius studio                 # the studio window, with the engine inside</code></pre>
+      <pre class="code"><code class="language-sh">ludwie setup                  # the sample packs (about 3.1 GB) and the listening models (about 1.1 GB)
+ludwie doctor                 # checks the installation: studio, packs, models, ffmpeg, the port
+ludwie make --genre house     # a full song in out/house-&lt;title&gt;-&lt;seed&gt;/
+ludwie studio                 # the studio window, with the engine inside</code></pre>
       <p>Without the models, <code>--no-ears</code> judges with meters and theory only. Once they are downloaded, they load in about 4 seconds.</p>
       <p class="links"><a href="/docs/getting-started/install.html">Install guide</a> <a href="/docs/getting-started/first-song.html">Your first song</a> <a href="/docs/guide/cli.html">Command line</a></p>
     </div>

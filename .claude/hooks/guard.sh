@@ -1,5 +1,5 @@
 #!/bin/sh
-# Claude Code runs this before each command and edit it makes in claudius (.claude/settings.json), with the call as
+# Claude Code runs this before each command and edit it makes in ludwie (.claude/settings.json), with the call as
 # JSON on stdin, to hold it to the rules of AGENTS.md that a script can check. Exit 2 refuses the call and stderr
 # tells Claude why; a call this script cannot judge goes through.
 set -f
@@ -26,7 +26,7 @@ common_dir() {
     git -C "$1" rev-parse --path-format=absolute --git-common-dir 2> /dev/null
 }
 
-# true when $1 is in claudius: this checkout or another worktree of it
+# true when $1 is in ludwie: this checkout or another worktree of it
 ours() {
     theirs=$(common_dir "$1") && [ -n "$theirs" ] && [ "$theirs" = "$(common_dir "$project")" ]
 }

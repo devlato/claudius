@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-claudius needs a language in which a song can be written, read and edited, by people and by assistants:
+ludwie needs a language in which a song can be written, read and edited, by people and by assistants:
 
 - **Patterns.** Drum grooves, bass lines and chord rhythms are cyclic. Live coders have a compact, proven notation for
   them: TidalCycles' mini-notation, as Strudel uses it (`"bd*4, [~ cp]*2, hh*8?"`). Many musicians who code already
@@ -16,7 +16,7 @@ claudius needs a language in which a song can be written, read and edited, by pe
 - **Printing.** Every song must print as a script that runs back into itself ([0003](0003-blueprint.md)), so the
   language has to be able to state everything a blueprint holds.
 
-The candidates were JavaScript (Strudel's own language, through QuickJS or V8), Lua, a language of claudius' own, and
+The candidates were JavaScript (Strudel's own language, through QuickJS or V8), Lua, a language of ludwie's own, and
 JSON commands only.
 
 ## Decision
@@ -29,7 +29,7 @@ remember the code that built them, so a song's pattern tracks print exactly as w
 Rhai is written in Rust, embeds with a few lines, looks enough like JavaScript that assistants write it well, and has
 the limits a sandbox needs built in (operations, call depth, string and array sizes, a progress callback for a time
 limit, module resolution that can be switched off); it has no file or network functions unless the host registers
-them. Patterns are claudius' own implementation (`pattern/`), not a binding to Strudel.
+them. Patterns are ludwie's own implementation (`pattern/`), not a binding to Strudel.
 
 Rejected: JavaScript, because embedding a JS engine brings a large C or C++ dependency and makes the sandbox the
 host's job, and because Strudel's semantics (per-event controls, fragments, its scheduler) do not map onto a

@@ -28,7 +28,7 @@ forms as the genres write them are a useful starting point for your own:
 
 ## The tools for energy
 
-Energy in a track comes from what plays, how dense it is, and the transitions between sections. claudius gives you:
+Energy in a track comes from what plays, how dense it is, and the transitions between sections. ludwie gives you:
 
 - **layers**: which tracks play in each section, the strongest tool;
 - **drum variants**: a lane's `sparse`, `main`, `alt` or `half` pattern per section;

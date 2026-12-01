@@ -1,20 +1,20 @@
 # Benchmarks
 
 A change to the critic, the analysis of recordings, the stems, the request model or the generator's choices cannot be
-read off its diff: a threshold moved, a model taught again or a new way of writing a part may make claudius better or
+read off its diff: a threshold moved, a model taught again or a new way of writing a part may make ludwie better or
 worse, and usually better on some music and worse on other music. So each such change is an experiment, run on a
 benchmark and compared with the last accepted change before it ships. `AGENTS.md` has the rules in short; this page
 says why they are what they are and how to follow them.
 
 ## Real music is the yardstick
 
-claudius is meant to make music that stands next to the music people listen to, and to hear recordings the way
-people hear them. Both are measured on real songs. A benchmark built from claudius's own songs measures claudius
-against itself: songs made before and after a change and judged by claudius's own critic tell you whether something
-broke, never whether claudius got closer to real music, and tuning on them pulls claudius further from it.
+ludwie is meant to make music that stands next to the music people listen to, and to hear recordings the way
+people hear them. Both are measured on real songs. A benchmark built from ludwie's own songs measures ludwie
+against itself: songs made before and after a change and judged by ludwie's own critic tell you whether something
+broke, never whether ludwie got closer to real music, and tuning on them pulls ludwie further from it.
 
 A benchmark's songs are many and varied: many in each genre, across decades, languages and cultures, instruments,
-and ways of mixing and producing. A handful of songs from one source shows how claudius does on that source. Each
+and ways of mixing and producing. A handful of songs from one source shows how ludwie does on that source. Each
 song carries where it comes from and under what licence, and the labels it is sliced by (genre, decade, language,
 source). The audio stays out of the repository; a benchmark names its songs and how to fetch them.
 
@@ -77,7 +77,7 @@ pass, iterate on it until it does. Never move the bar, drop items or loosen a te
 
 Settings are chosen on one part of a benchmark and the result is reported on another part the tuning never saw.
 Some sets are sealed: written before the version they measure and read only through their scores, so that nobody
-working on claudius learns their items. Never print, open or quote a sealed item.
+working on ludwie learns their items. Never print, open or quote a sealed item.
 
 ## In the pull request
 
@@ -87,9 +87,9 @@ results become the next baseline.
 
 ## Benchmarks today
 
-- **The request model**: the rounds in `crates/claudius-intent/tests/asks.rs`, typed by people of many kinds before
+- **The request model**: the rounds in `crates/ludwie-intent/tests/asks.rs`, typed by people of many kinds before
   the version they measure. The open rounds print what they miss; the sealed ones only their scores.
-- **The critic on real songs**: `cargo run --release -p claudius --example eval_critic -- DIR` judges songs from
+- **The critic on real songs**: `cargo run --release -p ludwie --example eval_critic -- DIR` judges songs from
   MTG-Jamendo (independent artists' releases under Creative Commons licences, in every genre) as they are, and with
   each of seven flaws a listener hears put into them (clipped, muddy, thin, noisy, gaps, a copy a semitone up, a copy
   falling out of time), and writes a line for `bench compare` for each. What a change to the critic is made to
@@ -97,11 +97,11 @@ results become the next baseline.
   flawed ones. The total of a song as it is is shown, not judged: a critic rating every song 100 would raise it. Each shard of the dataset is a random one percent of it: choose settings on shards 0 and 1, and report
   the result on shard 2 (`--shards 2..2`), which the tuning never saw. It holds no chart hits: what it says of the
   songs people hear most is still to be measured.
-- **The generator against real music**: `cargo run --release -p claudius --example eval_genres -- embed DIR --shards
-  0..4,15..19,35 --top-up 40` hears the songs of MTG-Jamendo that stand for claudius's genres (by their tags), CLAP's
+- **The generator against real music**: `cargo run --release -p ludwie --example eval_genres -- embed DIR --shards
+  0..4,15..19,35 --top-up 40` hears the songs of MTG-Jamendo that stand for ludwie's genres (by their tags), CLAP's
   embedding of each: those of eleven shards, and from the other shards, in the order of their track ids' SHA-256, as
   many as bring each genre to 40 in each half, each fetched from its shard by byte ranges. `run REAL` then composes
-  claudius's songs of each genre and hears them the same way, writing a line for `bench compare` for each genre: the
+  ludwie's songs of each genre and hears them the same way, writing a line for `bench compare` for each genre: the
   kernel audio distance to the genre's real songs (KAD, what a change to the generator is made to lower), how typical
   its songs are and how often each is heard as its own genre (guards), and how much they differ from one another
   (shown). Tune on the even shards (`--half tune`, seeds 1 to 20) and confirm on the odd ones (`--half confirm`, seeds

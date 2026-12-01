@@ -1,4 +1,4 @@
-# Releases claudius every day that main has something to release. At 16:17 UTC each day (03:17 in Sydney in summer)
+# Releases ludwie every day that main has something to release. At 16:17 UTC each day (03:17 in Sydney in summer)
 # it asks `cargo xtask release next` what the commits since the last release call for. When that is a version, it
 # starts release-pr.yml with it, lets GitHub merge the release PR once its checks pass, and then starts release.yml,
 # which publishes it. When nothing since the last release is a feature, a fix, a change of performance or a breaking
@@ -68,13 +68,13 @@ jobs:
         run: |
           current=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
           if [ -z "$(git tag --list "v$current")" ] && grep -qF "## [$current]" CHANGELOG.md; then
-            echo "::notice title=daily release::claudius $current has its changelog but no release yet, so release.yml runs again."
+            echo "::notice title=daily release::ludwie $current has its changelog but no release yet, so release.yml runs again."
             echo "retry=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           version=$(cargo xtask release next)
           if [ -n "$version" ]; then
-            echo "::notice title=daily release::claudius $version is next."
+            echo "::notice title=daily release::ludwie $version is next."
           else
             echo "::notice title=daily release::Nothing since the last release is a feature, a fix, a change of performance or a breaking change."
           fi
@@ -162,7 +162,7 @@ jobs:
             failed=$(gh pr view "$pr" --json statusCheckRollup --jq \
               '[(.statusCheckRollup // [])[] | select(.name == "ci ok" and (.conclusion == "FAILURE" or .conclusion == "CANCELLED" or .conclusion == "TIMED_OUT"))] | length')
             if [ "$failed" -gt 0 ]; then
-              echo "::error title=daily release::ci ok did not pass on $url, so claudius $VERSION is not released."
+              echo "::error title=daily release::ci ok did not pass on $url, so ludwie $VERSION is not released."
               exit 1
             fi
           done
@@ -171,4 +171,4 @@ jobs:
             exit 1
           fi
           gh workflow run release.yml --ref main
-          echo "::notice title=daily release::$url is merged, and release.yml publishes claudius $VERSION."
+          echo "::notice title=daily release::$url is merged, and release.yml publishes ludwie $VERSION."

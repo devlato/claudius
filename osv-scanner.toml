@@ -7,7 +7,7 @@ reason = "paste is unmaintained (no known vulnerability): a compile-time macro t
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0249"
-reason = "smartstring is unmaintained (no known vulnerability): Rhai's string type, which claudius' scripts run on"
+reason = "smartstring is unmaintained (no known vulnerability): Rhai's string type, which ludwie's scripts run on"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0370"
@@ -32,36 +32,36 @@ reason = "chrono is unmaintained (no known vulnerability): rmcp (the MCP server)
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0574"
-reason = "heapless 0.8 is unsound in SortedLinkedList's FindMutView::pop; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in SortedLinkedList's FindMutView::pop; ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0575"
-reason = "heapless 0.8 is unsound in its single-producer queue (Spsc::peek); claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in its single-producer queue (Spsc::peek); ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0576"
-reason = "heapless 0.8 is unsound in IndexMap::truncate; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in IndexMap::truncate; ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0577"
-reason = "heapless 0.8 is unsound in a panicking Drop inside its collections' clear, retain and truncate and Vec's IntoIter; flacenc's Vecs hold numbers (f32, f64, i32, u8), which have no Drop; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in a panicking Drop inside its collections' clear, retain and truncate and Vec's IntoIter; flacenc's Vecs hold numbers (f32, f64, i32, u8), which have no Drop; ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0578"
-reason = "heapless 0.8 is unsound in SortedLinkedList::zeroize; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in SortedLinkedList::zeroize; ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0579"
-reason = "heapless 0.8 is unsound in Deque's TryFrom; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in Deque's TryFrom; ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0580"
-reason = "heapless 0.8 is unsound in its memory pools (arc_pool, box_pool, object_pool); claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in its memory pools (arc_pool, box_pool, object_pool); ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0581"
-reason = "heapless 0.8 is unsound in Deque::make_contiguous; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in Deque::make_contiguous; ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0582"
-reason = "heapless 0.8 is unsound in IndexMap::insert on a map of u16::MAX entries; claudius reaches heapless only through flacenc, which uses its Vec of numbers alone"
+reason = "heapless 0.8 is unsound in IndexMap::insert on a map of u16::MAX entries; ludwie reaches heapless only through flacenc, which uses its Vec of numbers alone"

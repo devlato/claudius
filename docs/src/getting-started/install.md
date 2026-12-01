@@ -2,44 +2,44 @@
 
 ## The Mac app
 
-Download Claudius for your Mac from the [website](https://claudius.devlato.com/#install), or the disk image from the
-[latest release](https://github.com/devlato/claudius/releases/latest): `claudius-<version>-aarch64-apple-darwin.dmg`
-for Apple silicon, `claudius-<version>-x86_64-apple-darwin.dmg` for Intel (the Apple menu, **About This Mac**, says
-which you have). Open it, and drag **Claudius** onto **Applications**, as the window shows. It runs on macOS 11 or
+Download ludwie for your Mac from the [website](https://ludwie.com/#install), or the disk image from the
+[latest release](https://github.com/devlato/claudius/releases/latest): `ludwie-<version>-aarch64-apple-darwin.dmg`
+for Apple silicon, `ludwie-<version>-x86_64-apple-darwin.dmg` for Intel (the Apple menu, **About This Mac**, says
+which you have). Open it, and drag **ludwie** onto **Applications**, as the window shows. It runs on macOS 11 or
 later, and opening it opens [the studio](studio.md).
 
-The app is signed with claudius' Developer ID and notarized by Apple (every release since 0.8.0), so macOS opens it
+The app is signed with ludwie's Developer ID and notarized by Apple (every release since 0.8.0), so macOS opens it
 as it opens any app. In Terminal, `curl -fsSL https://github.com/devlato/claudius/releases/latest/download/install.sh |
 sh` installs the same app ([the command line](#the-command-line-macos-and-linux)).
 
 The first time the studio starts, it downloads its listening models by itself and offers to download the sample
 packs ([below](#the-sounds-and-the-ears)). To connect Claude, Cursor or Codex, use **?**, **Connect an assistant** in
 the studio. Move the app into Applications first: an app opened from its disk image, or from Downloads, runs from a
-copy macOS takes away again, and claudius will not connect an assistant to it. The app holds the command-line
+copy macOS takes away again, and ludwie will not connect an assistant to it. The app holds the command-line
 programs too. To use them in a terminal, link them into `~/.local/bin` (the Terminal command does this for you):
 
 ```sh
 mkdir -p ~/.local/bin
-ln -s /Applications/Claudius.app/Contents/MacOS/Claudius ~/.local/bin/claudius
-ln -s /Applications/Claudius.app/Contents/MacOS/claudius-packs ~/.local/bin/claudius-packs
+ln -s /Applications/ludwie.app/Contents/MacOS/ludwie ~/.local/bin/ludwie
+ln -s /Applications/ludwie.app/Contents/MacOS/ludwie-packs ~/.local/bin/ludwie-packs
 ```
 
 ## Linux packages
 
 Every release has packages for x86_64 and ARM64 Linux with glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39
-and later). Each puts the programs in `/usr/bin`, the web studio in `/usr/share/claudius/web`, and **Claudius** in
-your desktop's app menu, which opens the studio. Your file manager then opens a `.claudius` project with Claudius, and
-shows one that carries a cover by its cover ([`claudius thumbnail`](../guide/cli.md#claudius-thumbnail)). Download the
+and later). Each puts the programs in `/usr/bin`, the web studio in `/usr/share/ludwie/web`, and **ludwie** in
+your desktop's app menu, which opens the studio. Your file manager then opens a `.ludwie` project with ludwie, and
+shows one that carries a cover by its cover ([`ludwie thumbnail`](../guide/cli.md#ludwie-thumbnail)). Download the
 one for your system from the [latest
 release](https://github.com/devlato/claudius/releases/latest):
 
 ```sh
-sudo apt install ./claudius-<version>-x86_64-unknown-linux-gnu.deb    # Debian, Ubuntu
-sudo dnf install ./claudius-<version>-x86_64-unknown-linux-gnu.rpm    # Fedora and its relatives
+sudo apt install ./ludwie-<version>-x86_64-unknown-linux-gnu.deb    # Debian, Ubuntu
+sudo dnf install ./ludwie-<version>-x86_64-unknown-linux-gnu.rpm    # Fedora and its relatives
 ```
 
-or the AppImage, which needs no installing: make it executable (`chmod +x claudius-*.AppImage`), then open it to
-start the studio, or run it with a command, `./claudius-<version>-x86_64-unknown-linux-gnu.AppImage make --genre
+or the AppImage, which needs no installing: make it executable (`chmod +x ludwie-*.AppImage`), then open it to
+start the studio, or run it with a command, `./ludwie-<version>-x86_64-unknown-linux-gnu.AppImage make --genre
 lofi`. It needs FUSE to run, as every AppImage does, and ALSA for the studio's sound.
 
 ## The command line: macOS and Linux
@@ -50,9 +50,9 @@ curl -fsSL https://github.com/devlato/claudius/releases/latest/download/install.
 
 The script comes with every release, next to the archives, and is in the release's checksums. It downloads the
 latest release for your computer from GitHub, checks it against the published SHA-256 sums, and installs it. On
-Linux that is under `~/.local`: the programs `claudius` and `claudius-packs` in `~/.local/bin`, and the web studio in
-`~/.local/share/claudius/web`. On a Mac it is the app, in `/Applications` (or `~/Applications` when you cannot write
-to `/Applications`), with `~/.local/bin/claudius` and `claudius-packs` as links into it; `--no-app` installs the
+Linux that is under `~/.local`: the programs `ludwie` and `ludwie-packs` in `~/.local/bin`, and the web studio in
+`~/.local/share/ludwie/web`. On a Mac it is the app, in `/Applications` (or `~/Applications` when you cannot write
+to `/Applications`), with `~/.local/bin/ludwie` and `ludwie-packs` as links into it; `--no-app` installs the
 programs and the web studio under `~/.local` instead, as on Linux. It tells you if `~/.local/bin` is not on your
 `PATH` yet.
 
@@ -64,19 +64,19 @@ curl -fsSL https://github.com/devlato/claudius/releases/latest/download/install.
 ```
 
 Run as root, it installs the programs and leaves the downloads for later: the packs are archives from other sites,
-so run `claudius setup` as the user who makes the music.
+so run `ludwie setup` as the user who makes the music.
 
-`CLAUDIUS_INSTALL_DIR` puts the programs in another folder (the web studio goes next to it, in
-`../share/claudius/web`), `CLAUDIUS_APP_DIR` puts the Mac app in another folder, and `CLAUDIUS_VERSION=0.1.0`
+`LUDWIE_INSTALL_DIR` puts the programs in another folder (the web studio goes next to it, in
+`../share/ludwie/web`), `LUDWIE_APP_DIR` puts the Mac app in another folder, and `LUDWIE_VERSION=0.1.0`
 installs a specific release.
 
 ## Windows
 
 Windows is a preview: its build has no ears yet, so verdicts use meters and music theory.
 
-Download `claudius-<version>-x86_64-pc-windows-msvc.msi` from the [latest
+Download `ludwie-<version>-x86_64-pc-windows-msvc.msi` from the [latest
 release](https://github.com/devlato/claudius/releases/latest) and run it. It needs no administrator: it installs
-claudius for you in `%LOCALAPPDATA%\Programs\claudius`, adds its programs to your `PATH`, and puts **Claudius** in the
+ludwie for you in `%LOCALAPPDATA%\Programs\ludwie`, adds its programs to your `PATH`, and puts **ludwie** in the
 Start menu, which opens the studio. The installer is not signed yet, so SmartScreen may say *Windows protected your
 PC*: click **More info**, then **Run anyway**. Settings, Apps, removes it again.
 
@@ -91,42 +91,42 @@ irm https://github.com/devlato/claudius/releases/latest/download/install.ps1 | i
 The programs are small. The sounds and the listening models are downloaded once, when you agree to it:
 
 ```sh
-claudius setup
+ludwie setup
 ```
 
 | what | size | where |
 |---|---|---|
-| 22 sample packs: pianos, electric pianos, strings, brass, woodwinds, mallets, basses, guitars, voice, real drum machines, electronic one-shots, effects | 3.2 GB to download, 1.6 GB on disk | `~/Library/Application Support/claudius/packs` on macOS, `~/.local/share/claudius/packs` on Linux |
+| 22 sample packs: pianos, electric pianos, strings, brass, woodwinds, mallets, basses, guitars, voice, real drum machines, electronic one-shots, effects | 3.2 GB to download, 1.6 GB on disk | `~/Library/Application Support/ludwie/packs` on macOS, `~/.local/share/ludwie/packs` on Linux |
 | earshot's listening models (CLAP) | about 0.8 GB | `~/.cache/earshot-rs` |
 | Spleeter's nets, which separate a recording's vocals, drums, bass and the rest for a remake | about 160 MB | `~/.cache/earshot-rs` |
 
 The studio offers the same download of the packs when they are missing, and downloads the models by itself the
-first time it starts. Each model file is checked against a pinned SHA-256 hash. Without the packs, claudius
-synthesizes every sound; without the models, the verdict uses meters and music theory only. `claudius setup --help` lists the options, and
-`claudius-packs list` shows every pack with its licence.
+first time it starts. Each model file is checked against a pinned SHA-256 hash. Without the packs, ludwie
+synthesizes every sound; without the models, the verdict uses meters and music theory only. `ludwie setup --help` lists the options, and
+`ludwie-packs list` shows every pack with its licence.
 
-claudius uses Apple Loops automatically when GarageBand or Logic content is installed. ffmpeg is optional: it reads
-the few audio formats claudius cannot read itself, and on Windows and Linux it writes AAC and Apple Lossless when you
+ludwie uses Apple Loops automatically when GarageBand or Logic content is installed. ffmpeg is optional: it reads
+the few audio formats ludwie cannot read itself, and on Windows and Linux it writes AAC and Apple Lossless when you
 [export](../guide/export.md) them.
 
 ## Check the installation
 
 ```sh
-claudius doctor
+ludwie doctor
 ```
 
 ```text
-claudius 0.1.0 (macos aarch64)
-  ok  web studio      ~/.local/share/claudius/web
-  ok  sample packs    22 default packs (1.6 GB) in ~/Library/Application Support/claudius/packs
+ludwie 0.1.0 (macos aarch64)
+  ok  web studio      ~/.local/share/ludwie/web
+  ok  sample packs    22 default packs (1.6 GB) in ~/Library/Application Support/ludwie/packs
   ok  ears            models in ~/.cache/earshot-rs
   ok  Apple Loops     14096 loops and samples
-  ok  ffmpeg          9.0.2 (reads the formats claudius cannot)
+  ok  ffmpeg          9.0.2 (reads the formats ludwie cannot)
   ok  port 7878       free
-  ..  Claude Desktop  not connected: `claudius connect claude-desktop`
-  ..  statistics      off (`claudius telemetry` explains them)
+  ..  Claude Desktop  not connected: `ludwie connect claude-desktop`
+  ..  statistics      off (`ludwie telemetry` explains them)
 
-Everything claudius needs is here.
+Everything ludwie needs is here.
 ```
 
 ## From source
@@ -136,27 +136,27 @@ studio, [trunk](https://trunkrs.dev).
 
 ```sh
 git clone https://github.com/devlato/claudius
-cd claudius
-cargo install --locked --path crates/claudius-cli
-cargo install --locked --path crates/claudius-packs
-cargo xtask web          # builds the web studio into crates/claudius-ui/dist
-claudius setup
+cd ludwie
+cargo install --locked --path crates/ludwie-cli
+cargo install --locked --path crates/ludwie-packs
+cargo xtask web          # builds the web studio into crates/ludwie-ui/dist
+ludwie setup
 ```
 
-A `claudius` built from a checkout finds the web studio in that checkout. The [development
+A `ludwie` built from a checkout finds the web studio in that checkout. The [development
 setup](../contributing/setup.md) covers everything else.
 
 ## Uninstall
 
-The Mac app: drag Claudius from Applications to the Bin, and delete the links in `~/.local/bin`
-(`rm ~/.local/bin/claudius ~/.local/bin/claudius-packs`). The command-line install:
+The Mac app: drag ludwie from Applications to the Bin, and delete the links in `~/.local/bin`
+(`rm ~/.local/bin/ludwie ~/.local/bin/ludwie-packs`). The command-line install:
 
 ```sh
-rm ~/.local/bin/claudius ~/.local/bin/claudius-packs
-rm -r ~/.local/share/claudius/web
+rm ~/.local/bin/ludwie ~/.local/bin/ludwie-packs
+rm -r ~/.local/share/ludwie/web
 ```
 
 The sample packs, the models and the caches are kept, so that reinstalling does not download them again. To remove
-them too, delete the packs folder `claudius doctor` shows (`~/Library/Application Support/claudius/packs` on macOS,
-`~/.local/share/claudius/packs` on Linux), `~/.cache/earshot-rs`, and `~/Library/Caches/claudius` (`~/.cache/claudius`
-on Linux). Songs you saved stay in `~/Music/claudius`.
+them too, delete the packs folder `ludwie doctor` shows (`~/Library/Application Support/ludwie/packs` on macOS,
+`~/.local/share/ludwie/packs` on Linux), `~/.cache/earshot-rs`, and `~/Library/Caches/ludwie` (`~/.cache/ludwie`
+on Linux). Songs you saved stay in `~/Music/ludwie`.

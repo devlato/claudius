@@ -1,6 +1,6 @@
 # Your voice
 
-claudius listens to singing the way a vocal coach does, and tunes it the way a careful producer would. It hears which note you mean at every moment and how near you
+ludwie listens to singing the way a vocal coach does, and tunes it the way a careful producer would. It hears which note you mean at every moment and how near you
 come to it, and it learns how you sing: where you tend to go sharp or flat, how widely your notes scatter, how fast you
 settle on a note, and your vibrato. It hears this in any recording of one voice, a [take](samples.md#takes) in your
 song or a file, and the same reading turns your melodies into the notes you meant when you
@@ -9,11 +9,11 @@ song or a file, and the same reading turns your melodies into the notes you mean
 ## How a take is sung
 
 In the studio, right-click a take's row in the arrangement and choose **How is it sung?**. Over MCP, an assistant
-calls `assess_voice` with the take's name, or with an audio file's `path`. On the command line, `claudius voice` hears
+calls `assess_voice` with the take's name, or with an audio file's `path`. On the command line, `ludwie voice` hears
 a file:
 
 ```text
-$ claudius voice "Lights and Sound Vox Melody.caf"
+$ ludwie voice "Lights and Sound Vox Melody.caf"
 12 notes, 75% within 25 cents of the note meant and 100% within 50; range C4-A#4; flat by 13 cents in the middle (F4),
 sharp by 11 cents at the top (A#4); held notes scatter 20 cents either way, so a note lands within 25 cents 75% of
 the time; settles on a note in 30 ms; furthest off: G4 at 6.8 s (-46 cents), A4 at 3.3 s (+38 cents), A4 at 7.3 s
@@ -37,9 +37,9 @@ A take is heard in the song's key and over its chords, from the section it start
 (`key` over MCP) gives the key it is sung in. `--notes` lists every note with where it was sung, and `--json` gives
 all of it as data.
 
-## How claudius reads it
+## How ludwie reads it
 
-- **Pitch.** claudius reads the voice's pitch every 10 ms with YIN, then finds each period again at the full sample
+- **Pitch.** ludwie reads the voice's pitch every 10 ms with YIN, then finds each period again at the full sample
   rate, to about a cent.
 - **Where the notes are.** A model of how notes go, each scooped into, held and let go, finds where each note starts
   and ends, so that a scoop, a slide or a vibrato is part of its note and a breath or a note sung again begins
@@ -49,7 +49,7 @@ all of it as data.
   and of the chord under the note are likelier than others, and a step likelier than a leap. The more widely you
   scatter, the more the song decides. A note 40 cents under F♯ in C major is read as an F sung sharp from a loose
   singer, and as the F♯ it nearly is from a precise one.
-- **Learning the singer.** From your singing alone, claudius reads the notes as anyone would sing them, learns how
+- **Learning the singer.** From your singing alone, ludwie reads the notes as anyone would sing them, learns how
   you sing from how near they came, and reads them again as you sing them, twice over.
 
 It wants one voice at a time: a dry take or an a cappella, not a full mix. A voice more than half a semitone off on
@@ -58,7 +58,7 @@ key, it is heard against those.
 
 ## Checking your pitch
 
-A pitch check tells claudius how you sing without any take at all. In the studio's Record window, press **Check my
+A pitch check tells ludwie how you sing without any take at all. In the studio's Record window, press **Check my
 pitch**, or let an assistant ask for one. Six short phrases of four notes play, one at a time, and you sing each back in
 the gap after it, in whatever octave suits you. It takes about a minute. Wear headphones, so that the microphone
 hears you and not the phrases.
@@ -75,12 +75,12 @@ sang back, in which octave, and how much nearer you land a note reached by step 
 phrases walk a major scale between A3 and A4, mostly by step. An assistant can give other notes with `low` and `high`.
 
 The voice it hears becomes yours. The Record window shows it, and from then on [tuning](#tuning-a-voice) sings your
-takes as the check heard you, unless a tuner's `voice` says otherwise. claudius keeps it in `voice.json` in its
+takes as the check heard you, unless a tuner's `voice` says otherwise. ludwie keeps it in `voice.json` in its
 settings folder ([Files and settings](files.md)), on this computer only. A new check replaces it, and deleting the file
-forgets it. The online demo hears a check as claudius does, and keeps the voice only while the page is open.
+forgets it. The online demo hears a check as ludwie does, and keeps the voice only while the page is open.
 
 An assistant asks with `request_pitch_check`. The studio's Record window opens for it (or the link the assistant gives
-opens one), you sing it, and the assistant, which has been waiting with `wait_for_pitch_check`, hears what claudius
+opens one), you sing it, and the assistant, which has been waiting with `wait_for_pitch_check`, hears what ludwie
 heard. **Not now** tells it you will do it another time.
 
 ## Tuning a voice
@@ -100,7 +100,7 @@ In the studio, right-click a take's row and choose **Tune it**:
 | **Hard** | snapped onto each note at once and held dead still: the robotic sound |
 | **Not at all** | the tuner taken out |
 
-The voice keeps its own character: claudius moves it period by period (TD-PSOLA), so it sounds like you singing a
+The voice keeps its own character: ludwie moves it period by period (TD-PSOLA), so it sounds like you singing a
 little higher or lower, not like a tape sped up. The tuner is an effect, first in the take's chain, so the
 [graph](../getting-started/studio.md#the-panels) shows it and its settings, and undo takes it out. An assistant tunes a
 track with `tune`, and a script with `fx()`:
@@ -119,11 +119,11 @@ fx("take1", [#{ fx: "tune", strength: sections(0.5, #{ hook: 1 }) }]);
 | `scale` | `"chords"` | what the notes are read against: `"chords"` (the song's key and the chord under each note), `"key"`, `"chromatic"` (any note), or only some notes, `#{ notes: ["C", "D", "E", "G", "A"] }` |
 | `voice` | learnt | the singer, as `assess_voice --json` gives one; learnt from the take itself when not given |
 
-On the command line, `claudius tune` tunes a file outside any song (with `--key` or `--notes`) and writes the tuned
+On the command line, `ludwie tune` tunes a file outside any song (with `--key` or `--notes`) and writes the tuned
 recording beside it:
 
 ```text
-$ claudius tune "Lights and Sound Vox Melody.caf" --key "F major"
+$ ludwie tune "Lights and Sound Vox Melody.caf" --key "F major"
 12 notes tuned, moved 10 cents on average and 27 at most; wrote Lights and Sound Vox Melody-tuned.wav
 ```
 

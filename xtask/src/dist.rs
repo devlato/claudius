@@ -1,15 +1,21 @@
-//! `cargo xtask dist`: the release archive for one target, laid out the way `claudius` looks for its files:
+//! `cargo xtask dist`: the release archive for one target, laid out the way `ludwie` looks for its files:
 //!
 //! ```text
-//! claudius-<version>-<target>/
-//!   bin/claudius, bin/claudius-packs
-//!   share/claudius/web/        the web studio (found at <exe dir>/../share/claudius/web)
+//! ludwie-<version>-<target>/
+//!   bin/ludwie, bin/ludwie-packs
+//!   bin/claudius, bin/claudius-packs   links to them, by the names before the rename (not on Windows)
+//!   share/ludwie/web/        the web studio (found at <exe dir>/../share/ludwie/web)
+//!   share/claudius           a link to share/ludwie (not on Windows)
 //!   README.md, LICENSE, NOTICE, CHANGELOG.md
 //! ```
 //!
-//! What goes into `claudius` are the two features of claudius-cli, both on by default: `studio`, the native window,
+//! The links are for the apps installed before claudius became ludwie (design 0031): their updater copies every
+//! program in `bin` and the web studio in `share/claudius/web`, then starts `bin/claudius` again. The Windows
+//! installer updates those installs instead, so the Windows archive has no links.
+//!
+//! What goes into `ludwie` are the two features of ludwie-cli, both on by default: `studio`, the native window,
 //! and `ears`, earshot's models through ONNX Runtime. A `--headless` archive leaves the window out, so the binary
-//! links no ALSA, X11 or GL, and is named `claudius-<version>-<target>-headless`. The ears are left out with
+//! links no ALSA, X11 or GL, and is named `ludwie-<version>-<target>-headless`. The ears are left out with
 //! `--no-ears`, and always on the targets in `NO_EARS`; those archives keep their usual names.
 
 use std::path::{Path, PathBuf};
@@ -20,9 +26,9 @@ use xshell::{Shell, cmd};
 
 use crate::{WEB_DIST, copy_tree, fresh_dir, root};
 
-const BINARIES: &[&str] = &["claudius", "claudius-packs"];
+const BINARIES: &[&str] = &["ludwie", "ludwie-packs"];
 /// on Windows also the studio's Start menu program, which opens no console window
-const WINDOWS_BINARIES: &[&str] = &["claudius-studio"];
+const WINDOWS_BINARIES: &[&str] = &["ludwie-studio"];
 const DOCS: &[&str] = &["README.md", "LICENSE", "NOTICE", "CHANGELOG.md"];
 
 /// Targets built without the ears. ort has no ONNX Runtime for Intel Macs. On Windows its ONNX Runtime always
@@ -44,7 +50,7 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
 
     let mut features = Vec::new();
     if headless || !ears {
-        let wanted: Vec<&str> = [(!headless).then_some("claudius-cli/studio"), ears.then_some("claudius-cli/ears")]
+        let wanted: Vec<&str> = [(!headless).then_some("ludwie-cli/studio"), ears.then_some("ludwie-cli/ears")]
             .into_iter()
             .flatten()
             .collect();
@@ -58,11 +64,11 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
         if headless { "no studio window" } else { "with the studio window" },
         if ears { "with the ears" } else { "no ears" }
     );
-    cmd!(sh, "cargo build --release --locked --target {target} --package claudius-cli --package claudius-packs --bins {features...}")
+    cmd!(sh, "cargo build --release --locked --target {target} --package ludwie-cli --package ludwie-packs --bins {features...}")
         .run()?;
     let built = crate::target_dir().join(target).join("release");
 
-    let name = format!("claudius-{version}-{target}{}", if headless { "-headless" } else { "" });
+    let name = format!("ludwie-{version}-{target}{}", if headless { "-headless" } else { "" });
     let dist = root().join("target/dist");
     let stage = dist.join(&name);
     fresh_dir(&stage)?;
@@ -82,7 +88,10 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
             }
         }
     }
-    copy_tree(&web, &stage.join("share/claudius/web"), &|_| false, &|bytes| bytes)?;
+    copy_tree(&web, &stage.join("share/ludwie/web"), &|_| false, &|bytes| bytes)?;
+    if !windows {
+        old_names(&stage)?;
+    }
     for doc in DOCS {
         let path = root().join(doc);
         if path.exists() {
@@ -115,6 +124,21 @@ pub fn build(sh: &Shell, target: &str, web: Option<PathBuf>, headless: bool, no_
     write_sums(sh, &dist)?;
     eprintln!("dist: {}", dist.join(&archive).display());
     Ok(())
+}
+
+/// the programs and the web studio by the names before the rename, as links (design 0031)
+#[cfg(unix)]
+fn old_names(stage: &Path) -> Result<()> {
+    for (old, new) in [("claudius", "ludwie"), ("claudius-packs", "ludwie-packs")] {
+        std::os::unix::fs::symlink(new, stage.join("bin").join(old)).with_context(|| format!("linking bin/{old}"))?;
+    }
+    std::os::unix::fs::symlink("ludwie", stage.join("share/claudius")).context("linking share/claudius")?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn old_names(_: &Path) -> Result<()> {
+    anyhow::bail!("the archives for macOS and Linux are made on macOS and Linux")
 }
 
 fn sha256(path: &Path) -> Result<String> {

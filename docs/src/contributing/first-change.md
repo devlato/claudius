@@ -6,15 +6,15 @@ tweak](#a-genre-tweak) at the end covers the other common kind.
 
 ## The change
 
-Strudel has `palindrome()`: a pattern plays forwards on one cycle and backwards on the next. claudius has `rev()` and
+Strudel has `palindrome()`: a pattern plays forwards on one cycle and backwards on the next. ludwie has `rev()` and
 `lastOf()`, so you can write it as `.lastOf(2, |x| x.rev())`, but people coming from Strudel look for the name. The
 change adds `.palindrome()` as a method on patterns.
 
 First, check it does not exist and see how the neighbours are built:
 
 ```sh
-rg -n 'palindrome' crates/claudius/src            # nothing
-rg -n '"rev"|"lastOf"' crates/claudius/src/script/patterns.rs
+rg -n 'palindrome' crates/ludwie/src            # nothing
+rg -n '"rev"|"lastOf"' crates/ludwie/src/script/patterns.rs
 ```
 
 `lastOf(n, f)` builds `Node::Every(n, n - 1, original, transformed)`: the transformed pattern plays on every cycle where
@@ -28,7 +28,7 @@ git switch -c feat/palindrome
 ## The test first
 
 Write the test before the code and watch it fail, so you know it tests the change. Pattern methods are tested in
-`crates/claudius/tests/script.rs`:
+`crates/ludwie/tests/script.rs`:
 
 ```rust
 #[test]
@@ -45,13 +45,13 @@ fn palindrome_plays_backwards_every_other_cycle() {
 ```
 
 ```sh
-cargo test -p claudius --test script palindrome
+cargo test -p ludwie --test script palindrome
 ```
 
 It fails with Rhai's `Function not found: palindrome (Pattern)`.
 
 A palindrome applied twice gives back the original pattern, which is a law, and laws belong in
-`crates/claudius/tests/pattern_laws.rs`, inside the `proptest!` block next to `reversing_twice_is_the_original`:
+`crates/ludwie/tests/pattern_laws.rs`, inside the `proptest!` block next to `reversing_twice_is_the_original`:
 
 ```rust
 #[test]
@@ -64,7 +64,7 @@ fn palindrome_twice_is_the_original(src in mini_source()) {
 
 ## The code
 
-Pattern methods are registered in `crates/claudius/src/script/patterns.rs`, in `register_patterns`. The time
+Pattern methods are registered in `crates/ludwie/src/script/patterns.rs`, in `register_patterns`. The time
 transformations sit together; add this after `rev`:
 
 ```rust
@@ -79,19 +79,19 @@ uses it print back as written. It keeps the pattern's kind (sounds, notes, degre
 deterministic.
 
 ```sh
-cargo test -p claudius --test script palindrome    # passes
-cargo test -p claudius --test pattern_laws         # 256 generated patterns, palindrome twice included
-cargo test -p claudius --test script               # nothing else changed
+cargo test -p ludwie --test script palindrome    # passes
+cargo test -p ludwie --test pattern_laws         # 256 generated patterns, palindrome twice included
+cargo test -p ludwie --test script               # nothing else changed
 ```
 
 Then try it the way a user would, and check the round trip by eye:
 
 ```sh
-echo 'blank("house"); track("hats", s("hh hh*2 oh hh").palindrome());' | claudius script - --print
+echo 'blank("house"); track("hats", s("hh hh*2 oh hh").palindrome());' | ludwie script - --print
 ```
 
 The output should contain `track("hats", s("hh hh*2 oh hh").palindrome());` exactly. Render a short song with it and
-listen: `claudius script` with the same code and `--no-ears` writes a song folder in a few seconds.
+listen: `ludwie script` with the same code and `--no-ears` writes a song folder in a few seconds.
 
 ## The documentation
 
@@ -106,15 +106,15 @@ A language change is not finished until the people using the language can find i
    ```
 
 2. **The quick reference** (`docs/src/language/quick-reference.md`): one row.
-3. **`crates/claudius/src/script_reference.md`**: add `.palindrome()` to the time row. This file is built into the
-   program; `claudius reference`, `GET /api/reference` and the MCP tool `script_reference` return it, so it is what
+3. **`crates/ludwie/src/script_reference.md`**: add `.palindrome()` to the time row. This file is built into the
+   program; `ludwie reference`, `GET /api/reference` and the MCP tool `script_reference` return it, so it is what
    assistants read before writing scripts. `the_reference_examples_run` in `tests/script.rs` runs its examples.
 4. **[Coming from Strudel](../learn/producers/strudel.md)**, if it lists `palindrome` as missing.
 
 Then run the examples:
 
 ```sh
-cargo test -p claudius --test docs_examples
+cargo test -p ludwie --test docs_examples
 ```
 
 ## Before the pull request
@@ -128,7 +128,7 @@ rather than silencing it; [Code style and review](review.md) explains the few li
 
 ## The pull request
 
-The title is a Conventional Commit, written for the people who use claudius, because it becomes the commit message on
+The title is a Conventional Commit, written for the people who use ludwie, because it becomes the commit message on
 `main` and the line in the changelog:
 
 ```text
@@ -148,16 +148,16 @@ as an upgrade step, goes under `## [Unreleased]` in the same pull request.
 ## A genre tweak
 
 The other common change is musical: a different weight, template or form in a genre. Say house's hats should play the
-open hat less often. In `crates/claudius/data/genres/house.json`, the `ohat` lane's template has a probability per
+open hat less often. In `crates/ludwie/data/genres/house.json`, the `ohat` lane's template has a probability per
 sixteenth; lower the ones you want rarer, then:
 
 ```sh
-cargo test -p claudius --test generators       # fails: the house snapshot changed
+cargo test -p ludwie --test generators       # fails: the house snapshot changed
 cargo insta review                             # read the diff, accept it if it is what you meant
-claudius make --genre house --seed 42 --short --no-ears    # and listen
+ludwie make --genre house --seed 42 --short --no-ears    # and listen
 ```
 
-The snapshot in `crates/claudius/tests/snapshots/generators__house.snap` shows the change as step strings, so the
+The snapshot in `crates/ludwie/tests/snapshots/generators__house.snap` shows the change as step strings, so the
 reviewer reads `drum ohat main (drum open_hat): ..x...x...x...x.|..x...x...x...x.|...` becoming something sparser and
 can judge it without running anything. Say in the pull request how it sounds, before and after. A genre file can also
 be tried without rebuilding: put a copy with the same `name` in your genres folder ([Files and
