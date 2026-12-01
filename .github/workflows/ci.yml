@@ -10,6 +10,9 @@ on:
     branches: [main]
   # the release PR workflow starts CI this way, because pull requests opened with GITHUB_TOKEN start no workflows
   workflow_dispatch:
+  # GitHub's merge queue: each group of queued pull requests is checked on top of main before it merges
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -362,6 +365,10 @@ jobs:
     name: performance
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # in the merge queue, the descriptions of the queued pull requests
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -377,10 +384,25 @@ jobs:
           packages: valgrind
       - name: instruction counts
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           # a deliberate slowdown is said in the description: a line `perf: render +20%`
           LUDWIE_PERF_ACCEPT: ${{ github.event.pull_request.body }}
+          QUEUED: ${{ github.event_name == 'merge_group' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # a group in the merge queue holds one commit a pull request, each subject ending "(#N)": every one's
+          # description may say its slowdown, and each brings its own budget (xtask perf's allowed_in_group), so their
+          # descriptions go apart, ASCII's record separator between them
+          if [ "$QUEUED" = true ]; then
+            LUDWIE_PERF_ACCEPT=""
+            sep=$(printf '\036')
+            first=true
+            for n in $(git log --format=%s "$BASE..HEAD" | grep -o '(#[0-9][0-9]*)$' | tr -d '(#)'); do
+              body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .body)
+              if [ "$first" = true ]; then LUDWIE_PERF_ACCEPT=$body; first=false; else LUDWIE_PERF_ACCEPT="$LUDWIE_PERF_ACCEPT$sep$body"; fi
+            done
+            export LUDWIE_PERF_ACCEPT
+          fi
           if [ -n "$BASE" ]; then
             cargo xtask perf --base "$BASE"
           else
@@ -400,7 +422,7 @@ jobs:
       # the commits a pull request (or a push) adds, then every file as it is now
       - name: gitleaks
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           range=HEAD
           if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ]; then range="$BASE..HEAD"; fi

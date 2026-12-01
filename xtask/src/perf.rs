@@ -5,7 +5,7 @@
 //! (`LUDWIE_PERF_ACCEPT`, its description: a line `perf: render +20%`). Without Valgrind (on a Mac), each workload's
 //! wall time is printed instead.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
@@ -81,6 +81,29 @@ pub fn accepted(description: &str) -> BTreeMap<String, f64> {
         }
     }
     out
+}
+
+/// What separates the descriptions of a merge group's pull requests in `LUDWIE_PERF_ACCEPT`: ASCII's record separator
+pub const SEPARATOR: char = '\u{1e}';
+
+/// What a group of pull requests may slow the workloads by, as if they had merged one after another: each may slow a
+/// workload by `threshold` percent or by what its description accepts, whichever is more, and the group by the product
+/// of theirs. `descriptions` are the pull requests' descriptions, `SEPARATOR` between them; one description is a group
+/// of one, which may take `threshold` and what it accepts. The group's threshold, and each named workload's allowance.
+pub fn allowed_in_group(descriptions: &str, threshold: f64) -> (f64, BTreeMap<String, f64>) {
+    let each: Vec<BTreeMap<String, f64>> = descriptions.split(SEPARATOR).map(accepted).collect();
+    let factor = |pct: f64| 1.0 + pct / 100.0;
+    let group = (factor(threshold).powi(each.len() as i32) - 1.0) * 100.0;
+    let names: BTreeSet<&String> = each.iter().flat_map(|a| a.keys()).collect();
+    let allowed = names
+        .into_iter()
+        .map(|name| {
+            let product: f64 =
+                each.iter().map(|a| factor(a.get(name).copied().unwrap_or(0.0).max(threshold))).product();
+            (name.clone(), (product - 1.0) * 100.0)
+        })
+        .collect();
+    (group, allowed)
 }
 
 /// One workload's line in the report, and whether it failed: the base's count, this build's, the change, and what the
@@ -172,8 +195,9 @@ pub fn run(sh: &Shell, base: Option<String>, threshold: f64) -> Result<()> {
             counted?
         }
     };
-    let allowed = accepted(
+    let (threshold, allowed) = allowed_in_group(
         &std::env::var("LUDWIE_PERF_ACCEPT").or_else(|_| std::env::var("CLAUDIUS_PERF_ACCEPT")).unwrap_or_default(),
+        threshold,
     );
     let lines = compare(&counts, base_counts.as_ref(), threshold, &allowed);
     let text = report(&lines, base.as_deref().filter(|_| base_counts.is_some()));
@@ -228,5 +252,25 @@ mod tests {
         assert!(report(&lines, Some("abc")).contains("| render | 0.0 M | 0.0 M | +20.0 % |"));
         // without a base, nothing fails
         assert!(compare(&head, None, 10.0, &BTreeMap::new()).iter().all(|l| !l.failed));
+    }
+
+    #[test]
+    fn a_merge_group_may_take_what_its_pull_requests_would_have_taken_one_after_another() {
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+        // one pull request: the threshold and what it accepts, as before
+        let (t, a) = allowed_in_group("perf: render +20%", 10.0);
+        assert!(close(t, 10.0) && close(a["render"], 20.0));
+        // two that each accept +20% on render: 1.2 x 1.2; a workload neither names: 1.1 x 1.1
+        let two = format!("perf: render +20%{SEPARATOR}fixes a typo\nperf: render +20%");
+        let (t, a) = allowed_in_group(&two, 10.0);
+        assert!(close(t, 21.0) && close(a["render"], 44.0));
+        // one accepts +30% on judge, the other nothing: 1.3 x 1.1
+        let (_, a) = allowed_in_group(&format!("perf: judge +30%{SEPARATOR}a doc change"), 10.0);
+        assert!(close(a["judge"], 43.0));
+        // what neither may: render 21 % past the group's threshold of two fails
+        let head: BTreeMap<String, u64> = [("render".into(), 130)].into();
+        let base: BTreeMap<String, u64> = [("render".into(), 100)].into();
+        let (t, a) = allowed_in_group(&format!("a{SEPARATOR}b"), 10.0);
+        assert!(compare(&head, Some(&base), t, &a).iter().all(|l| l.failed));
     }
 }
