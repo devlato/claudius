@@ -6,6 +6,8 @@ language or the API, and the changelog says how.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+
 ### Highlights
 
 - **claudius is now ludwie.** The app, its command, its files and its website (https://ludwie.com) take the new name.
@@ -30,6 +32,21 @@ language or the API, and the changelog says how.
 - The server's metrics are named `ludwie_*` (`ludwie_uptime_seconds` and the others), and a browser signed in to a
   `ludwie serve --public` signs in once more.
 - Themes keep working: a theme file that names its format `claudius_theme` opens as before.
+
+### Added
+
+- radio: List the recordings a song samples, each with a button that plays the original ([#498](https://github.com/devlato/claudius/pull/498))
+- studio: The signal flow as a diagram of the mix: tracks into their buses, the buses into the master, the master into the finished song ([#501](https://github.com/devlato/claudius/pull/501))
+- engine: Signalsmith Stretch in Rust, so the browser stretches recordings and moves them into a key as the app does ([#503](https://github.com/devlato/claudius/pull/503))
+- studio: Feedback in the bottom bar, beside the ? menu, one click away ([#505](https://github.com/devlato/claudius/pull/505))
+- site: The site moves to ludwie.com and is named ludwie, with Cloudflare's cookieless analytics ([#506](https://github.com/devlato/claudius/pull/506))
+- **Breaking:** Claudius is now ludwie ([#507](https://github.com/devlato/claudius/pull/507))
+
+### Fixed
+
+- studio: The switchers between the views and the arrangement's tools look like controls and stay in one place ([#500](https://github.com/devlato/claudius/pull/500))
+- studio: The song playing pauses when a long job starts: a new song, a remake or a flip, another genre, a recording sampled in ([#502](https://github.com/devlato/claudius/pull/502))
+- studio: The app saves an export or a track's stem where you choose, rather than opening its address in a browser ([#504](https://github.com/devlato/claudius/pull/504))
 
 ## [0.16.0] - 2026-11-29
 
@@ -1505,7 +1522,8 @@ The first public release.
   theory checks), Linux on x86_64 and ARM64 with a headless build for machines without sound or a display, and
   Windows as a preview. One-line installers for each, which come with every release and are in its checksums.
 
-[unreleased]: https://github.com/devlato/claudius/compare/v0.16.0...HEAD
+[unreleased]: https://github.com/devlato/claudius/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/devlato/claudius/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/devlato/claudius/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/devlato/claudius/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/devlato/claudius/compare/v0.13.0...v0.14.0

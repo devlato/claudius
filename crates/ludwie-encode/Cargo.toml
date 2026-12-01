@@ -17,7 +17,7 @@ vorbis = ["dep:vorbis_rs"]
 
 [dependencies]
 anyhow = "1"
-ludwie-decode = { version = "0.16.0", path = "../ludwie-decode" }
+ludwie-decode = { version = "0.17.0", path = "../ludwie-decode" }
 flacenc = "0.5"
 hound = "3"
 opus-pure = "0.2"
