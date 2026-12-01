@@ -61,6 +61,11 @@ fn known() -> &'static HashMap<String, usize> {
     })
 }
 
+/// whether `w` (in lower case) is a word: one the studio knows, or an English word of four letters or more
+pub(crate) fn a_word(w: &str) -> bool {
+    known().contains_key(w) || english().contains(w)
+}
+
 /// English words of four letters or more, which are never read as another word (`data/english.txt`, from SCOWL)
 fn english() -> &'static HashSet<&'static str> {
     static ENGLISH: OnceLock<HashSet<&'static str>> = OnceLock::new();

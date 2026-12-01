@@ -25,11 +25,17 @@ pub fn prefix_ids(tok: &SpTokenizer) -> Vec<u32> {
 /// as upstream's `_encode`.
 pub fn example(tok: &SpTokenizer, lesson: &Lesson, prefix: &[u32]) -> Result<Ex> {
     let (prompt, target) = lesson.rendered();
+    example_text(tok, &prompt, &target, prefix).map_err(|e| e.context(format!("'{}'", lesson.query)))
+}
+
+/// `example` of a lesson given as its rendered text (`--extra`: `ludwie-tune lessons`' `prompt` and `target`), such
+/// as a teacher's answer to a request no lesson asks
+pub fn example_text(tok: &SpTokenizer, prompt: &str, target: &str, prefix: &[u32]) -> Result<Ex> {
     let mut ids = vec![BOS];
-    ids.extend(tok.encode(&prompt));
-    ensure!(ids.starts_with(prefix), "'{}' does not start with the tools", lesson.query);
+    ids.extend(tok.encode(prompt));
+    ensure!(ids.starts_with(prefix), "the prompt does not start with the tools");
     let mut mask = vec![0.0; ids.len()];
-    ids.extend(tok.encode(&target));
+    ids.extend(tok.encode(target));
     ids.push(EOS);
     mask.resize(ids.len(), 1.0);
     Ok(Ex { suffix: ids[prefix.len()..].to_vec(), mask: mask[prefix.len()..].to_vec() })

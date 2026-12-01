@@ -372,3 +372,158 @@
 {"ask": "just the piano please", "kind": "solo", "track": "piano", "set": "later"}
 {"ask": "lose the toms entirely", "kind": "remove", "tracks": ["tom_hi", "tom_lo"], "set": "later"}
 {"ask": "delete the guitar track", "kind": "remove", "track": "guitar", "set": "later"}
+{"ask": "scratch that last edit", "kind": "undo", "count": 1, "set": "round6"}
+{"ask": "can we undo the previous three things", "kind": "undo", "count": 3, "set": "round6"}
+{"ask": "redo it", "kind": "redo", "count": 1, "set": "round6"}
+{"ask": "put back the two changes i undid", "kind": "redo", "count": 2, "set": "round6"}
+{"ask": "roll it back to how it was before the whistle got added", "kind": "back", "about": "add track whistle (lead)", "set": "round6"}
+{"ask": "i preferred the song before we touched the tempo", "kind": "back", "about": "tempo 124", "set": "round6"}
+{"ask": "the vocals are getting lost, bring them up", "kind": "level", "track": "vocals", "way": "up", "set": "round6"}
+{"ask": "knock the kick down 3 db", "kind": "level", "track": "kick", "by": -3, "set": "round6"}
+{"ask": "piano at minus 10 db please", "kind": "level", "track": "piano", "to": -10, "set": "round6"}
+{"ask": "a touch more guitar", "kind": "level", "track": "guitar", "way": "up", "set": "round6"}
+{"ask": "the pad is drowning everything out", "kind": "level", "track": "pad", "way": "down", "set": "round6"}
+{"ask": "dirty up the bass a bit", "kind": "drive", "track": "bass", "way": "up", "set": "round6"}
+{"ask": "crank the guitar distortion to 80 percent", "kind": "drive", "track": "guitar", "to": 80, "set": "round6"}
+{"ask": "the guitar is way too fuzzy", "kind": "drive", "track": "guitar", "way": "down", "set": "round6"}
+{"ask": "put the vocals in a bigger room", "kind": "reverb", "track": "vocals", "way": "up", "set": "round6"}
+{"ask": "dry out the snare", "kind": "reverb", "track": "snare", "way": "down", "set": "round6"}
+{"ask": "reverb on the piano at 40%", "kind": "reverb", "track": "piano", "to": 40, "set": "round6"}
+{"ask": "give the lead some echo", "kind": "delay", "track": "lead", "way": "up", "set": "round6"}
+{"ask": "kill the delay on the guitar", "kind": "delay", "track": "guitar", "to": 0, "set": "round6"}
+{"ask": "move the piano a little to the right", "kind": "pan", "track": "piano", "side": "right", "set": "round6"}
+{"ask": "center the vocals", "kind": "pan", "track": "vocals", "side": "center", "set": "round6"}
+{"ask": "hats hard left", "kind": "pan", "track": "hat", "side": "left", "set": "round6"}
+{"ask": "bump the bpm up to 126", "kind": "tempo", "to": 126, "set": "round6"}
+{"ask": "slow the whole thing down a bit", "kind": "tempo", "way": "down", "set": "round6"}
+{"ask": "knock 4 bpm off", "kind": "tempo", "by": -4, "set": "round6"}
+{"ask": "transpose it to G minor", "kind": "key", "to": "G minor", "set": "round6"}
+{"ask": "can we hear it in D major", "kind": "key", "to": "D major", "set": "round6"}
+{"ask": "give the bass a reese sound", "kind": "swap", "track": "bass", "sound": "reese", "set": "round6"}
+{"ask": "i want an organ instead of the piano", "kind": "swap", "track": "piano", "sound": "organ", "set": "round6"}
+{"ask": "a different lead sound maybe", "kind": "swap", "track": "lead", "set": "round6"}
+{"ask": "stop the pad at 1:30", "kind": "cut", "track": "pad", "from": 90, "set": "round6"}
+{"ask": "lose the guitar after 2:05", "kind": "cut", "track": "guitar", "from": 125, "set": "round6"}
+{"ask": "silence the toms for now", "kind": "mute", "tracks": ["tom_hi", "tom_lo"], "set": "round6"}
+{"ask": "switch the vocals off", "kind": "mute", "track": "vocals", "set": "round6"}
+{"ask": "let me hear the choir again", "kind": "unmute", "track": "choir", "set": "round6"}
+{"ask": "turn the organ back on", "kind": "unmute", "track": "organ", "set": "round6"}
+{"ask": "only the bass and the drums", "kind": "solo", "tracks": ["bass", "kick", "snare", "hat", "tom_hi", "tom_lo"], "set": "round6"}
+{"ask": "let me hear just the piano", "kind": "solo", "track": "piano", "set": "round6"}
+{"ask": "ditch the whistle track", "kind": "remove", "track": "lead", "set": "round6"}
+{"ask": "take the strings out of the song completely", "kind": "remove", "track": "pad", "set": "round6"}
+{"ask": "honestly the kick could be a touch louder", "kind": "level", "track": "kick", "way": "up", "set": "round7"}
+{"ask": "pull down the piano, it's masking the vocal", "kind": "level", "track": "piano", "way": "down", "set": "round7"}
+{"ask": "vocals +3", "kind": "level", "track": "vocals", "by": 3, "set": "round7"}
+{"ask": "knock the hats down 2 dB", "kind": "level", "track": "hat", "by": -2, "set": "round7"}
+{"ask": "pad to -10 db", "kind": "level", "track": "pad", "to": -10, "set": "round7"}
+{"ask": "the bass is way too loud in the mix", "kind": "level", "track": "bass", "way": "down", "set": "round7"}
+{"ask": "a little more verb on the vocals please", "kind": "reverb", "track": "vocals", "way": "up", "set": "round7"}
+{"ask": "the snare's drowning in reverb", "kind": "reverb", "track": "snare", "way": "down", "set": "round7"}
+{"ask": "reverb on the lead to forty percent", "kind": "reverb", "track": "lead", "to": 40, "set": "round7"}
+{"ask": "kill all the reverb on the guitar", "kind": "reverb", "track": "guitar", "to": 0, "set": "round7"}
+{"ask": "throw some echo on the piano", "kind": "delay", "track": "piano", "way": "up", "set": "round7"}
+{"ask": "the delay on the vocals is too much", "kind": "delay", "track": "vocals", "way": "down", "set": "round7"}
+{"ask": "give the lead more grit", "kind": "drive", "track": "lead", "way": "up", "set": "round7"}
+{"ask": "clean up the guitar, less fuzz", "kind": "drive", "track": "guitar", "way": "down", "set": "round7"}
+{"ask": "overdrive the bass to 50 percent", "kind": "drive", "track": "bass", "to": 50, "set": "round7"}
+{"ask": "shift the piano over to the left side", "kind": "pan", "track": "piano", "side": "left", "set": "round7"}
+{"ask": "lead slightly right", "kind": "pan", "track": "lead", "side": "right", "set": "round7"}
+{"ask": "can we have the vocals back in the middle", "kind": "pan", "track": "vocals", "side": "center", "set": "round7"}
+{"ask": "push the tempo up to 132", "kind": "tempo", "to": 132, "set": "round7"}
+{"ask": "a bit faster overall", "kind": "tempo", "way": "up", "set": "round7"}
+{"ask": "take it down 8 bpm", "kind": "tempo", "by": -8, "set": "round7"}
+{"ask": "let's hear it in D minor", "kind": "key", "to": "D minor", "set": "round7"}
+{"ask": "move everything to G major", "kind": "key", "to": "G major", "set": "round7"}
+{"ask": "replace the bass with an 808", "kind": "swap", "track": "bass", "sound": "808", "set": "round7"}
+{"ask": "the organ sound is cheesy, pick another", "kind": "swap", "track": "organ", "set": "round7"}
+{"ask": "turn the piano into an organ", "kind": "swap", "track": "piano", "sound": "organ", "set": "round7"}
+{"ask": "no guitar after the 1:30 mark", "kind": "cut", "track": "guitar", "from": 90, "set": "round7"}
+{"ask": "end the piano at two minutes", "kind": "cut", "track": "piano", "from": 120, "set": "round7"}
+{"ask": "hush the hats", "kind": "mute", "track": "hat", "set": "round7"}
+{"ask": "mute the toms for a sec", "kind": "mute", "tracks": ["tom_hi", "tom_lo"], "set": "round7"}
+{"ask": "bring the organ back", "kind": "unmute", "track": "organ", "set": "round7"}
+{"ask": "i want to hear the choir again", "kind": "unmute", "track": "choir", "set": "round7"}
+{"ask": "only the bass and kick", "kind": "solo", "tracks": ["bass", "kick"], "set": "round7"}
+{"ask": "just let me hear the vocals", "kind": "solo", "track": "vocals", "set": "round7"}
+{"ask": "scrap the pad entirely", "kind": "remove", "track": "pad", "set": "round7"}
+{"ask": "get the organ out of the song", "kind": "remove", "track": "organ", "set": "round7"}
+{"ask": "back one step", "kind": "undo", "count": 1, "set": "round7"}
+{"ask": "undo the last couple of changes", "kind": "undo", "count": 2, "set": "round7"}
+{"ask": "redo what i just undid", "kind": "redo", "count": 1, "set": "round7"}
+{"ask": "restore the version from before the bass got turned down", "kind": "back", "about": "mix bass: level -3", "set": "round7"}
+{"ask": "ugh that sounds worse undo it", "kind": "undo", "count": 1, "set": "round10"}
+{"ask": "Oh dear, that was not what I wanted. Please undo the previous two changes I made, if you would.", "kind": "undo", "count": 2, "set": "round10"}
+{"ask": "undo 3 steps", "kind": "undo", "count": 3, "set": "round10"}
+{"ask": "um ok so undo that thing i just did like right now", "kind": "undo", "count": 1, "set": "round10"}
+{"ask": "please undo the five last changes, i don't like how is the song now", "kind": "undo", "count": 5, "set": "round10"}
+{"ask": "wait nvm i liked it better, redo", "kind": "redo", "count": 1, "set": "round10"}
+{"ask": "hello! would you mind terribly redoing the last four things i took back? thank you so much", "kind": "redo", "count": 4, "set": "round10"}
+{"ask": "redo twice", "kind": "redo", "count": 2, "set": "round10"}
+{"ask": "please make redo for three steps, i did undo too many times", "kind": "redo", "count": 3, "set": "round10"}
+{"ask": "sorry by mistake i pressed undo, can you please redo it", "kind": "redo", "count": 1, "set": "round10"}
+{"ask": "yo take it back to before i sped it up", "kind": "back", "about": "tempo 124", "set": "round10"}
+{"ask": "I think the whistle may have been a mistake. Could you take me back to how things were before I added it?", "kind": "back", "about": "add track whistle (lead)", "set": "round10"}
+{"ask": "roll back to pre bass -3", "kind": "back", "about": "mix bass: level -3", "set": "round10"}
+{"ask": "i want that the song return to the moment before strings was added, you can?", "kind": "back", "about": "add track strings (pad)", "set": "round10"}
+{"ask": "um can we go back to the very start like when the song was just made", "kind": "back", "about": "new song: Night Bus — house at 120 BPM in A minor (seed 3)", "set": "round10"}
+{"ask": "vocals are getting buried bring em up a bit", "kind": "level", "track": "vocals", "way": "up", "set": "round10"}
+{"ask": "hats up 2db", "kind": "level", "track": "hat", "by": 2, "set": "round10"}
+{"ask": "The guitar seems a little too loud compared with everything else, could you possibly lower it?", "kind": "level", "track": "guitar", "way": "down", "set": "round10"}
+{"ask": "please set the kick level to minus 8 db, it is hitting too hard", "kind": "level", "track": "kick", "to": -8, "set": "round10"}
+{"ask": "okay so turn down everything except the drums like by two db", "kind": "level", "tracks": ["bass", "guitar", "piano", "vocals", "lead", "pad", "organ", "choir"], "by": -2, "set": "round10"}
+{"ask": "bass needs to be dirtier fr", "kind": "drive", "track": "bass", "way": "up", "set": "round10"}
+{"ask": "The guitar sounds rather harsh to my ears, could we have a bit less crunch on it please?", "kind": "drive", "track": "guitar", "way": "down", "set": "round10"}
+{"ask": "saturation on the snare to 30%", "kind": "drive", "track": "snare", "to": 30, "set": "round10"}
+{"ask": "put little bit more distortion on all drums", "kind": "drive", "tracks": ["kick", "snare", "hat", "tom_hi", "tom_lo"], "way": "up", "set": "round10"}
+{"ask": "um set the overdrive on the lead to like sixty percent", "kind": "drive", "track": "lead", "to": 60, "set": "round10"}
+{"ask": "vocals sound so dry put some reverb on em", "kind": "reverb", "track": "vocals", "way": "up", "set": "round10"}
+{"ask": "hi! the snare is sounding a little too washy to me, could you cut back the reverb on it please?", "kind": "reverb", "track": "snare", "way": "down", "set": "round10"}
+{"ask": "pad reverb at 70%", "kind": "reverb", "track": "pad", "to": 70, "set": "round10"}
+{"ask": "I want the piano with more reverb, like in a church", "kind": "reverb", "track": "piano", "way": "up", "set": "round10"}
+{"ask": "for kick please zero reverb, it is making mud in the low", "kind": "reverb", "track": "kick", "to": 0, "set": "round10"}
+{"ask": "the whistle needs echo rn", "kind": "delay", "track": "lead", "way": "up", "set": "round10"}
+{"ask": "low tom delay to 25%", "kind": "delay", "track": "tom_lo", "to": 25, "set": "round10"}
+{"ask": "please add small delay on the piano, like slap echo", "kind": "delay", "track": "piano", "way": "up", "set": "round10"}
+{"ask": "um hats and snare echo to like forty percent", "kind": "delay", "tracks": ["hat", "snare"], "to": 40, "set": "round10"}
+{"ask": "guitar all the way to the left", "kind": "pan", "track": "guitar", "side": "left", "set": "round10"}
+{"ask": "could you please move the piano a little to the right? thank you!", "kind": "pan", "track": "piano", "side": "right", "set": "round10"}
+{"ask": "whistle hard right", "kind": "pan", "track": "lead", "side": "right", "set": "round10"}
+{"ask": "the strings I want on the left side, now they are in the middle", "kind": "pan", "track": "pad", "side": "left", "set": "round10"}
+{"ask": "its dragging a bit speed it up", "kind": "tempo", "way": "up", "set": "round10"}
+{"ask": "I wonder if we could try it a touch slower, it feels a bit rushed to me", "kind": "tempo", "way": "down", "set": "round10"}
+{"ask": "tempo -4 bpm", "kind": "tempo", "by": -4, "set": "round10"}
+{"ask": "please increase the bpm by 3 only", "kind": "tempo", "by": 3, "set": "round10"}
+{"ask": "um lets try one twenty eight bpm", "kind": "tempo", "to": 128, "set": "round10"}
+{"ask": "what if we did it in c major", "kind": "key", "to": "C major", "set": "round10"}
+{"ask": "I wonder whether it might sound nicer if we moved the whole thing into G minor?", "kind": "key", "to": "G minor", "set": "round10"}
+{"ask": "transpose to F#m", "kind": "key", "to": "F# minor", "set": "round10"}
+{"ask": "please change key to B flat minor, I need it for my singer", "kind": "key", "to": "Bb minor", "set": "round10"}
+{"ask": "so like change the key to e flat major please", "kind": "key", "to": "Eb major", "set": "round10"}
+{"ask": "gimme a different sound on the bass this one is boring", "kind": "swap", "track": "bass", "set": "round10"}
+{"ask": "please try 808 toms instead of these", "kind": "swap", "tracks": ["tom_hi", "tom_lo"], "sound": "808", "set": "round10"}
+{"ask": "no hats or toms after 1:04", "kind": "cut", "tracks": ["hat", "tom_hi", "tom_lo"], "from": 64, "set": "round10"}
+{"ask": "I would like the piano to stop playing from the two minute mark onwards, if that is possible.", "kind": "cut", "track": "piano", "from": 120, "set": "round10"}
+{"ask": "kick out from 1:30", "kind": "cut", "track": "kick", "from": 90, "set": "round10"}
+{"ask": "the vocals should stop after two minutes ten", "kind": "cut", "track": "vocals", "from": 130, "set": "round10"}
+{"ask": "um stop the snare uh from like a minute fifteen", "kind": "cut", "track": "snare", "from": 75, "set": "round10"}
+{"ask": "shut the hats up for a sec", "kind": "mute", "track": "hat", "set": "round10"}
+{"ask": "Would you be so kind as to silence the piano for a moment, please?", "kind": "mute", "track": "piano", "set": "round10"}
+{"ask": "mute vox", "kind": "mute", "track": "vocals", "set": "round10"}
+{"ask": "i want hear it without the toms for now", "kind": "mute", "tracks": ["tom_hi", "tom_lo"], "set": "round10"}
+{"ask": "mute the lead and uh the strings both", "kind": "mute", "tracks": ["lead", "pad"], "set": "round10"}
+{"ask": "ok bring the organ back in", "kind": "unmute", "track": "organ", "set": "round10"}
+{"ask": "hello! could you please let me hear the choir now? i think it is still muted. thank you!", "kind": "unmute", "track": "choir", "set": "round10"}
+{"ask": "unmute organ + choir", "kind": "unmute", "tracks": ["organ", "choir"], "set": "round10"}
+{"ask": "please put the organ on again, I want to hear how it sounds", "kind": "unmute", "track": "organ", "set": "round10"}
+{"ask": "so can we hear the choir again like turn it back on", "kind": "unmute", "track": "choir", "set": "round10"}
+{"ask": "lemme hear just the vocals", "kind": "solo", "track": "vocals", "set": "round10"}
+{"ask": "Could I possibly listen to the piano by itself for a moment? I want to check what it is playing.", "kind": "solo", "track": "piano", "set": "round10"}
+{"ask": "solo kick + snare", "kind": "solo", "tracks": ["kick", "snare"], "set": "round10"}
+{"ask": "I want listen only the whistle, nothing other", "kind": "solo", "track": "lead", "set": "round10"}
+{"ask": "uh can you solo the bass for me", "kind": "solo", "track": "bass", "set": "round10"}
+{"ask": "delete the organ track its trash", "kind": "remove", "track": "organ", "set": "round10"}
+{"ask": "I'm afraid I don't like the choir at all, would you mind removing it from the song altogether?", "kind": "remove", "track": "choir", "set": "round10"}
+{"ask": "ditch tom_hi, never using it", "kind": "remove", "track": "tom_hi", "set": "round10"}
+{"ask": "please erase the piano and the strings from the song, i don't need them", "kind": "remove", "tracks": ["piano", "pad"], "set": "round10"}
+{"ask": "um get rid of the guitar track completely like for good", "kind": "remove", "track": "guitar", "set": "round10"}

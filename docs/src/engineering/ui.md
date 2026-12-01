@@ -128,10 +128,12 @@ never an English word, by SCOWL's list of them, and says so in `Answer::read_as`
 95%"), what it does to each track, and its commands ([0013](../design/0013-requests.md)). A question about the song
 ("what's the bass volume", `ludwie_intent::asking`) is answered from the state instead (`Answer::told`,
 `ludwie_intent::tell`), and the palette shows the answers first, as rows that send nothing; it proposes no change
-unless it says something is too much or too little ("is the bass too loud"). Where the readings propose nothing for two words or more,
-and they ask no question, the request model reads them (`ludwie_session::meaning::ask_model`,
-[0014](../design/0014-request-model.md)): a thread of its own downloads it the first time, reads the latest words it
-was asked about, and keeps what it read. Until it has read them, the answer says it is `reading`, and the palette
+unless it says something is too much or too little ("is the bass too loud"). Where the readings propose nothing for
+two words or more and the rules answer nothing (`Answer::for_the_model`), the request model reads them, a question as
+well as a request (`ludwie_session::meaning::ask_model`, [0014](../design/0014-request-model.md)), and what it reads
+goes in the answer as the readings' and the rules' do (`Answer::take`): a question (its `ask` tool) answered by `tell`
+from the question its call says again, a change proposed by the readings from the request it says again. A thread of
+its own downloads the model the first time, reads the latest words it was asked about, and keeps what it read. Until it has read them, the answer says it is `reading`, and the palette
 shows Reading your words… and asks again (`Palette::ask_again`, every 0.3 s for up to 20 s). What it read is proposed
 as a request is, each proposal marked `by_model`. The demo asks it in the app, and has none in a page. The palette
 lists the proposals first, under What your words ask, and a history row a reading already goes back to before is left

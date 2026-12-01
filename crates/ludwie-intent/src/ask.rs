@@ -40,7 +40,10 @@ pub enum Kind {
 
 /// A request as the examples hold it (`data/asks.jsonl`): the words, what they ask, and what the evals expect of them
 /// on their song. A `set` keeps one out of the examples, for the evals alone: "held" the requests held out from the
-/// first, "later" those written after the readings were last tuned, and scored without tuning them to it.
+/// first, "later" those written after the readings were last tuned, and scored without tuning them to it, and "round6"
+/// those written before the request model was taught again, which its eval measures it on (`LUDWIE_NEEDLE_SET`), as
+/// each round after it ("round7" and "round10"; "round8" and "round9" are sealed, so they are kept with the evaluation
+/// rounds, out of the repository: `rounds::examples_sealed`).
 #[derive(Clone, Debug, Deserialize)]
 pub struct Example {
     pub ask: String,
@@ -340,13 +343,22 @@ pub fn propose(query: &str, state: &State, asker: &Asker, model: Option<&Model>)
         return Vec::new();
     }
     let mut out: Vec<Proposal> = Vec::new();
+    // a change named outright ("less delay on the pad", "mute the organ") that the song is already past proposes
+    // nothing, rather than a change of another kind its other words could mean ("turn the pad down")
+    let outright: Vec<Kind> = cues(&q).into_iter().filter(|(_, sure)| *sure >= 0.9).map(|(k, _)| k).collect();
+    let mut past = false;
     for (kind, sure) in asker.kinds(&q, state.song.as_ref(), model).into_iter().take(3) {
-        for mut p in read(kind, &q, state, model) {
+        let read = read(kind, &q, state, model);
+        past |= outright.contains(&kind) && read.is_empty();
+        for mut p in read {
             p.score *= sure;
             if !out.iter().any(|o| o.commands == p.commands) {
                 out.push(p);
             }
         }
+    }
+    if past && !out.iter().any(|p| p.reading.kind.is_some_and(|k| outright.contains(&k))) {
+        return Vec::new();
     }
     out.sort_by(|a, b| b.score.total_cmp(&a.score));
     // readings far less likely than the best are no candidates beside it: as likely ones are ("the tom", of two)
@@ -513,6 +525,10 @@ fn on_tracks(kind: Kind, q: &str, mut r: Reading, song: &SongView) -> Vec<Propos
     // a swap to no sound named is to the next one, which only words asking for another sound ask
     let other_sound = || cues(q).iter().any(|(k, _)| *k == Kind::Swap);
     if groups.is_empty() || (kind == Kind::Swap && target.is_none() && !other_sound()) {
+        return Vec::new();
+    }
+    // a swap to a sound ludwie does not have ("swap the guitar for a banjo") is none, not one to another sound
+    if kind == Kind::Swap && target.is_none() && names_a_sound(q, &about) {
         return Vec::new();
     }
     r.way = way(q);
@@ -752,9 +768,28 @@ pub(crate) fn named_tracks<'a>(q: &str, song: &'a SongView) -> Vec<Vec<&'a Track
             Some((before, after)) => (before, Some(after)),
             None => (q, None),
         };
-    let words = words_of(q);
-    let mut groups = tracks_named(&words, song);
-    let joined = [" and ", " & ", ", ", " plus "].iter().any(|j| q.contains(j));
+    // a track called by its whole name ("tom_lo", "pad") is that track, whatever else the parts of the name are words
+    // of ("tom" of both toms, "pad" of a vowel pad's sound)
+    let whole: Vec<String> = q
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let named: Vec<&TrackView> = song.tracks.iter().filter(|t| whole.contains(&t.name.to_lowercase())).collect();
+    let parts: Vec<String> = named.iter().flat_map(|t| words_of(&t.name)).collect();
+    let words: Vec<String> = words_of(q).into_iter().filter(|w| !parts.contains(w)).collect();
+    let mut groups: Vec<Vec<&TrackView>> = named.iter().map(|t| vec![*t]).collect();
+    for g in tracks_named(&words, song) {
+        if !g.iter().any(|t| named.iter().any(|n| n.name == t.name)) {
+            groups.push(g);
+        }
+    }
+    // names joined name them together ("kick and snare", "organ + choir", "no hats or toms", "kick/snare"): a change
+    // asked of one track or another is asked of both
+    let joined =
+        [" and ", " & ", ", ", " plus ", "+", "/", " or ", " n ", " as well as ", " along with ", " together with "]
+            .iter()
+            .any(|j| q.contains(j));
     // the drums, as a group, unless a track is named itself ("cut the guitar where the drums start") and not with it
     let drums: Vec<&TrackView> = song.tracks.iter().filter(|t| t.kind == "drum").collect();
     let group = words.iter().any(|w| ["drums", "drum", "kit", "beat", "percussion"].contains(&w.as_str()));
@@ -863,6 +898,96 @@ fn singular(w: &str) -> String {
     }
 }
 
+/// whether a swap names a sound, though not one ludwie has: the words after its tracks ("for a banjo", "into a
+/// marimba") hold one that is not a word for asking for another sound ("for something else", "to a different one")
+fn names_a_sound(q: &str, about: &str) -> bool {
+    const ANY: &[&str] = &[
+        "a",
+        "an",
+        "the",
+        "some",
+        "something",
+        "anything",
+        "else",
+        "other",
+        "another",
+        "different",
+        "new",
+        "one",
+        "sound",
+        "sounds",
+        "instrument",
+        "patch",
+        "preset",
+        "it",
+        "that",
+        "this",
+        "please",
+        "thing",
+        "instead",
+        "of",
+        "like",
+        "maybe",
+        "um",
+        "uh",
+        "just",
+        "random",
+        "whatever",
+        "cooler",
+        "better",
+        "nicer",
+        "fresh",
+        "fresher",
+        "else",
+        "track",
+        "part",
+        "here",
+        "there",
+        "now",
+        "thanks",
+        "thank",
+        "you",
+        "then",
+        "again",
+        "can",
+        "could",
+        "would",
+        "let",
+        "lets",
+        "try",
+        "use",
+        "give",
+        "put",
+        "swap",
+        "replace",
+        "change",
+        "make",
+        "want",
+        "have",
+        "how",
+        "about",
+        "what",
+        "maybe",
+        "perhaps",
+        "see",
+        "hear",
+    ];
+    let tracks = words_of(about);
+    // the side of the request that is not its tracks: "swap the lead for a marimba", "try a marimba on the lead",
+    // "make the lead a marimba"
+    let side = [" for ", " with ", " into ", " to ", " on ", " instead of ", " as "]
+        .iter()
+        .find_map(|m| q.split_once(m))
+        .map(|(a, b)| if b.trim() == about.trim() { a } else { b })
+        .or_else(|| {
+            let rest = q.strip_prefix("make the ").or_else(|| q.strip_prefix("make "))?;
+            rest.split_once(" a ").or_else(|| rest.split_once(" an ")).map(|(_, sound)| sound)
+        });
+    side.is_some_and(|side| {
+        words_of(side).iter().any(|w| w.len() >= 3 && !ANY.contains(&w.as_str()) && !tracks.contains(w))
+    })
+}
+
 /// a swap's tracks and the sound they are to go to: the words before "for", "with", "to", "into" or "on" name the
 /// tracks, those after the sound; "use a pluck for the lead" and "make the guitar a supersaw" the other way about
 fn split_target(q: &str, song: &SongView) -> (String, Option<String>) {
@@ -889,6 +1014,12 @@ fn split_target(q: &str, song: &SongView) -> (String, Option<String>) {
         }
     }
     (q.to_string(), None)
+}
+
+/// whether a swap can go to the sound `s` names on this song: another track's, one its tracks may swap to, or a preset
+/// or drum sound ludwie knows (a swap to any other proposes nothing)
+pub fn sound_known(s: &str, song: &SongView) -> bool {
+    sound_word(s, song).is_some()
 }
 
 /// a sound a swap may go to, named in `s`: another track's ("the snare"), a sound the song's tracks may swap to, or a
@@ -1009,7 +1140,7 @@ pub(crate) fn clock(secs: f64) -> String {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Unit {
+pub(crate) enum Unit {
     None,
     Db,
     Percent,
@@ -1019,15 +1150,15 @@ enum Unit {
 
 /// a number of the request, its unit, and whether it is a change by it ("by 3 dB", "up 4")
 #[derive(Clone, Copy, Debug)]
-struct Number {
-    value: f64,
-    unit: Unit,
-    by: bool,
+pub(crate) struct Number {
+    pub(crate) value: f64,
+    pub(crate) unit: Unit,
+    pub(crate) by: bool,
 }
 
 /// the numbers of a request, in digits or in words, with their units: "95%", "-6 db", "128 bpm", "1:02", "by 3",
 /// "twenty five", and a time as it is said ("one minute two seconds", "2 minutes and 10 seconds")
-fn numbers(q: &str) -> Vec<Number> {
+pub(crate) fn numbers(q: &str) -> Vec<Number> {
     let q = q.replace("per cent", "percent").to_lowercase();
     let tokens: Vec<&str> = q.split_whitespace().map(|t| t.trim_matches(|c: char| ",.!?".contains(c))).collect();
     let word = |i: usize| tokens.get(i).copied().unwrap_or("");
@@ -1045,9 +1176,19 @@ fn numbers(q: &str) -> Vec<Number> {
         let (digits, rest) =
             t.split_at(t.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+')).unwrap_or(t.len()));
         let in_digits = digits.parse::<f64>().ok();
-        let Some((value, used)) = in_digits.map(|v| (v, 1)).or_else(|| said_number(&tokens[i..])) else {
+        // "a minute" is one
+        let a_minute = || (["a", "an"].contains(&t) && ["minute", "min"].contains(&word(i + 1))).then_some((1.0, 1));
+        let Some((value, used)) = in_digits.map(|v| (v, 1)).or_else(|| said_number(&tokens[i..])).or_else(a_minute)
+        else {
             i += 1;
             continue;
+        };
+        // a tempo as it is said, its hundreds apart: "one twenty eight bpm", "one forty"
+        let tempo = q.contains("bpm") || q.contains("tempo");
+        let hundreds = in_digits.is_none() && ["one", "two"].contains(&t) && tens_of(word(i + used)).is_some();
+        let (value, used) = match said_number(&tokens[i + used..]) {
+            Some((n, more)) if tempo && hundreds && n < 100.0 => (100.0 * value + n, used + more),
+            _ => (value, used),
         };
         // a number said in words has nothing written after it ("one", not "1db")
         let rest = if in_digits.is_some() { rest } else { "" };
@@ -1055,11 +1196,21 @@ fn numbers(q: &str) -> Vec<Number> {
         if rest.is_empty() && ["minute", "minutes", "min", "mins"].contains(&next) {
             // and the seconds after the minutes, if they are said ("and", or a "to" a speech model hears, between)
             let from = i + used + 1 + usize::from(["and", "to"].contains(&word(i + used + 1)));
+            if word(from) == "a" && word(from + 1) == "half" {
+                out.push(Number { value: value * 60.0 + 30.0, unit: Unit::Time, by: false });
+                i = from + 2;
+                continue;
+            }
+            // the seconds, said ("ten seconds") or not ("two minutes ten", "a minute fifteen") where no other unit
+            // follows them
+            const UNITS: &[&str] =
+                &["db", "decibel", "decibels", "percent", "%", "bpm", "bar", "bars", "beat", "beats", "times", "x"];
+            let said = |n: usize| ["second", "seconds", "sec", "secs"].contains(&word(from + n));
             let secs = tokens
                 .get(from..)
                 .and_then(number_at)
-                .filter(|&(_, n)| ["second", "seconds", "sec", "secs"].contains(&word(from + n)));
-            let (s, end) = secs.map_or((0.0, i + used + 1), |(s, n)| (s, from + n + 1));
+                .filter(|&(s, n)| said(n) || (s < 60.0 && s.fract() == 0.0 && !UNITS.contains(&word(from + n))));
+            let (s, end) = secs.map_or((0.0, i + used + 1), |(s, n)| (s, from + n + usize::from(said(n))));
             out.push(Number { value: value * 60.0 + s, unit: Unit::Time, by: false });
             i = end;
             continue;
@@ -1086,9 +1237,28 @@ fn number_at(words: &[&str]) -> Option<(f64, usize)> {
     words.first()?.parse::<f64>().ok().map(|v| (v, 1)).or_else(|| said_number(words))
 }
 
-/// a number in words, as requests say them, up to 99, and how many words it takes: "seven", "a couple", "twenty",
-/// "twenty five", "twenty-five"
+/// a number in words, as requests say them, and how many words it takes: "seven", "a couple", "twenty", "twenty five",
+/// "twenty-five", "a hundred and twenty", "one hundred twenty eight"
 fn said_number(words: &[&str]) -> Option<(f64, usize)> {
+    let first = *words.first()?;
+    // hundreds: "a hundred", "one hundred and ten", "hundred twenty"
+    let at = match (first, words.get(1).copied()) {
+        ("hundred", _) => Some(1),
+        ("a" | "one", Some("hundred")) => Some(2),
+        _ => None,
+    };
+    if let Some(at) = at {
+        let k = at + usize::from(words.get(at) == Some(&"and"));
+        return match words.get(k..).and_then(below_hundred) {
+            Some((n, used)) => Some((100.0 + n, k + used)),
+            None => Some((100.0, at)),
+        };
+    }
+    below_hundred(words)
+}
+
+/// a number below a hundred in words, and how many words it takes
+fn below_hundred(words: &[&str]) -> Option<(f64, usize)> {
     let first = *words.first()?;
     if let Some((tens, ones)) = first.split_once('-') {
         return Some((tens_of(tens)? + word_number(ones).filter(|&n| n < 10.0)?, 1));
@@ -1248,28 +1418,40 @@ fn key_named(q: &str) -> Option<String> {
     const MODES: &[&str] = &["major", "minor", "dorian", "phrygian", "lydian", "mixolydian", "locrian"];
     for (i, w) in words.iter().enumerate() {
         let (letter, rest) = w.split_at(1.min(w.len()));
-        if !matches!(letter, "a" | "b" | "c" | "d" | "e" | "f" | "g")
-            || !(rest.is_empty() || rest == "#" || rest == "b")
-        {
+        if !matches!(letter, "a" | "b" | "c" | "d" | "e" | "f" | "g") {
+            continue;
+        }
+        // the accidental, then a mode as chord symbols write it ("f#m", "bbm", "ebmaj", "c#min", "am")
+        let (accidental, written) = match rest.chars().next() {
+            Some(c @ ('#' | 'b')) => (Some(c), &rest[1..]),
+            _ => (None, rest),
+        };
+        let written = match written {
+            "" => None,
+            "m" | "mi" | "min" | "minor" => Some("minor"),
+            "maj" | "major" => Some("major"),
+            _ => continue,
+        };
+        // a letter and an "m" with no accidental is a word ("am", "em") unless the request is about a key
+        if accidental.is_none() && written.is_some() && !["key", "transpose", "scale"].iter().any(|k| q.contains(k)) {
             continue;
         }
         // "a" alone is an article unless a mode or an accidental follows
         let mut j = i + 1;
         let mut note = letter.to_uppercase();
-        match (rest, words.get(j).copied()) {
-            ("#", _) => note.push('#'),
-            ("b", _) => note.push('b'),
-            (_, Some("sharp")) => {
+        match (accidental, words.get(j).copied()) {
+            (Some(c), _) => note.push(c),
+            (None, Some("sharp")) if written.is_none() => {
                 note.push('#');
                 j += 1;
             }
-            (_, Some("flat")) => {
+            (None, Some("flat")) if written.is_none() => {
                 note.push('b');
                 j += 1;
             }
             _ => {}
         }
-        let mode = words.get(j).filter(|m| MODES.contains(m)).copied();
+        let mode = written.or_else(|| words.get(j).filter(|m| MODES.contains(m)).copied());
         if mode.is_none() && *w == "a" && note == "A" {
             continue;
         }
@@ -1325,5 +1507,12 @@ mod tests {
         assert_eq!(times("start at three minutes"), [180.0]);
         assert_eq!(times("at 1:02"), [62.0]);
         assert_eq!(numbers("one minute two seconds").len(), 1, "its minutes and seconds are one time");
+        let values = |q: &str| numbers(q).iter().map(|n| n.value).collect::<Vec<_>>();
+        assert_eq!(values("um lets try one twenty eight bpm"), [128.0], "a tempo said with its hundreds apart");
+        assert_eq!(values("tempo to one forty"), [140.0]);
+        assert_eq!(values("a hundred and twenty bpm"), [120.0]);
+        assert_eq!(values("one hundred twenty eight"), [128.0]);
+        assert_eq!(values("a hundred"), [100.0]);
+        assert_eq!(values("one twenty"), [1.0, 20.0], "no tempo named: two numbers");
     }
 }

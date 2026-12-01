@@ -473,8 +473,9 @@ loudest". An answer changes nothing: Enter on it closes the palette. A question 
 too little ("is the bass too loud?") comes with the change it asks for, as a button under it.
 
 Words ludwie cannot make out ("bring the choir in again") go to a second small model on your computer, Cactus's
-Needle 3, which ludwie has taught to read requests. While it reads, about half a second,
-the palette says **Reading your words…**. What it reads is a button like any other, which says it was the small model's
+Needle 3, which ludwie has taught to read requests and questions. A question asked in words of your own ("bass
+level?", "how quick is this one") goes to it too, and the answer still comes from the song as it is: the model only
+says what is asked. While it reads, about half a second, the palette says **Reading your words…**. What it reads is a button like any other, which says it was the small model's
 reading when you point at it, and nothing changes until you pick it. When it cannot tell what you ask, it offers
 nothing. It is 35 MB, which ludwie downloads from Hugging Face the first time it is needed. It reads in the app, and
 not yet in the demo in the browser.
