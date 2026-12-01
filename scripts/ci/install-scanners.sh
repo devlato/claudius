@@ -17,7 +17,8 @@ wanted() {
 # name, URL, SHA-256 of the download
 fetch() {
     file="$BIN/$(basename "$2")"
-    curl -fsSL --retry 3 -o "$file" "$2"
+    # every error retried: GitHub's release downloads can answer with codes curl does not retry by itself
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$file" "$2"
     echo "$3  $file" | sha256sum -c --quiet -
     case "$file" in
         *.tar.gz) tar -xzf "$file" -C "$BIN" "$1" ;;

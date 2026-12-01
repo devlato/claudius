@@ -63,7 +63,8 @@ Every pull request is read for these. Pre-empting them in the description saves 
 8. **Performance.** Rendering and pattern queries are hot paths: no allocation per sample, no lock held across a render.
    For changes there, `cargo bench -p ludwie` before and after. CI's `performance` job counts the instructions of
    the engine's main steps against the base; a slowdown the description accepts (`perf: render +20%`) needs its
-   reason there.
+   reason there. In the merge queue, a group of pull requests may take what each would have taken merging alone, one
+   after another.
 9. **Compatibility.** The HTTP API's types and the blueprint format stay readable by older clients and files: every
    song a release saved still opens, and so do its song folder and history (the two `tests/compat.rs` hold a change
    to them), and a new field has a serde default. A change songs cannot take as they are raises `BLUEPRINT_FORMAT`
