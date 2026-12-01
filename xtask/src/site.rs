@@ -423,4 +423,19 @@ mod tests {
         assert_eq!(xml.matches("<url>").count(), 4, "{xml}");
         let _ = std::fs::remove_dir_all(&out);
     }
+
+    /// Every page of the book that llms.txt, the summary an assistant reads of the site, links to is a page of the book.
+    #[test]
+    fn llms_txt_links_only_to_pages_the_book_has() {
+        let text = std::fs::read_to_string(root().join("site/llms.txt")).unwrap();
+        let linked: Vec<&str> = text.split("{{site_url}}/docs/").skip(1).filter_map(|s| s.split(')').next()).collect();
+        assert!(linked.len() >= 10, "{linked:?}");
+        let missing: Vec<&&str> = linked
+            .iter()
+            .filter(|page| {
+                !page.strip_suffix(".html").is_some_and(|p| root().join(format!("docs/src/{p}.md")).is_file())
+            })
+            .collect();
+        assert!(missing.is_empty(), "llms.txt links to pages the book does not have: {missing:?}");
+    }
 }
