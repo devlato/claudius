@@ -391,12 +391,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # a group in the merge queue holds one commit a pull request, each subject ending "(#N)": every one's
-          # description may say its slowdown
+          # description may say its slowdown, and each brings its own budget (xtask perf's allowed_in_group), so their
+          # descriptions go apart, ASCII's record separator between them
           if [ "$QUEUED" = true ]; then
             LUDWIE_PERF_ACCEPT=""
+            sep=$(printf '\036')
+            first=true
             for n in $(git log --format=%s "$BASE..HEAD" | grep -o '(#[0-9][0-9]*)$' | tr -d '(#)'); do
-              LUDWIE_PERF_ACCEPT="$LUDWIE_PERF_ACCEPT
-          $(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .body)"
+              body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .body)
+              if [ "$first" = true ]; then LUDWIE_PERF_ACCEPT=$body; first=false; else LUDWIE_PERF_ACCEPT="$LUDWIE_PERF_ACCEPT$sep$body"; fi
             done
             export LUDWIE_PERF_ACCEPT
           fi
