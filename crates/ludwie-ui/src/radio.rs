@@ -147,9 +147,9 @@ fn gather(lib: &Library, spec: &Spec, budget: Duration) {
 }
 
 /// the song `spec` asks for, written and rendered whole, built on samples when its genre is: those `lib` holds. A song
-/// whose title is one of `seen` (on air, or in what played) is written again from the next seed before it is rendered,
-/// `RETITLE` times at most, so that two songs the listener can see are never called the same; its `spec` says the seed
-/// it was written from.
+/// whose title is one of `seen` (on air, or in what played), in capitals or not, is written again from the next seed
+/// before it is rendered, `RETITLE` times at most, so that two songs the listener can see are never called the same;
+/// its `spec` says the seed it was written from.
 fn make(host: &mut Host, lib: &Library, spec: &Spec, seen: &[String]) -> Result<Box<Made>, String> {
     let mut spec = spec.clone();
     for tries in 0..=RETITLE {
@@ -167,7 +167,7 @@ fn make(host: &mut Host, lib: &Library, spec: &Spec, seen: &[String]) -> Result<
             return Err(reply.message);
         }
         let title = host.state().song.map(|s| s.title).unwrap_or_default();
-        if tries == RETITLE || !seen.contains(&title) {
+        if tries == RETITLE || !seen.iter().any(|s| s.to_lowercase() == title.to_lowercase()) {
             break;
         }
         spec.seed = spec.seed.wrapping_add(1);

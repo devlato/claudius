@@ -321,14 +321,16 @@ async function gather(g, spec, ms) {
 /** The song `spec` asks for, written, with the recordings it plays: gathered first when its genre samples (`ms` at
  *  most), then written and rendered (`preview` hears its first bars before); `{ state, audio, samples }`, `samples`
  *  being every recording the song plays (`sampled_from`), this round's or an earlier one's, each with its role and its
- *  record. A song whose title is one of `seen` (on air, or in what played) is written again from another seed, `RETITLE`
- *  times at most, so that two songs the listener can see are never called the same; `spec` then says that seed. */
+ *  record. A song whose title is one of `seen` (on air, or in what played), in capitals or not, is written again from
+ *  another seed, `RETITLE` times at most, so that two songs the listener can see are never called the same; `spec` then
+ *  says that seed. */
 async function written(spec, ms, preview, seen = new Set()) {
   // a fusion samples as its first genre does
   const g = engine.genres.find((x) => x.name === spec.genre.split("+")[0]);
   await gather(g, spec, ms);
   let song = await engine.song(spec, preview);
-  for (let tries = 0; tries < RETITLE && seen.has(song.state.song.title); tries++) {
+  const known = new Set([...seen].map((t) => t.toLowerCase()));
+  for (let tries = 0; tries < RETITLE && known.has(song.state.song.title.toLowerCase()); tries++) {
     spec.seed = 1 + Math.floor(Math.random() * 999_999);
     song = await engine.song(spec, preview);
   }
