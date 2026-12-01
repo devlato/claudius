@@ -76,6 +76,10 @@ gh pr checks --watch
 gh pr merge --auto --squash
 ```
 
+`main` merges through GitHub's merge queue: `--auto` puts the pull request in the queue once its checks pass, and
+the queue runs CI again on the queued pull requests together on top of `main`, so a branch needs no rebase when
+another merges first.
+
 If a check fails, read its log (`gh run view <run id> --log-failed`), fix the cause on the same branch, and push
 again.
 

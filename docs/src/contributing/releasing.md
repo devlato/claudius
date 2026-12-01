@@ -68,8 +68,8 @@ to the repository's approval of workflows), and a waiting run of CI hides the *c
 PR's checks, so that the PR would never merge: the workflow approves them as they come.
 
 - `gh workflow run daily-release.yml -f dry_run=true` says what it would release, and releases nothing.
-- A release PR an earlier day left open (its checks failed, or `main` moved on before it could merge, since *ci ok*
-  has to have passed on a branch up to date with `main`) is closed, and the day's release starts from `main` as it is.
+- A release PR an earlier day left open (its checks failed, or the merge queue did not merge it) is closed, and the
+  day's release starts from `main` as it is.
   One opened in the last 20 hours may be someone's release by hand, so the day's release waits for it instead.
 - When the version on `main` has its section in `CHANGELOG.md` but no release (its `release.yml` failed), the day's
   run starts `release.yml` again, and nothing new goes out until that version has.
