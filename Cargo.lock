@@ -2094,7 +2094,7 @@ checksum = "e1d926b4d407d372f141f93bb444696142c29d32962ccbd3531117cf3aa0bfa9"
 
 [[package]]
 name = "earshot"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "ludwie-decode",
@@ -3795,7 +3795,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "ludwie"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -3826,7 +3826,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-api"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -3835,7 +3835,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-cli"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -3863,7 +3863,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-decode"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "hound",
@@ -3873,7 +3873,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-encode"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "flacenc",
@@ -3887,7 +3887,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-intent"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ludwie-api",
  "needle-core",
@@ -3898,7 +3898,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-macos"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -3907,7 +3907,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-packs"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "dirs",
@@ -3927,7 +3927,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-server"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
@@ -3955,7 +3955,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-session"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.23.1",
  "ludwie",
@@ -3972,7 +3972,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-tune"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "candle-core",
@@ -3990,7 +3990,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-ui"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "cpal",
  "eframe",
@@ -4024,7 +4024,7 @@ dependencies = [
 
 [[package]]
 name = "ludwie-web"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "js-sys",
  "ludwie",
@@ -7904,7 +7904,7 @@ dependencies = [
 
 [[package]]
 name = "whistle"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "hound",
  "needle-core",
