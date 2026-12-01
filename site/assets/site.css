@@ -267,13 +267,6 @@ button {
   color: var(--text, #f2f3f5);
 }
 
-/* the line that says ludwie is now ludwie */
-.renamed {
-  margin: 0 0 12px;
-  font-size: 15px;
-  opacity: 0.85;
-}
-
 .nav ul,
 .top-links {
   display: flex;

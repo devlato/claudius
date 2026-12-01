@@ -1,0 +1,49 @@
+# ludwie
+
+> ludwie is a free music producer for macOS and Linux, with Windows in preview. It writes whole songs from real
+> sounds, the way a producer does in a DAW: it picks sounds, writes drums, bass, chords and melodies with music
+> theory, arranges them with builds and drops, mixes and masters them, listens to the result with a critic, and
+> changes what it does not like. Every layer stays editable. It also remakes a song you love in another genre, and
+> it works with an assistant such as Claude, ChatGPT or Cursor through its MCP tools. Version {{version}}.
+
+Every sound is real audio: synthesized in code, or recorded (a grand piano, a Rhodes, string sections, TR-808 and
+TR-909 drum machines, Apple Loops, your own files). ludwie does not generate audio with a neural network, and it plays
+no General MIDI. After every change, its critic judges the song (loudness, tonal balance, the energy of the
+arrangement, music theory, and what an audio model hears) and says what to fix.
+
+You can work with it in its studio app, in a small script language, through an assistant, or from the command line.
+Infinite Radio, at {{site_url}}/radio/, is a station of songs that ludwie writes and mixes in the browser as they play.
+
+## Start
+
+- [Download ludwie]({{site_url}}/#install): the Mac disk image, the Windows installer, and Linux packages
+- [Install]({{site_url}}/docs/getting-started/install.html): every way to install it, and the sample packs
+- [Your first song]({{site_url}}/docs/getting-started/first-song.html)
+- [The studio]({{site_url}}/docs/getting-started/studio.html)
+- [Infinite Radio]({{site_url}}/docs/getting-started/radio.html)
+- [Working with an assistant]({{site_url}}/docs/getting-started/assistants.html): Claude, ChatGPT, Cursor and Codex
+
+## For assistants and developers
+
+- [MCP tools]({{site_url}}/docs/guide/mcp.html): every tool an assistant can call to make and change a song
+- [Command line]({{site_url}}/docs/guide/cli.html)
+- [HTTP API]({{site_url}}/docs/guide/http-api.html)
+- [Language overview]({{site_url}}/docs/language/overview.html): the script language a song is written in
+- [Quick reference]({{site_url}}/docs/language/quick-reference.html)
+
+## Making music
+
+- [Example songs]({{site_url}}/docs/cookbook/examples.html): songs in the styles of the 1990s to the 2020s
+- [Remaking a song from audio]({{site_url}}/docs/cookbook/remake.html)
+- [Fusions]({{site_url}}/docs/cookbook/fusions.html): songs of two genres or more
+- [How a track is built]({{site_url}}/docs/learn/basics/how-a-track-is-built.html)
+- [ludwie for DAW users]({{site_url}}/docs/learn/producers/daw-users.html)
+
+## Optional
+
+- [Sample packs]({{site_url}}/docs/guide/packs.html)
+- [Samples from free online libraries]({{site_url}}/docs/guide/online-samples.html)
+- [Exporting]({{site_url}}/docs/guide/export.html)
+- [Privacy and usage statistics]({{site_url}}/docs/guide/privacy.html)
+- [Credits]({{site_url}}/docs/credits.html): the models, sounds and code ludwie draws on
+- [Releases]({{repo_url}}/releases)
