@@ -144,8 +144,10 @@ cp "$top"/RPMS/"$arch"/ludwie-*.rpm "$out/$name.rpm"
 
 # the AppImage: the same files, and AppRun, which opens the studio when it is started without arguments or with a
 # project to open
+# GitHub's release downloads can answer with codes curl does not retry by itself, so every error is retried; the
+# checksum still decides what is used
 fetch() {
-    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$1" "$2"
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors --retry-delay 5 -o "$1" "$2"
     echo "$3  $1" | sha256sum --check --strict --quiet
 }
 fetch "$tmp/appimagetool" \
