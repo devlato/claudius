@@ -261,6 +261,8 @@ pub struct Radio {
     pub played: Vec<Info>,
     /// what the station last did, in words
     pub said: String,
+    /// the volume it had before it was muted, while it is
+    muted: Option<f32>,
 }
 
 impl Radio {
@@ -282,6 +284,7 @@ impl Radio {
             downloading: None,
             played: Vec::new(),
             said: "Starting the engine…".into(),
+            muted: None,
         }
     }
 
@@ -339,8 +342,30 @@ impl Radio {
         self.player.volume()
     }
 
-    pub fn set_volume(&self, v: f32) {
+    /// plays the station at `v`, and unmuted if it was muted, as a player's volume brings back its sound
+    pub fn set_volume(&mut self, v: f32) {
+        self.muted = None;
         self.player.set_volume(v);
+    }
+
+    pub fn muted(&self) -> bool {
+        self.muted.is_some()
+    }
+
+    /// the volume it plays at, or while muted the one it comes back to
+    pub fn volume_kept(&self) -> f32 {
+        self.muted.unwrap_or_else(|| self.volume())
+    }
+
+    /// mutes the station, or brings it back at the volume it had
+    pub fn toggle_mute(&mut self) {
+        match self.muted.take() {
+            Some(v) => self.player.set_volume(v),
+            None => {
+                self.muted = Some(self.player.volume());
+                self.player.set_volume(0.0);
+            }
+        }
     }
 
     /// plays the station at `d` of its volume, under an original that plays over it, or all of it again (1)

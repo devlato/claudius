@@ -159,6 +159,10 @@ pub enum Icon {
     Solo,
     /// Infinite Radio: a dot sending waves both ways, painted (`paint_icon`), as the icon font has no radio
     Radio,
+    /// the next track, a player's skip: a play mark against a bar, painted, as the icon font has no skip-forward
+    Next,
+    /// a speaker sounding, painted, beside `Muted`'s silent one
+    Speaker,
 }
 
 fn arc(center: Pos2, r: f32, from: f32, to: f32) -> Vec<Pos2> {
@@ -168,7 +172,7 @@ fn arc(center: Pos2, r: f32, from: f32, to: f32) -> Vec<Pos2> {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 37] = [
+    pub const ALL: [Icon; 39] = [
         Icon::Play,
         Icon::Pause,
         Icon::Stop,
@@ -206,6 +210,8 @@ impl Icon {
         Icon::Muted,
         Icon::Solo,
         Icon::Radio,
+        Icon::Next,
+        Icon::Speaker,
     ];
 
     /// what a track is, as an icon: a drum, keys, a bass, a voice, a pad, a line, a sample or an effect
@@ -271,6 +277,9 @@ impl Icon {
             Icon::Solo => '\u{e0f1}',    // headphones
             // painted (`paint_icon`); where only a glyph can go, the dot at its centre
             Icon::Radio => '\u{e076}',
+            // painted; where only a glyph can go, the play mark and waves
+            Icon::Next => '\u{e13c}',
+            Icon::Speaker => '\u{e283}',
         }
     }
 }
@@ -293,6 +302,27 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: impl I
             for (from, to) in [(0.25 * PI, 0.75 * PI), (1.25 * PI, 1.75 * PI)] {
                 painter.add(Shape::line(arc(c, r, from, to), stroke));
             }
+        }
+        return;
+    }
+    if icon == Icon::Next {
+        let c = rect.center();
+        let mark = vec![c + vec2(-0.34, -0.3) * size, c + vec2(0.14, 0.0) * size, c + vec2(-0.34, 0.3) * size];
+        painter.add(Shape::convex_polygon(mark, color, Stroke::NONE));
+        let bar = Rect::from_min_max(c + vec2(0.2, -0.3) * size, c + vec2(0.32, 0.3) * size);
+        painter.rect_filled(bar, 0.03 * size, color);
+        return;
+    }
+    if icon == Icon::Speaker {
+        // its box and its cone, then two waves to its right, in the icon font's stroke
+        let c = rect.center() + vec2(-0.08 * size, 0.0);
+        let at = |x: f32, y: f32| c + vec2(x, y) * size;
+        painter.rect_filled(Rect::from_min_max(at(-0.36, -0.12), at(-0.16, 0.12)), 0.02 * size, color);
+        let cone = vec![at(-0.17, -0.12), at(0.04, -0.32), at(0.04, 0.32), at(-0.17, 0.12)];
+        painter.add(Shape::convex_polygon(cone, color, Stroke::NONE));
+        let stroke = Stroke::new(size / 12.0, color);
+        for r in [0.2 * size, 0.36 * size] {
+            painter.add(Shape::line(arc(at(0.04, 0.0), r, 0.3 * PI, 0.7 * PI), stroke));
         }
         return;
     }
