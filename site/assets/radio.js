@@ -246,6 +246,9 @@ class Engine {
 // one plays
 const GATHER_FIRST = 20_000;
 const GATHER = 45_000;
+// how many times a song whose title the listener can still see is written again from another seed: after that it plays
+// as it is, rather than keep the station waiting
+const RETITLE = 4;
 
 /** numbers in [0, 1) that `seed` fixes (mulberry32): each song tries its genre's searches in an order of its own */
 function seeded(seed) {
@@ -318,12 +321,19 @@ async function gather(g, spec, ms) {
 /** The song `spec` asks for, written, with the recordings it plays: gathered first when its genre samples (`ms` at
  *  most), then written and rendered (`preview` hears its first bars before); `{ state, audio, samples }`, `samples`
  *  being every recording the song plays (`sampled_from`), this round's or an earlier one's, each with its role and its
- *  record. */
-async function written(spec, ms, preview) {
+ *  record. A song whose title is one of `seen` (on air, or in what played), in capitals or not, is written again from
+ *  another seed, `RETITLE` times at most, so that two songs the listener can see are never called the same; `spec` then
+ *  says that seed. */
+async function written(spec, ms, preview, seen = new Set()) {
   // a fusion samples as its first genre does
   const g = engine.genres.find((x) => x.name === spec.genre.split("+")[0]);
   await gather(g, spec, ms);
-  const song = await engine.song(spec, preview);
+  let song = await engine.song(spec, preview);
+  const known = new Set([...seen].map((t) => t.toLowerCase()));
+  for (let tries = 0; tries < RETITLE && known.has(song.state.song.title.toLowerCase()); tries++) {
+    spec.seed = 1 + Math.floor(Math.random() * 999_999);
+    song = await engine.song(spec, preview);
+  }
   // what the song plays, as the engine says it: what was gathered for it, and anything gathered for an earlier song that
   // it plays too, each credited with the role it was cut for and the search's record of it
   const playing = (await engine.ask("sampled_from", {})).found || [];
@@ -773,7 +783,9 @@ async function queue() {
   planned = spec;
   remember(spec.genre.split("+")[0]);
   try {
-    const song = await written(spec, GATHER);
+    const listed = [...$("played").querySelectorAll(".radio-played-title")].map((t) => t.textContent);
+    const seen = new Set([onAir.title, ...listed]);
+    const song = await written(spec, GATHER, undefined, seen);
     const b = deck(song.state, song.audio, spec);
     b.samples = song.samples;
     const m = skipping ? cut(onAir, b, spec.how) : mix(onAir, b, spec.how);
