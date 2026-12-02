@@ -6,6 +6,23 @@ language or the API, and the changelog says how.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-02
+
+### Added
+
+- site: Llms.txt tells assistants what ludwie is and where its docs are ([#513](https://github.com/devlato/claudius/pull/513))
+- site: Each deploy tells search engines through IndexNow which pages the site has ([#515](https://github.com/devlato/claudius/pull/515))
+- intent: Needle reads requests and questions with v17f's adapters ([#517](https://github.com/devlato/claudius/pull/517))
+
+### Fixed
+
+- packages: The release's downloads retry on every error ([#511](https://github.com/devlato/claudius/pull/511))
+- site: The home page says only ludwie, and free ([#510](https://github.com/devlato/claudius/pull/510))
+- radio: Two songs the listener can see never share a title ([#514](https://github.com/devlato/claudius/pull/514))
+- site: Robots.txt keeps training crawlers out and lets search and assistants in ([#516](https://github.com/devlato/claudius/pull/516))
+- site: The docs, the studio demo and the radio let in Cloudflare's Web Analytics too, so that every page is counted ([#518](https://github.com/devlato/claudius/pull/518))
+- critic: A quick fix that cannot be made says why in plain words ([#519](https://github.com/devlato/claudius/pull/519))
+
 ## [0.17.0] - 2026-12-01
 
 ### Highlights
@@ -1523,7 +1540,8 @@ The first public release.
   theory checks), Linux on x86_64 and ARM64 with a headless build for machines without sound or a display, and
   Windows as a preview. One-line installers for each, which come with every release and are in its checksums.
 
-[unreleased]: https://github.com/devlato/claudius/compare/v0.17.0...HEAD
+[unreleased]: https://github.com/devlato/claudius/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/devlato/claudius/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/devlato/claudius/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/devlato/claudius/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/devlato/claudius/compare/v0.14.0...v0.15.0
