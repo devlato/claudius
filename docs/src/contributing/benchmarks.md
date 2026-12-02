@@ -77,7 +77,8 @@ pass, iterate on it until it does. Never move the bar, drop items or loosen a te
 
 Settings are chosen on one part of a benchmark and the result is reported on another part the tuning never saw.
 Some sets are sealed: written before the version they measure and read only through their scores, so that nobody
-working on ludwie learns their items. Never print, open or quote a sealed item.
+working on ludwie learns their items. Never print, open or quote a sealed item. Sealed sets are kept out of the
+repository, which anyone can read.
 
 ## In the pull request
 
@@ -87,8 +88,11 @@ results become the next baseline.
 
 ## Benchmarks today
 
-- **The request model**: the rounds in `crates/ludwie-intent/tests/asks.rs`, typed by people of many kinds before
-  the version they measure. The open rounds print what they miss; the sealed ones only their scores.
+- **The request model**: rounds of requests and questions typed by people of many kinds before the version they
+  measure. They are kept out of the repository, in a private folder that `LUDWIE_ROUNDS` names, and read by
+  `LUDWIE_ROUNDS=DIR cargo test -p ludwie-intent --features rounds --test rounds -- --nocapture`. The open rounds
+  print what they miss; the sealed ones only their scores. The tuning commands that write lessons stop without the
+  folder, so that no lesson is a request a round measures.
 - **The critic on real songs**: `cargo run --release -p ludwie --example eval_critic -- DIR` judges songs from
   MTG-Jamendo (independent artists' releases under Creative Commons licences, in every genre) as they are, and with
   each of seven flaws a listener hears put into them (clipped, muddy, thin, noisy, gaps, a copy a semitone up, a copy

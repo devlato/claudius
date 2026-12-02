@@ -24,6 +24,8 @@ web-time = "1"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # checking the palette's model as it downloads (`meaning`)
 sha2 = "0.11"
+# a few threads of the request model's own, which its kernels run on, apart from the audio's (`meaning`)
+rayon = "1"
 # what is said to the palette, heard (`hearing`)
 whistle = { path = "../whistle" }
 ludwie-decode = { path = "../ludwie-decode" }

@@ -3,185 +3,20 @@
 //! the change to go back to before. The examples the readings learn from and those held out of them are scored apart,
 //! by words alone and, with the embedding model (`LUDWIE_INTENT_MODEL`, as `meaning.rs` takes it), by meaning too.
 
-use ludwie_api::{Done, SectionView, SongView, State, TrackView};
+mod common;
+use common::{copper_sun, every_example, glass_harbour, song, track, wrong};
+use ludwie_api::State;
 use ludwie_intent::Model;
-use ludwie_intent::ask::{Asker, Example, Kind, Proposal, Way, examples, propose};
+use ludwie_intent::ask::{Asker, Example, Kind, Proposal, examples, propose};
 use ludwie_intent::needle::{Adapters, Needle};
 use ludwie_intent::teach::{self, Call, TOOLS, lessons, said};
 use serde_json::Value;
-
-/// a track of the song: its name, kind, role, sound, level, drive, reverb, delay and pan
-fn track(name: &str, kind: &str, role: &str, sound: &str, mix: [f32; 5]) -> TrackView {
-    let [level_db, drive_db, reverb, delay, pan] = mix;
-    TrackView {
-        name: name.into(),
-        kind: kind.into(),
-        role: role.into(),
-        sound: sound.into(),
-        level_db,
-        drive_db,
-        reverb,
-        delay,
-        pan,
-        ..TrackView::default()
-    }
-}
-
-/// the song every request is read on: house in E minor at 120 BPM, a bar two seconds, its drums, a bass, guitars, a
-/// piano, a vocal take, a whistled lead, a string pad, an organ and a choir muted, and what was done to it
-fn song() -> State {
-    let tracks = vec![
-        track("kick", "drum", "kick", "drum voice 'kick'", [0.0, 0.0, 0.05, 0.0, 0.0]),
-        track("snare", "drum", "snare", "drum voice 'snare'", [-2.0, 0.0, 0.2, 0.0, 0.0]),
-        track("hat", "drum", "hat", "drum voice 'hat'", [-4.0, 0.0, 0.1, 0.0, 0.2]),
-        track("tom_hi", "drum", "tom", "drum voice 'tom'", [-3.0, 0.0, 0.1, 0.0, -0.2]),
-        track("tom_lo", "drum", "tom", "drum voice 'tom'", [-3.0, 0.0, 0.1, 0.0, 0.2]),
-        track("bass", "part", "bass", "synth patch 'saw_bass'", [-3.0, 10.8, 0.0, 0.0, 0.0]),
-        track("guitar", "part", "chords", "instrument 'freepats:dist_guitar'", [-5.0, 7.2, 0.15, 0.15, 0.0]),
-        track("piano", "part", "keys", "synth patch 'keys'", [-6.0, 0.0, 0.25, 0.0, 0.1]),
-        track("vocals", "take", "vocal", "a take, recorded", [-2.0, 0.0, 0.3, 0.1, 0.3]),
-        track("lead", "part", "lead", "synth patch 'whistle'", [-5.0, 0.0, 0.2, 0.2, 0.0]),
-        track("pad", "part", "pad", "instrument 'vsco2:strings'", [-8.0, 0.0, 0.4, 0.0, 0.0]),
-        // two tracks muted, to bring back
-        TrackView {
-            muted: true,
-            ..track("organ", "part", "chords", "synth patch 'rock_organ'", [-6.0, 0.0, 0.2, 0.0, 0.0])
-        },
-        TrackView {
-            muted: true,
-            ..track("choir", "part", "fx", "synth patch 'vowel_pad'", [-9.0, 0.0, 0.5, 0.0, 0.0])
-        },
-    ];
-    let names: Vec<String> = tracks.iter().map(|t| t.name.clone()).collect();
-    let section = |name: &str, kind: &str, start_bar: u32, bars: u32| SectionView {
-        name: name.into(),
-        kind: kind.into(),
-        start_bar,
-        bars,
-        layers: names.clone(),
-        ..SectionView::default()
-    };
-    let sections = vec![
-        section("intro", "intro", 0, 8),
-        section("verse", "verse", 8, 16),
-        section("hook", "hook", 24, 16),
-        section("break", "break", 40, 8),
-        section("drop", "drop", 48, 16),
-        section("outro", "outro", 64, 8),
-    ];
-    let done = |id: &str, label: &str, said: &str| Done {
-        id: id.into(),
-        kind: "edit".into(),
-        label: label.into(),
-        said: said.into(),
-        at: 0,
-        can_go_back: true,
-    };
-    State {
-        song: Some(SongView {
-            title: "Night Bus".into(),
-            genre: "house".into(),
-            bpm: 120.0,
-            key: "E minor".into(),
-            bars: 72,
-            seconds: 144.0,
-            tracks,
-            sections,
-            ..SongView::default()
-        }),
-        history: vec![
-            done("6@x", "tempo 124", "bpm 120 to 124, faster"),
-            done("5@x", "add track whistle (lead)", "added the whistle track (lead), playing the synth whistle"),
-            done("4@x", "mix bass: level -3", "bass: mix level db 0 to -3, quieter"),
-            done(
-                "3@x",
-                "add track strings (pad)",
-                "added the strings track (pad), playing the instrument vsco2:strings",
-            ),
-            done("2@x", "new song: Night Bus — house at 120 BPM in A minor (seed 3)", "a new song: Night Bus house"),
-        ],
-        // enough to undo and redo as many as the examples ask
-        can_undo: true,
-        can_redo: true,
-        undo_steps: 12,
-        redo_steps: 5,
-        ..State::default()
-    }
-}
-
-/// why a proposal is not what its example expects, or nothing
-fn wrong(p: Option<&Proposal>, e: &Example) -> Option<String> {
-    let Some(p) = p else { return Some("no proposal".into()) };
-    let r = &p.reading;
-    let number = |k: &str| e.expect.get(k).and_then(Value::as_f64);
-    let text = |k: &str| e.expect.get(k).and_then(Value::as_str);
-    let mut why = Vec::new();
-    if r.kind != Some(e.kind) {
-        why.push(format!("read as {:?}", r.kind));
-    }
-    if let Some(t) = text("track")
-        && r.tracks != [t]
-    {
-        why.push(format!("tracks {:?}", r.tracks));
-    }
-    if let Some(Value::Array(ts)) = e.expect.get("tracks") {
-        let mut want: Vec<&str> = ts.iter().filter_map(Value::as_str).collect();
-        let mut got: Vec<&str> = r.tracks.iter().map(String::as_str).collect();
-        want.sort();
-        got.sort();
-        if want != got {
-            why.push(format!("tracks {got:?}"));
-        }
-    }
-    let near = |a: Option<f64>, b: f64| a.is_some_and(|a| (a - b).abs() < 0.01);
-    if let Some(n) = number("count")
-        && r.count != Some(n as usize)
-    {
-        why.push(format!("count {:?}", r.count));
-    }
-    match (e.expect.get("to"), number("to")) {
-        (Some(Value::String(k)), _) if r.key.as_deref() != Some(k.as_str()) => why.push(format!("key {:?}", r.key)),
-        (_, Some(to)) if !near(r.to, to) => why.push(format!("to {:?}", r.to)),
-        _ => {}
-    }
-    if let Some(by) = number("by")
-        && !near(r.by, by)
-    {
-        why.push(format!("by {:?}", r.by));
-    }
-    let way = text("way").map(|w| if w == "up" { Way::Up } else { Way::Down });
-    if way.is_some() && r.way != way {
-        why.push(format!("way {:?}", r.way));
-    }
-    if let Some(from) = number("from")
-        && !near(r.from, from)
-    {
-        why.push(format!("from {:?}", r.from));
-    }
-    if let Some(s) = text("sound")
-        && r.sound.as_deref() != Some(s)
-    {
-        why.push(format!("sound {:?}", r.sound));
-    }
-    if let Some(a) = text("about")
-        && r.about.as_deref() != Some(a)
-    {
-        why.push(format!("about {:?}", r.about));
-    }
-    match text("side") {
-        Some("left") if !r.pan.is_some_and(|p| p < 0.0) => why.push(format!("pan {:?}", r.pan)),
-        Some("right") if !r.pan.is_some_and(|p| p > 0.0) => why.push(format!("pan {:?}", r.pan)),
-        Some("center") if !near(r.pan, 0.0) => why.push(format!("pan {:?}", r.pan)),
-        _ => {}
-    }
-    (!why.is_empty()).then(|| format!("{} ({})", why.join(", "), p.said))
-}
 
 /// how many of the examples of `set` (or of those the readings learn from) read right, of how many, each one missed
 /// said on stderr
 fn score(state: &State, asker: &Asker, model: Option<&Model>, set: Option<&str>) -> (usize, usize) {
     let mut right = 0;
-    let asks: Vec<Example> = examples().into_iter().filter(|e| e.set.as_deref() == set).collect();
+    let asks: Vec<Example> = every_example().into_iter().filter(|e| e.set.as_deref() == set).collect();
     for e in &asks {
         let proposals = propose(&e.ask, state, asker, model);
         match wrong(proposals.first(), e) {
@@ -205,8 +40,32 @@ fn model() -> Option<Model> {
     })
 }
 
+/// round 13's songs find their tracks by their names and by what they play, as Night Bus finds "the strings" and "the
+/// whistle", so that the round measures the reading and not the song
+#[test]
+fn round_thirteens_songs_find_their_tracks_by_what_they_play() {
+    let asker = Asker::new(None);
+    for (state, ask, want) in [
+        (copper_sun(), "turn the rhodes down", "keys"),
+        (copper_sun(), "mute the sax", "sax"),
+        (copper_sun(), "bring the upright bass up", "bass"),
+        (copper_sun(), "less reverb on the clean guitar", "guitar"),
+        (copper_sun(), "unmute the flute", "flute"),
+        (glass_harbour(), "mute the reese", "reese"),
+        (glass_harbour(), "turn the sub up", "sub"),
+        (glass_harbour(), "solo the breaks", "breaks"),
+        (glass_harbour(), "pan the stabs left", "stabs"),
+        (glass_harbour(), "unmute the arp", "arp"),
+    ] {
+        let p = propose(ask, &state, &asker, None);
+        let got = p.first().map(|p| p.reading.tracks.clone()).unwrap_or_default();
+        assert_eq!(got, [want], "'{ask}' on {}", state.song.as_ref().map_or("?", |s| s.title.as_str()));
+    }
+}
+
 /// the share of each set read right, at least: those the readings learn from, those held out, those written later
 const BY_WORDS: [usize; 3] = [85, 70, 60];
+
 const BY_MEANING: [usize; 3] = [90, 80, 70];
 
 /// how many of each set read right, of how many, said and held to `least` percent
@@ -264,6 +123,40 @@ fn a_request_to_undo_more_than_there_is_undoes_what_there_is_and_none_proposes_n
     // an older ludwie says only whether there is anything to undo
     let older = State { undo_steps: 0, can_undo: true, ..song() };
     assert_eq!(propose("undo the last 3", &older, &asker, None)[0].commands.len(), 3);
+}
+
+#[test]
+fn names_joined_or_whole_keys_written_as_chords_and_times_said_as_people_say_them_are_read() {
+    let (state, asker) = (song(), Asker::new(None));
+    let read = |q: &str| propose(q, &state, &asker, None).into_iter().next().map(|p| p.reading).unwrap_or_default();
+    // a change asked of one track or another, or of tracks joined by a sign, is asked of all of them
+    for q in ["unmute organ + choir", "unmute organ+choir", "unmute the organ or the choir", "unmute organ/choir"] {
+        assert_eq!(read(q).tracks, ["organ", "choir"], "{q}");
+    }
+    // a key as a chord symbol writes it, and a letter with an "m" only where the request is about a key
+    assert_eq!(read("change the key to F#m").key.as_deref(), Some("F# minor"));
+    assert_eq!(read("transpose it to bbm").key.as_deref(), Some("Bb minor"));
+    assert_eq!(read("put it in the key of Ebmaj").key.as_deref(), Some("Eb major"));
+    assert_eq!(read("change the key to am").key.as_deref(), Some("A minor"));
+    // a time with its seconds said bare, and a minute said as "a minute"
+    assert_eq!(read("cut the vocals from 2 minutes 10").from, Some(130.0));
+    assert_eq!(read("cut the vocals from two minutes ten").from, Some(130.0));
+    assert_eq!(read("cut the snare from a minute fifteen").from, Some(75.0));
+    assert_eq!(read("cut the snare from a minute and a half").from, Some(90.0));
+    // a track called by its whole name is that track, not every track a part of the name is a word of
+    let tracks = |q: &str| {
+        let mut t = read(q).tracks;
+        t.sort();
+        t
+    };
+    assert_eq!(tracks("set the delay on the tom_lo to 25%"), ["tom_lo"]);
+    assert_eq!(tracks("remove the pad and the piano from the song"), ["pad", "piano"]);
+    assert_eq!(tracks("turn the pads up"), ["choir", "pad"], "the pads are every pad");
+    // a change named outright that the song is already past (the pad has no delay; the organ is muted) proposes
+    // nothing, not a change of another kind
+    for q in ["less delay on the pad", "mute the organ"] {
+        assert!(propose(q, &state, &asker, None).is_empty(), "{q}");
+    }
 }
 
 #[test]
@@ -332,6 +225,28 @@ fn lesson_song() -> State {
     let mut s = song();
     let song = s.song.as_mut().unwrap();
     song.tracks.insert(5, track("clap", "drum", "clap", "drum voice 'clap'", [0.0; 5]));
+    // the other tracks the lessons name, so that each lesson finds what it names
+    let more = [
+        ("ride", "drum", "ride", "drum voice 'ride'"),
+        ("crash", "drum", "crash", "drum voice 'crash'"),
+        ("shaker", "drum", "shaker", "drum voice 'shaker'"),
+        ("perc", "drum", "perc", "drum voice 'perc'"),
+        ("congas", "drum", "perc", "drum voice 'conga'"),
+        ("rim", "drum", "rim", "drum voice 'rim'"),
+        ("808", "part", "bass", "synth patch '808'"),
+        ("acid", "part", "bass", "synth patch 'acid'"),
+        ("rhodes", "part", "keys", "synth patch 'rhodes'"),
+        ("arp", "part", "arp", "synth patch 'arp'"),
+        ("synth", "part", "lead", "synth patch 'supersaw'"),
+        ("stabs", "part", "chords", "synth patch 'stab'"),
+        ("bells", "part", "lead", "synth patch 'bells'"),
+        ("sax", "part", "lead", "instrument 'sax'"),
+        ("horns", "part", "lead", "instrument 'brass'"),
+        ("riser", "part", "fx", "synth patch 'riser'"),
+    ];
+    for (name, kind, role, sound) in more {
+        song.tracks.push(track(name, kind, role, sound, [0.0; 5]));
+    }
     for t in &mut song.tracks {
         (t.level_db, t.drive_db, t.reverb, t.delay, t.pan, t.muted) = (-1.5, 9.5, 0.33, 0.33, 0.3, false);
     }
@@ -379,140 +294,57 @@ fn every_lesson_said_again_reads_as_the_tool_it_calls() {
             wrong.push(format!("'{}': {:?} says nothing", l.query, call));
             continue;
         };
+        // a question is said again as one `tell` takes for a question (what it answers: below)
+        if call.name == "ask" {
+            if !ludwie_intent::asking(&words) {
+                wrong.push(format!("'{}' said as '{words}': not a question", l.query));
+            }
+            continue;
+        }
         let on = if call.name == "unmute" { &muted } else { &state };
         let read = propose(&words, on, &asker, None).into_iter().next().and_then(|p| p.reading.kind);
-        if read != kind_of(&call.name) {
+        // a swap to a sound the song cannot have proposes nothing, rather than another sound in its place
+        let song = on.song.as_ref().expect("a song");
+        let sound = call.arguments.get("sound").and_then(Value::as_str);
+        let expected = match sound {
+            Some(s) if call.name == "swap_sound" && !ludwie_intent::ask::sound_known(s, song) => None,
+            _ => kind_of(&call.name),
+        };
+        if read != expected {
             wrong.push(format!("'{}' said as '{words}': read as {read:?}", l.query));
         }
     }
     assert!(wrong.is_empty(), "{} of {}: {wrong:#?}", wrong.len(), all.len());
+    assert!(all.iter().any(|l| l.answers.first().is_some_and(|c| c.name == "ask")), "no lesson asks a question");
 }
 
-/// the tracks a reading named, as a person would say them: the drums, the toms, everything but those it left out
-fn said_tracks(names: &[&str], state: &State) -> String {
-    let tracks = &state.song.as_ref().unwrap().tracks;
-    let drums: Vec<&str> = tracks.iter().filter(|t| t.kind == "drum").map(|t| t.name.as_str()).collect();
-    let mut names: Vec<&str> = names.to_vec();
-    names.sort();
-    let mut sorted = drums.clone();
-    sorted.sort();
-    if names == sorted {
-        return "the drums".into();
-    }
-    if names.len() > tracks.len() / 2 {
-        let left: Vec<String> =
-            tracks.iter().filter(|t| !names.contains(&t.name.as_str())).map(|t| format!("the {}", t.name)).collect();
-        return format!("everything except {}", left.join(" and "));
-    }
-    let mut said: Vec<String> = Vec::new();
-    if names.contains(&"tom_hi") && names.contains(&"tom_lo") {
-        said.push("the toms".into());
-        names.retain(|n| !n.starts_with("tom_"));
-    }
-    said.extend(names.iter().map(|n| format!("the {n}")));
-    said.join(" and ")
-}
-
-/// The most the readings can make of a model: every example's call, as a model that read it perfectly would write it,
-/// said again and read on the song, reads as the example expects.
+/// Everything the model can ask about the song, of a track and a section the song has, said again, is answered from it.
 #[test]
-fn a_perfect_models_call_for_every_example_reads_as_the_example_expects() {
+fn every_question_the_model_can_ask_is_answered_from_the_song() {
+    let tools: Value = serde_json::from_str(TOOLS).unwrap();
+    let ask = tools.as_array().unwrap().iter().find(|t| t["name"] == "ask").expect("an ask tool");
+    let abouts = ask["parameters"]["properties"]["about"]["enum"].as_array().unwrap();
     let state = song();
-    let asker = Asker::new(None);
-    let mut missed = Vec::new();
-    for e in examples() {
-        let x = &e.expect;
-        let num = |k: &str| x.get(k).and_then(Value::as_f64);
-        let names: Vec<&str> = match (x.get("track").and_then(Value::as_str), x.get("tracks")) {
-            (Some(t), _) => vec![t],
-            (_, Some(Value::Array(ts))) => ts.iter().filter_map(Value::as_str).collect(),
-            _ => vec![],
-        };
-        let mut a = serde_json::Map::new();
-        if !names.is_empty() {
-            a.insert("tracks".into(), said_tracks(&names, &state).into());
-        }
-        let up = x.get("way").and_then(Value::as_str) == Some("up");
-        let (name, pairs): (&str, Vec<(&str, Value)>) = match e.kind {
-            Kind::Undo => ("undo", vec![("count", num("count").unwrap_or(1.0).into())]),
-            Kind::Redo => ("redo", vec![("count", num("count").unwrap_or(1.0).into())]),
-            Kind::Back => ("go_back", vec![("change", x["about"].clone())]),
-            Kind::Level => (
-                "set_volume",
-                vec![
-                    ("to_db", x.get("to").cloned().unwrap_or(Value::Null)),
-                    ("by_db", x.get("by").cloned().unwrap_or(Value::Null)),
-                    (
-                        "way",
-                        if x.get("way").is_some() {
-                            (if up { "louder" } else { "quieter" }).into()
-                        } else {
-                            Value::Null
-                        },
-                    ),
-                ],
-            ),
-            Kind::Drive | Kind::Reverb | Kind::Delay => (
-                match e.kind {
-                    Kind::Drive => "set_drive",
-                    Kind::Reverb => "set_reverb",
-                    _ => "set_delay",
-                },
-                vec![
-                    ("to_percent", x.get("to").cloned().unwrap_or(Value::Null)),
-                    (
-                        "way",
-                        if x.get("way").is_some() { (if up { "more" } else { "less" }).into() } else { Value::Null },
-                    ),
-                ],
-            ),
-            Kind::Pan => ("pan", vec![("side", x["side"].clone())]),
-            Kind::Tempo => (
-                "set_tempo",
-                vec![
-                    ("bpm", x.get("to").cloned().unwrap_or(Value::Null)),
-                    ("by_bpm", x.get("by").cloned().unwrap_or(Value::Null)),
-                    (
-                        "way",
-                        if x.get("way").is_some() {
-                            (if up { "faster" } else { "slower" }).into()
-                        } else {
-                            Value::Null
-                        },
-                    ),
-                ],
-            ),
-            Kind::Key => ("set_key", vec![("key", x["to"].clone())]),
-            Kind::Swap => ("swap_sound", vec![("sound", x.get("sound").cloned().unwrap_or(Value::Null))]),
-            Kind::Cut => {
-                let s = num("from").unwrap_or(0.0) as u32;
-                ("cut_track", vec![("from", format!("{}:{:02}", s / 60, s % 60).into())])
+    for about in abouts {
+        for section in [None, Some("the drop")] {
+            let mut arguments = serde_json::Map::new();
+            arguments.insert("about".into(), about.clone());
+            arguments.insert("tracks".into(), Value::from("the bass"));
+            if let Some(s) = section {
+                arguments.insert("section".into(), Value::from(s));
             }
-            Kind::Mute => ("mute", vec![]),
-            Kind::Unmute => ("unmute", vec![]),
-            Kind::Solo => ("solo", vec![]),
-            Kind::Remove => ("remove_track", vec![]),
-        };
-        for (k, v) in pairs {
-            if !v.is_null() {
-                a.insert(k.into(), v);
-            }
-        }
-        let call = Call { name: name.into(), arguments: a };
-        let words = said(&call).unwrap_or_default();
-        if let Some(why) = wrong(propose(&words, &state, &asker, None).first(), &e) {
-            missed.push(format!("'{}' said as '{words}': {why}", e.ask));
+            let call = Call { name: "ask".into(), arguments };
+            let words = said(&call).unwrap_or_else(|| panic!("{call:?} says nothing"));
+            let told = ludwie_intent::tell(&words, &state);
+            assert!(!told.is_empty(), "{about} ({section:?}) said as '{words}': no answer");
         }
     }
-    assert!(missed.is_empty(), "{} missed: {missed:#?}", missed.len());
 }
 
-/// The taught model, run as the palette runs it (`needle`), on every example, none of which it was taught on: its
-/// call, said again and read on the song, reads as the example expects. Needs the model (`LUDWIE_NEEDLE_MODEL`, a
-/// `needle3.cact`) and the adapters (`LUDWIE_NEEDLE_ADAPTERS`), and says how the model alone, the readings alone,
-/// and the two together read the examples: the readings first, the model where they read nothing.
+/// An ensemble of one reader writes, request for request, exactly what the reader alone writes (the mean of one
+/// reader's log-probabilities ranks its tokens as its logits do), on the open examples. Needs the model and adapters.
 #[test]
-fn the_taught_model_reads_the_examples_it_was_not_taught() {
+fn an_ensemble_of_one_writes_what_the_model_alone_writes() {
     let file = |var: &str| std::fs::read(std::env::var_os(var)?).ok();
     let (Some(model), Some(adapters)) = (file("LUDWIE_NEEDLE_MODEL"), file("LUDWIE_NEEDLE_ADAPTERS")) else {
         eprintln!("LUDWIE_NEEDLE_MODEL and LUDWIE_NEEDLE_ADAPTERS name no model and adapters: skipped");
@@ -521,123 +353,60 @@ fn the_taught_model_reads_the_examples_it_was_not_taught() {
     let adapters = Adapters::from_safetensors(adapters).unwrap();
     let mut needle = Needle::from_bytes(model, adapters.depth).unwrap();
     needle.adapt(adapters).unwrap();
-    let (state, asker) = (song(), Asker::new(None));
-    let only = std::env::var("LUDWIE_NEEDLE_SET").ok();
-    let all: Vec<Example> = examples().into_iter().filter(|e| only.is_none() || e.set == only).collect();
-    let (mut alone, mut readings, mut together, mut misled) = (0, 0, 0, 0);
-    let (mut refused, mut refused_right, mut misled_unchecked, mut rescued_unchecked) = (0, 0, 0, 0);
-    let started = std::time::Instant::now();
-    for e in &all {
-        let text = needle.complete(&e.ask, TOOLS, 120);
-        let call = teach::read(&e.ask, &text);
-        let read = call.as_ref().and_then(said).map(|w| propose(&w, &state, &asker, None)).unwrap_or_default();
-        let ruled = propose(&e.ask, &state, &asker, None);
-        let (m, r) = (wrong(read.first(), e), wrong(ruled.first(), e));
-        if m.is_some() {
-            eprintln!("'{}': {} <- {text:?}", e.ask, m.as_deref().unwrap_or_default());
-        } else if ruled.is_empty() {
-            eprintln!("'{}': the model alone reads it, as '{}'", e.ask, read[0].said);
-        }
-        if call.is_none()
-            && let Some(unchecked) = unchecked(&text)
-        {
-            refused += 1;
-            let p = said(&unchecked).map(|w| propose(&w, &state, &asker, None)).unwrap_or_default();
-            let right = wrong(p.first(), e).is_none();
-            eprintln!("'{}': refused, {} <- {text:?}", e.ask, if right { "right" } else { "wrong" });
-            refused_right += usize::from(right);
-            misled_unchecked += usize::from(ruled.is_empty() && !p.is_empty() && !right);
-            rescued_unchecked += usize::from(ruled.is_empty() && right);
-        }
-        alone += usize::from(m.is_none());
-        readings += usize::from(r.is_none());
-        together += usize::from(if ruled.is_empty() { m.is_none() } else { r.is_none() });
-        misled += usize::from(ruled.is_empty() && !read.is_empty() && m.is_some());
+    // only the examples lessons may be taught from (no set), so that nothing of a sealed round is printed
+    for ex in examples().iter().filter(|e| e.set.is_none()).take(24) {
+        let alone = needle.complete(&ex.ask, TOOLS, 120);
+        let one = needle.complete_with(&mut [], &ex.ask, TOOLS, 120);
+        assert_eq!(one, alone, "{}", ex.ask);
     }
-    let each = started.elapsed() / all.len() as u32;
-    eprintln!(
-        "of {}: the model alone reads {alone}, the readings {readings}, the readings and the model together {together}, \
-         and the model offers {misled} wrong where the readings offer nothing; its checks refuse {refused} calls, \
-         {refused_right} of them right: without them, together {} and {} wrong; a request in {each:?}",
-        all.len(),
-        together + rescued_unchecked,
-        misled + misled_unchecked,
-    );
-    assert!(together >= readings, "the model makes the readings worse");
 }
 
-/// the first call in a completion, unchecked
-fn unchecked(text: &str) -> Option<Call> {
-    let payload = needle_infer::v3_engine::extract_tool_call(text)?;
-    serde_json::from_str::<Vec<Call>>(&payload).ok()?.into_iter().next()
-}
-
-/// Requests that ask for no change to the song, none of them taught: what the rules read nothing for, the model is
-/// asked about, and it should offer nothing either.
-const NO_CHANGE: &[&str] = &[
-    "what's the weather like",
-    "who wrote this song",
-    "tell me a joke",
-    "is this song any good",
-    "thanks, that's great",
-    "what key is this in",
-    "how loud is the kick right now",
-    "what tempo is it at",
-    "how many tracks are there",
-    "what does reverb actually do",
-    "who are you",
-    "write me some lyrics about rain",
-    "make me a sandwich",
-    "good morning",
-    "the drums sound amazing",
-    "i love this part",
-    "where are my files saved",
-    "what genre is this",
-    "can you hear me",
-    "what time is it",
-    "is the mix balanced",
-    "which track is the loudest",
-    "describe the song to me",
-    "what instruments are playing",
-    "why does it sound so muddy",
-    "show me the mixer",
-    "open the settings",
-    "share this with a friend",
-    "close the window",
-    "help",
-];
-
+/// What `ludwie-tune sure` leans on: the engine's rules let a lesson's own completion through, and stop one they
+/// would not write: a value its tool does not list, reasoning past the reasoning's limit, a completion longer than the
+/// tokens allowed. And where the model itself puts a lesson's every token first, the engine writes that lesson word for
+/// word. Needs the model (`LUDWIE_NEEDLE_MODEL`); the last part the adapters too (`LUDWIE_NEEDLE_ADAPTERS`).
 #[test]
-fn the_taught_model_offers_no_change_for_a_request_that_asks_for_none() {
+fn the_rules_let_a_lessons_own_completion_through_and_stop_what_they_would_not_write() {
     let file = |var: &str| std::fs::read(std::env::var_os(var)?).ok();
-    let (Some(model), Some(adapters)) = (file("LUDWIE_NEEDLE_MODEL"), file("LUDWIE_NEEDLE_ADAPTERS")) else {
-        eprintln!("LUDWIE_NEEDLE_MODEL and LUDWIE_NEEDLE_ADAPTERS name no model and adapters: skipped");
+    let Some(model) = file("LUDWIE_NEEDLE_MODEL") else {
+        eprintln!("LUDWIE_NEEDLE_MODEL names no model: skipped");
+        return;
+    };
+    let rules = Needle::from_bytes(model.clone(), 8).unwrap();
+    let all = lessons(7, 4);
+    let loud =
+        all.iter().find(|l| l.rendered().1.contains("\"way\":\"louder\"")).expect("a lesson that turns a part up");
+    let target = loud.rendered().1;
+    let through = |text: &str, most: usize| rules.lets_through(&loud.query, TOOLS, &rules.tokens(text), most);
+    assert!(through(&target, 120), "the lesson's own completion: {target}");
+    let unlisted = target.replace("\"way\":\"louder\"", "\"way\":\"loudest\"");
+    assert!(!through(&unlisted, 120), "a value its tool does not list: {unlisted}");
+    let rambling = target.replacen("<think>\n", &format!("<think>\n{}", "more ".repeat(60)), 1);
+    assert!(!through(&rambling, 120), "reasoning past its limit: {rambling}");
+    assert!(!through(&target, 12), "longer than the tokens allowed");
+    let Some(adapters) = file("LUDWIE_NEEDLE_ADAPTERS") else {
+        eprintln!("LUDWIE_NEEDLE_ADAPTERS names no adapters: the engine's own writing not checked");
         return;
     };
     let adapters = Adapters::from_safetensors(adapters).unwrap();
     let mut needle = Needle::from_bytes(model, adapters.depth).unwrap();
     needle.adapt(adapters).unwrap();
-    let (state, asker) = (song(), Asker::new(None));
-    let (mut offered, mut unchecked_offered) = (Vec::new(), 0);
-    for ask in NO_CHANGE {
-        if !propose(ask, &state, &asker, None).is_empty() {
-            continue;
-        }
-        let text = needle.complete(ask, TOOLS, 120);
-        let offers = |call: Option<Call>| {
-            call.as_ref().and_then(said).map(|w| propose(&w, &state, &asker, None)).unwrap_or_default()
-        };
-        unchecked_offered += usize::from(!offers(unchecked(&text)).is_empty());
-        if let Some(p) = offers(teach::read(ask, &text)).first() {
-            eprintln!("'{ask}': {} <- {text:?}", p.said);
-            offered.push(*ask);
+    // a lesson the rules let through and the engine writes is written word for word, its turn's end aside
+    let mut checked = 0;
+    for lesson in all.iter().step_by(97).take(40) {
+        let target = lesson.rendered().1;
+        let written = needle.complete(&lesson.query, TOOLS, 120);
+        if format!("{written}<|im_end|>") == target {
+            assert!(through_lesson(&needle, lesson), "the engine wrote it, so the rules let it through: {target}");
+            checked += 1;
         }
     }
-    eprintln!(
-        "of {}: the model offers a change for {}, and would for {unchecked_offered} unchecked",
-        NO_CHANGE.len(),
-        offered.len()
-    );
+    assert!(checked > 0, "no lesson of the forty written word for word");
+}
+
+/// whether the engine's rules let `lesson`'s own completion through
+fn through_lesson(needle: &Needle, lesson: &teach::Lesson) -> bool {
+    needle.lets_through(&lesson.query, TOOLS, &needle.tokens(&lesson.rendered().1), 120)
 }
 
 #[test]
@@ -654,9 +423,48 @@ fn every_example_is_one_kind_the_readings_know_and_says_what_it_expects() {
             "{}",
             e.ask
         );
-        assert!(matches!(e.set.as_deref(), None | Some("held" | "later")), "{}: set {:?}", e.ask, e.set);
+        let known = matches!(
+            e.set.as_deref(),
+            None | Some("held" | "later" | "round6" | "round7" | "round8" | "round9" | "round10")
+        );
+        assert!(known, "{}: set {:?}", e.ask, e.set);
     }
     assert!(all.iter().filter(|e| e.set.is_some()).count() * 4 >= all.len(), "a quarter kept out of the examples");
+}
+
+/// The model first, as the palette reads with a model that clears the bar of design 0014: the changes its call says in
+/// place of the readings' where there are any, and its question answered from the song in place of the rules' answer;
+/// a call that makes nothing of the words leaves what the readings made of them. A model read only where the readings
+/// read nothing is not asked about a request they read, and no model is asked about a word alone.
+#[test]
+fn the_models_reading_comes_first_and_the_readings_stand_where_it_makes_nothing() {
+    let (state, asker) = (song(), Asker::new(None));
+    let finder = ludwie_intent::Finder::new(ludwie_intent::catalogue::ENTRIES, None);
+    let call =
+        |name: &str, args: Value| Call { name: name.into(), arguments: args.as_object().cloned().unwrap_or_default() };
+    let mut a = ludwie_intent::answer("turn the bass down", 8, &state, &finder, &asker, None);
+    assert!(!a.proposed.is_empty() && a.proposed.iter().all(|p| !p.reading.by_model), "the readings read it");
+    assert_eq!(a.for_the_model(false), None);
+    assert_eq!(a.for_the_model(true), Some("turn the bass down"));
+    assert_eq!(ludwie_intent::answer("bass", 8, &state, &finder, &asker, None).for_the_model(true), None);
+    let theirs = a.proposed.clone();
+    // a call naming no track of the song makes nothing of the words: the readings' stand
+    a.take(&call("set_volume", serde_json::json!({"tracks": "theremin", "by_db": -3})), &state, &asker);
+    assert_eq!(a.proposed, theirs);
+    // one that makes a change puts it in their place, marked as the model's
+    a.take(&call("set_volume", serde_json::json!({"tracks": "piano", "by_db": -3})), &state, &asker);
+    assert!(!a.proposed.is_empty() && a.proposed.iter().all(|p| p.reading.by_model), "{:?}", a.proposed);
+    assert_ne!(a.proposed, theirs);
+    // a question: the model's, answered from the song, in place of the rules' answer to the words
+    let mut q = ludwie_intent::answer("what tempo is it at", 8, &state, &finder, &asker, None);
+    let rules = q.told.clone();
+    q.take(&call("ask", serde_json::json!({"about": "key"})), &state, &asker);
+    assert_ne!(q.told, rules);
+    assert!(q.told.first().is_some_and(|t| t.said == "The song is in E minor"), "{:?}", q.told);
+    // and a question it makes nothing of leaves the rules' answer
+    let mut q = ludwie_intent::answer("what tempo is it at", 8, &state, &finder, &asker, None);
+    q.take(&call("ask", serde_json::json!({"about": "the weather"})), &state, &asker);
+    assert_eq!(q.told, rules);
 }
 
 /// Questions about the song, answered from it (`tell`): each with how its answer begins on the song every request is
@@ -759,23 +567,6 @@ fn questions_about_the_song_are_answered_from_it_and_propose_no_change() {
     }
 }
 
-/// Requests typed with a slip ("revreb", "whistel", "louer"), read as the words meant, as the palette reads them
-/// (`ludwie_intent::answer`, `typos`): each reads as the same request typed right would.
-/// A request typed right is read as it was typed: the typo reader finds no slip in any example request, those held out
-/// of the readings and those written after them included, whose words it does not know (it learns those the readings
-/// learn from), so that an English word it has never seen is no slip to it either.
-#[test]
-fn a_request_typed_right_is_read_as_typed_those_never_seen_too() {
-    let state = song();
-    let otherwise: Vec<String> = examples()
-        .iter()
-        .filter_map(|e| {
-            ludwie_intent::typos::meant(&e.ask, state.song.as_ref()).map(|m| format!("'{}' as '{m}'", e.ask))
-        })
-        .collect();
-    assert!(otherwise.is_empty(), "read as other words: {otherwise:?}");
-}
-
 #[test]
 fn a_request_typed_with_a_slip_is_read_as_the_words_meant() {
     let state = song();
@@ -794,4 +585,28 @@ fn a_request_typed_with_a_slip_is_read_as_the_words_meant() {
         assert_eq!(read.as_deref(), Some(right), "'{typed}'");
         assert!(said.is_some() && said == first(right).1, "'{typed}': {said:?}, '{right}': {:?}", first(right).1);
     }
+}
+
+/// Error analysis of the rules alone on messages that ask for no change, from a file (`LUDWIE_RULES_IN`, one JSON
+/// object a line with the message as `para`, as v17's generator writes them; never a sealed round): what the rules
+/// would change for each, into `LUDWIE_RULES_OUT`; nothing without both.
+#[test]
+fn the_rules_on_messages_that_ask_for_no_change_are_written_out() {
+    let (Some(input), Some(output)) = (std::env::var_os("LUDWIE_RULES_IN"), std::env::var_os("LUDWIE_RULES_OUT"))
+    else {
+        return;
+    };
+    let (state, asker) = (song(), Asker::new(None));
+    let mut out = String::new();
+    for line in std::fs::read_to_string(input).unwrap().lines() {
+        let v: Value = serde_json::from_str(line).unwrap_or_default();
+        if v["part"] != "C" {
+            continue;
+        }
+        let Some(ask) = v["para"].as_str() else { continue };
+        let offered: Vec<String> = propose(ask, &state, &asker, None).iter().map(|p| p.said.clone()).collect();
+        let line = serde_json::json!({"q": ask, "kind": v["kind"], "offered": offered});
+        out.push_str(&format!("{line}\n"));
+    }
+    std::fs::write(output, out).unwrap();
 }

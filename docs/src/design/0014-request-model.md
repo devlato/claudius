@@ -55,10 +55,54 @@ should offer nothing. `tests/needle.rs` holds ludwie's step of the model to need
 |---|---|---|---|---|
 | every example | 369 | 362 | 273 | 363 |
 | round 5, written after the readings were tuned | 39 | 32 | 23 | 33 |
+| round 6, written on 15 November 2026 before the model was taught again | 40 | 31 | 22 | 33 |
 
 Where the readings read nothing, the model offered no wrong change for an example, and it offered a change for 2 of
 the 30 requests that ask for none ("share this with a friend" as an undo). Its checks refuse one call in eleven,
 three in four of them wrong, and one of the three changes it would offer for requests that ask none.
+
+## Versions 6 to 8 (16 to 18 November 2026)
+
+What changed in the teaching:
+
+- **The tools** gained `ask`, for questions about the song ("what key is this?", "how loud are the drums?"): 17
+  tools in 858 tokens.
+- **The lessons** come from 2,956 ways of saying requests and questions, written by fifteen writers in two rounds
+  (1,319 for v7, 1,637 more for v8) who saw no round of the evals. Each says a call and the words each argument comes
+  from, and is said again with other tracks, numbers, sounds, slips and frames ("can you", "hey ludwie"). With the
+  template lessons they make 36,550, one in ten held out. A guard test keeps every round's requests out of them.
+- **The teaching** runs the model to all 20 of its layers, at rank 32, four times over the lessons (sixteen of each
+  way), on ludwie's own conversion of Needle 3's checkpoint to four bits (`ludwie-tune quantize`, whose codes are
+  Cactus's but for 27 of 112,558,080). It runs on a CPU (through Accelerate, 3.1 s a step) or a GPU (CUDA on a rented
+  RTX 4090, 0.87 s a step: about two hours and $2 a version). A later version can start from the adapters before it
+  (`--from`) as tools are added, rather than from nothing.
+- **The evals** keep sealed rounds: requests and questions written before a teaching and never read for what it
+  missed, only their scores printed (round 8 and its slips, round 9, the third and fourth rounds of questions and
+  their slips: 270 in all). The open rounds (held, later, rounds 6 and 7, the first two rounds of questions: 409) are
+  read for what the model misses, to write the next lessons.
+
+| version | written ways | sealed rounds, the model alone | open rounds, the model alone |
+|---|---|---|---|
+| v6 | none | 104 of the first 146 (71%) | |
+| v7 | 1,319 | 225 of 270 (83%) | 371 of 409 |
+| v8, seed 7 | 2,956 | 225 (83.3%) | 381 |
+| v8, seed 8 | 2,956 | 229 (84.8%) | 385 |
+| v8, the two seeds' adapters side by side | 2,956 | 231 (85.6%) | 384 |
+
+What it says:
+
+- The two seeds of v8 differ by 4 of the 270 sealed requests in all, and by 8 of 66 on one round: as much as v7 and v8
+  differ. The new phrasings mended the open misses they were written for (later: 33 to 37 of 39) without moving the
+  sealed total. Of the three v8 adapters, the one kept was chosen on the open rounds before its sealed score was read:
+  seed 8.
+- The palette reads the readings first and the model where they read nothing ("the readings, then the model" above).
+  The way agreed for once the model clears its bar is the model first, and the readings where its call fails its
+  checks. The evals count both from v8 on: [MODEL FIRST]
+- What it still misses in the open rounds: an absolute level read as a relative one ("piano at minus 10 db"), tracks
+  taken from stray words, a request turned around ("just let me hear the vocals" as a mute), a sound named and dropped
+  ("a reese sound"), a number word read as a count. Checks that its tracks exist and that "to" or "at" a number of dB
+  sets a level are the next thing to try, measured on the open rounds first.
+- The bar for the palette's first reader stays 90% of the sealed rounds, with next to no wrong changes. [DEPLOYMENT]
 
 ## Consequences
 
@@ -74,5 +118,11 @@ three in four of them wrong, and one of the three changes it would offer for req
   needle3.cact crates/ludwie-intent/data/needle-adapters.safetensors` (`--depth`, `--epochs`, `--each`, `--lr`),
   and ludwie refuses adapters taught with other tools. `ludwie-tune check` compares the trainer's model with the
   app's, logits and decoding.
-- Teaching it on the example requests the readings learn from, as people wrote them, and on more of its layers, are
-  the next things to try, each measured on a round of requests written after it.
+- Taught on more of its layers, the model reads more of the examples but no more of a round written after: taught at
+  a depth of 12 with the same lessons, it read 342 of the 414 examples alone against 295, but 22 of round 6 as
+  before, and offered a wrong change for two examples and one request of round 6 where the readings offer nothing,
+  so the readings and the model together read one fewer of each. It was not kept. Nor was a line of reasoning kept
+  from writing a token twice in a row ("'downdown'", which its check refuses though the call is right): it read none
+  more. Its lessons are templates written beside the examples, and people's requests stray further from them;
+  lessons made from requests as people wrote them, each argument's words found in the request for the line of
+  reasoning, are the next thing to try, measured on a round of requests written after them.

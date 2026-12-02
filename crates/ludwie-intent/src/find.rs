@@ -58,6 +58,51 @@ pub struct Answer {
     pub read_as: Option<String>,
 }
 
+impl Answer {
+    /// The words to ask the request model of: the words as typed, slips and all, which it is taught to read itself;
+    /// for a model read `first` (one that clears the bar of design 0014), every request and question, and otherwise
+    /// only one the readings read nothing of and the rules answer nothing for. None for a word alone, an action's name,
+    /// which the actions find.
+    pub fn for_the_model(&self, first: bool) -> Option<&str> {
+        let q = self.query.trim();
+        let unread = self.proposed.is_empty() && self.told.is_empty();
+        ((first || unread) && q.split_whitespace().count() >= 2).then_some(q)
+    }
+
+    /// What the request model read of the words (`call`), in the answer in place of the readings' and the rules',
+    /// where it makes something of them, as the evals count the model first: the changes the readings read in the
+    /// request the call says again, each marked as the model's, in place of theirs when there are any; and for a
+    /// question (`ask`), what `tell` answers to the question it says again, in place of the rules' answer when there is
+    /// one. A call that makes nothing of the words leaves what the readings and the rules made of them.
+    pub fn take(&mut self, call: &crate::teach::Call, state: &State, asker: &Asker) {
+        let Some(words) = crate::teach::said(call) else { return };
+        let proposed: Vec<Proposal> = propose(&words, state, asker, None)
+            .into_iter()
+            .map(|mut p| {
+                p.reading.by_model = true;
+                p
+            })
+            .collect();
+        if !proposed.is_empty() {
+            self.proposed = proposed;
+        }
+        if call.name == "ask" {
+            let told = tell(&words, state);
+            if !told.is_empty() {
+                self.told = told;
+            }
+        }
+    }
+
+    /// The request model's explicit "no tool" for the words (`teach::says_none`): where it reads first, its decision that
+    /// they ask for no change stands, and what the readings proposed and the rules answered is dropped (measured on a
+    /// sealed round: 81.5% to 82.3% read right, no more wrong changes). The actions found by name stay.
+    pub fn none(&mut self) {
+        self.proposed.clear();
+        self.told.clear();
+    }
+}
+
 /// What `query` finds on the song of `state`, as the palette shows it: at most `limit` of the actions, the changes
 /// made to the song it could go back to before, and what it asks of the song; each of the words it holds with a slip
 /// read as the word meant (`typos::meant`), and the answer says so.
@@ -351,6 +396,34 @@ mod tests {
         assert!(names("zzzz").is_empty());
         assert!(f.find("mix", None, 10).iter().all(|x| x.by == By::Name));
         assert!(!f.by_meaning());
+    }
+
+    /// the model's own "no change" drops what the readings and the rules made of the words, and leaves the actions
+    #[test]
+    fn the_models_no_change_drops_the_readings_and_the_rules_answer() {
+        let mut answer = Answer {
+            query: "i love the bass as it is".into(),
+            found: vec![Found {
+                id: "mixer".into(),
+                name: "Mixer".into(),
+                place: String::new(),
+                keys: String::new(),
+                score: 0.4,
+                by: By::Name,
+            }],
+            proposed: vec![Proposal {
+                said: "Turn the bass up".into(),
+                detail: String::new(),
+                commands: Vec::new(),
+                reading: Default::default(),
+                score: 0.7,
+            }],
+            told: vec![Told { said: "The bass is at -6 dB".into(), detail: String::new() }],
+            ..Default::default()
+        };
+        answer.none();
+        assert!(answer.proposed.is_empty() && answer.told.is_empty());
+        assert_eq!(answer.found.len(), 1, "the actions found by name stay");
     }
 
     #[test]

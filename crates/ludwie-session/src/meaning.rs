@@ -105,9 +105,19 @@ fn load_or_fetch() -> Result<(), String> {
 /// against its size and SHA-256 either way, and a download that is not the file ludwie was checked with deleted.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn cached(source: &ludwie_intent::model::Source) -> Result<Vec<u8>, String> {
+    cached_file(source, *source.files.first().ok_or("no file")?)
+}
+
+/// One file of a model (`entry`: its name, size and SHA-256), as `cached` reads the one file of a model of one, kept
+/// in a folder of the model's own (`<name>/`) when it has more than one.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn cached_file(
+    source: &ludwie_intent::model::Source,
+    (file, size, sha): (&str, u64, &str),
+) -> Result<Vec<u8>, String> {
     use sha2::{Digest, Sha256};
-    let &(file, size, sha) = source.files.first().ok_or("no file")?;
-    let dest = ludwie::config::cache_dir("models").join(file);
+    let dir = ludwie::config::cache_dir("models");
+    let dest = if source.files.len() > 1 { dir.join(source.name).join(file) } else { dir.join(file) };
     let good = |bytes: &[u8]| {
         bytes.len() as u64 == size
             && Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect::<String>() == sha
@@ -117,8 +127,8 @@ pub(crate) fn cached(source: &ludwie_intent::model::Source) -> Result<Vec<u8>, S
     {
         return Ok(b);
     }
-    if let Some(dir) = dest.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
+    if let Some(d) = dest.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("cannot make {}: {e}", d.display()))?;
     }
     ludwie_packs::download_file(&source.url(file), &dest, size, false).map_err(|e| format!("{file}: {e:#}"))?;
     let b = std::fs::read(&dest).map_err(|e| format!("{file}: {e}"))?;
@@ -129,26 +139,33 @@ pub(crate) fn cached(source: &ludwie_intent::model::Source) -> Result<Vec<u8>, S
     Ok(b)
 }
 
-/// What the small model on the device read of a request: what it calls, or that it calls nothing; that it is
-/// reading it still; or that there is no model to read it (it has not downloaded, or this build has none).
+/// What the small model on the device read of a request: what it calls, or that it calls nothing it can read; that it
+/// said outright that the words ask for no change (`teach::says_none`); that it is reading it still; or that there is
+/// no model to read it (it has not downloaded, or this build has none).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Read {
     Done(Option<ludwie_intent::teach::Call>),
+    SaidNone,
     Reading,
     NoModel,
 }
 
-/// Needle 3 with ludwie's adapters (`ludwie_intent::needle`), on a thread of its own: it downloads once (35 MB,
-/// its pinned revision, checked against its hash) into ludwie's cache, then reads the latest request it is asked
-/// about, one at a time, keeping what it read.
+/// The request model on the device, on a thread of its own, with a pool of threads of its own, so that it never takes
+/// the audio's: Needle 3 (`ludwie_intent::needle`, 35 MB). Taught in full (`needle::TAUGHT`, its own container with
+/// adapters of nothing beside it, once it clears the bar of design 0014; or from a folder of a person's own,
+/// `LUDWIE_REQUEST_MODEL`: `needle.cact` and `adapters.safetensors`), it reads every request first; otherwise, the
+/// container Cactus ships with ludwie's adapters reads what the readings read nothing of. It downloads once into
+/// ludwie's cache, each file checked against its size and hash, and reads the latest request it is asked about, one
+/// at a time, keeping what it read. A model taught with other tools than this ludwie's is refused.
 #[cfg(not(target_arch = "wasm32"))]
 mod model {
     use std::collections::HashMap;
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Condvar, Mutex};
 
-    use ludwie_intent::needle::{ADAPTERS, Adapters, DEPTH, NEEDLE3, Needle, fingerprint};
-    use ludwie_intent::teach::{Call, TOOLS, read};
+    use ludwie_intent::needle::{ADAPTERS, Adapters, NEEDLE3, Needle, TAUGHT, fingerprint};
+    use ludwie_intent::teach::{TOOLS, read, says_none};
 
     use super::Read;
 
@@ -159,7 +176,7 @@ mod model {
         /// the latest request asked about, which it reads next, once it is there the first time
         wanted: Option<String>,
         /// what it read, request by request
-        read: HashMap<String, Option<Call>>,
+        read: HashMap<String, Read>,
     }
 
     static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
@@ -167,6 +184,17 @@ mod model {
 
     /// whether the palette has been asked (`fetch_in_background`), without which the model is never downloaded
     pub static ALLOWED: AtomicBool = AtomicBool::new(false);
+
+    /// the folder Needle taught in full is read from when ludwie's own is not downloaded: one a person points to
+    fn own_folder() -> Option<PathBuf> {
+        std::env::var_os("LUDWIE_REQUEST_MODEL").map(PathBuf::from).filter(|d| d.join("needle.cact").is_file())
+    }
+
+    /// Whether the model reads first: Needle taught in full, which clears the bar of design 0014, when it is there or
+    /// can be had.
+    pub fn first() -> bool {
+        own_folder().is_some() || TAUGHT.is_some()
+    }
 
     /// What the model read of `query`, asking it to when it has not; it downloads the first time it is asked.
     pub fn read_of(query: &str) -> Read {
@@ -179,8 +207,8 @@ mod model {
             std::thread::spawn(run);
         }
         let shared = guard.as_mut().expect("just made");
-        if let Some(call) = shared.read.get(query) {
-            return Read::Done(call.clone());
+        if let Some(got) = shared.read.get(query) {
+            return got.clone();
         }
         if shared.gone {
             return Read::NoModel;
@@ -191,79 +219,106 @@ mod model {
     }
 
     fn run() {
-        let mut needle = match load() {
-            Ok(n) => n,
-            Err(why) => {
-                eprintln!("ludwie: requests the readings cannot read stay unread for now: {why}");
-                if let Some(s) = SHARED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
-                    s.gone = true;
-                }
-                return;
-            }
+        // a few threads of its own: on a laptop's cores beside the audio, a request is read in a fraction of a second
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 4);
+        let pool = match rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .thread_name(|i| format!("ludwie-request-model-{i}"))
+            .build()
+        {
+            Ok(p) => p,
+            Err(e) => return gone(&format!("no threads for it: {e}")),
         };
-        // the tools are read once, before the first request is
-        needle.complete("hello", TOOLS, 1);
-        loop {
-            let query = {
-                let mut guard = SHARED.lock().unwrap_or_else(|e| e.into_inner());
-                loop {
-                    // the palette asks again about the request being read until it has been: one read is enough
-                    if let Some(s) = guard.as_mut()
-                        && let Some(q) = s.wanted.take()
-                        && !s.read.contains_key(&q)
-                    {
-                        break q;
-                    }
-                    guard = WAKE.wait(guard).unwrap_or_else(|e| e.into_inner());
-                }
+        pool.install(|| {
+            let mut needle = match load() {
+                Ok(r) => r,
+                Err(why) => return gone(&why),
             };
-            let call = read(&query, &needle.complete(&query, TOOLS, 120));
-            if let Some(s) = SHARED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
-                if s.read.len() > 512 {
-                    s.read.clear();
+            // the tools are read once, before the first request is
+            needle.complete("hello", TOOLS, 1);
+            loop {
+                let query = {
+                    let mut guard = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+                    loop {
+                        // the palette asks again about the request being read until it has been: one read is enough
+                        if let Some(s) = guard.as_mut()
+                            && let Some(q) = s.wanted.take()
+                            && !s.read.contains_key(&q)
+                        {
+                            break q;
+                        }
+                        guard = WAKE.wait(guard).unwrap_or_else(|e| e.into_inner());
+                    }
+                };
+                let text = needle.complete(&query, TOOLS, 120);
+                let got = if says_none(&text) { Read::SaidNone } else { Read::Done(read(&query, &text)) };
+                if let Some(s) = SHARED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                    if s.read.len() > 512 {
+                        s.read.clear();
+                    }
+                    s.read.insert(query, got);
                 }
-                s.read.insert(query, call);
             }
+        });
+    }
+
+    fn gone(why: &str) {
+        eprintln!("ludwie: requests the readings cannot read stay unread for now: {why}");
+        if let Some(s) = SHARED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            s.gone = true;
         }
     }
 
-    /// the model from the cache, or downloaded and kept there, with the adapters
-    fn load() -> Result<Needle, String> {
-        let bytes = super::cached(&NEEDLE3)?;
-        let adapters = Adapters::from_safetensors(ADAPTERS.to_vec())?;
+    /// Needle taught in full from a person's own folder or ludwie's cache (downloaded and kept there), or else the
+    /// container Cactus ships with ludwie's adapters; each at the depth its adapters were taught at.
+    fn load() -> Result<Box<Needle>, String> {
+        let (model, adapters) = if let Some(dir) = own_folder() {
+            let read = |f: &str| std::fs::read(dir.join(f)).map_err(|e| format!("{}: {e}", dir.join(f).display()));
+            (read("needle.cact")?, read("adapters.safetensors")?)
+        } else if let Some(source) = &TAUGHT {
+            let file = |f: &str| {
+                let entry = source.files.iter().find(|e| e.0 == f).ok_or(format!("no {f} in {}", source.repo))?;
+                super::cached_file(source, *entry)
+            };
+            (file("needle.cact")?, file("adapters.safetensors")?)
+        } else {
+            (super::cached(&NEEDLE3)?, ADAPTERS.to_vec())
+        };
+        let adapters = Adapters::from_safetensors(adapters)?;
         if adapters.tools != fingerprint(TOOLS) {
-            return Err("the adapters were taught with other tools".into());
+            return Err("the request model was taught with other tools than this ludwie's".into());
         }
-        let mut needle = Needle::from_bytes(bytes, DEPTH)?;
+        let mut needle = Needle::from_bytes(model, adapters.depth)?;
         needle.adapt(adapters)?;
-        Ok(needle)
+        Ok(Box::new(needle))
     }
 }
 
-/// What the small model read of a request the readings read nothing of, as `answer`'s proposals, each marked as the
-/// model's; or that it is reading it still, for the palette to ask again. A word alone is an action's name, not a
-/// request, and is left to the actions; a question about the song is answered from it (`ludwie_intent::tell`), and
-/// not asked of the model, which would read it as a change.
+/// What the small model read of a request the readings read nothing of and a question the rules answer nothing for:
+/// a change as `answer`'s proposals, each marked as the model's, or a question (`ask`) answered from the song as
+/// `ludwie_intent::tell` answers the question the call says again; that the words ask for no change, which stands
+/// where the model reads first (`Answer::none`: the readings' proposals and the rules' answer go); or that it is
+/// reading still, for the palette to ask again. A word alone is an action's name, not a request, and is left to the
+/// actions.
 pub fn ask_model(answer: &mut ludwie_intent::Answer, state: &ludwie_api::State, asker: &Asker) {
-    // the words as they were read, a word typed with a slip as the word meant
-    let q = answer.read_as.as_deref().unwrap_or(&answer.query).trim().to_string();
-    if !answer.proposed.is_empty() || q.split_whitespace().count() < 2 || ludwie_intent::asking(&q) {
-        return;
-    }
+    let Some(q) = answer.for_the_model(model_first()).map(str::to_string) else { return };
     match model_read(&q) {
-        Read::Done(Some(call)) => {
-            let Some(words) = ludwie_intent::teach::said(&call) else { return };
-            answer.proposed = ludwie_intent::ask::propose(&words, state, asker, None)
-                .into_iter()
-                .map(|mut p| {
-                    p.reading.by_model = true;
-                    p
-                })
-                .collect();
-        }
+        Read::Done(Some(call)) => answer.take(&call, state, asker),
+        // asked only of words the readings and the rules made nothing of, unless it reads first: either way its "no
+        // change" leaves nothing of theirs
+        Read::SaidNone => answer.none(),
         Read::Reading => answer.reading = true,
         Read::Done(None) | Read::NoModel => {}
     }
+}
+
+/// Whether the request model reads every request first (Needle taught in full, which clears the bar of design 0014),
+/// or only those the readings read nothing of (Cactus's container with ludwie's adapters).
+pub fn model_first() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return model::first();
+    #[cfg(target_arch = "wasm32")]
+    false
 }
 
 /// What the small model on the device read of `query`, asking it to when it has not (see `Read`).

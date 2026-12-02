@@ -34,6 +34,8 @@ whistel = "whistel"   # a slip the palette reads as "whistle", in its tests and 
 extend-exclude = [
     # a list of English words, from SCOWL, among them rare forms the checker takes for slips ("knifes", "larges")
     "crates/ludwie-intent/data/english.txt",
+    # the request model's written ways, some typed with a slip on purpose, so that it learns requests typed in a hurry
+    "crates/ludwie-intent/data/ways.jsonl",
     "crates/earshot/data/",
     "crates/earshot/parity/fixtures/",
     # the plain English skill's linter, vendored as it is: word endings in its patterns ("ment") and a flag its own test

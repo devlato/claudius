@@ -16,6 +16,7 @@ pub mod index;
 pub mod model;
 pub mod needle;
 pub mod pieces;
+pub mod rounds;
 pub mod search;
 pub mod spoken;
 pub mod teach;

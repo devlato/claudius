@@ -8,18 +8,15 @@ use std::sync::LazyLock;
 
 use ludwie_api::State;
 
-/// the words of the studio's actions and of the example requests, which the readings know
+/// the words of the studio's actions and of the example requests the readings learn from: not those held out to
+/// measure them (a set), whose words would make the measure read them as known
 static KNOWN: LazyLock<HashSet<String>> = LazyLock::new(|| {
     let mut known = HashSet::new();
     for e in crate::catalogue::ENTRIES {
         known.extend(words(e.name).chain(words(e.words)));
     }
-    for line in crate::ask::ASKS.lines() {
-        if let Ok(example) = serde_json::from_str::<serde_json::Value>(line)
-            && let Some(ask) = example["ask"].as_str()
-        {
-            known.extend(words(ask));
-        }
+    for e in crate::ask::examples().into_iter().filter(|e| e.set.is_none()) {
+        known.extend(words(&e.ask));
     }
     known
 });
