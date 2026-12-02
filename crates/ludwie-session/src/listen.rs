@@ -153,7 +153,8 @@ pub fn song_like(
     seed: u64,
     lib: Option<&dyn Library>,
 ) -> (Blueprint, String) {
-    let bp = analysis::song::to_blueprint(a, g, seed, &Options::default(), lib, name);
+    let mut bp = analysis::song::to_blueprint(a, g, seed, &Options::default(), lib, name);
+    bp.title = titled(&bp.title, name, "", "like");
     let said = format!(
         "a {} song like {name}: at {:.0} BPM in {}, in its form, on its chords",
         g.name.replace('_', " "),
@@ -201,7 +202,7 @@ pub fn remake(
         Remade::Rebuild => Some(ludwie::rebuild::rebuild(&s, g, seed, &opts, with.lib, with.dir)),
         Remade::Skeleton => None,
     };
-    match built {
+    let (mut bp, verb, told) = match built {
         Some(Ok(bp)) => {
             let said: Vec<&String> = bp
                 .lineage
@@ -230,6 +231,28 @@ pub fn remake(
             }
             (bp, "remade", told)
         }
+    };
+    // its own title, then the recording's and what it is of it: "Late Sunrise (Down Under, deep house flip)"
+    let what = match verb {
+        "remixed" => "flip",
+        "rebuilt" => "rebuild",
+        "reworked" => "rework",
+        _ => "remake",
+    };
+    let genre: Vec<String> = g.name.split('+').map(ludwie_api::words::name_in_words).collect();
+    bp.title = titled(&bp.title, src.name, &genre.join(" + "), what);
+    (bp, verb, told)
+}
+
+/// A song's title `own` with the recording it is made from (the file `name`) after it, and what the song is of it: a
+/// genre's flip, rework, rebuild or remake ("Late Sunrise (Down Under, deep house flip)"), or a song "like" it ("Late
+/// Sunrise (like Down Under)").
+fn titled(own: &str, name: &str, genre: &str, what: &str) -> String {
+    let source = ludwie::titles::of_recording(name);
+    match (source.is_empty(), what) {
+        (true, _) => own.to_string(),
+        (false, "like") => format!("{own} (like {source})"),
+        (false, _) => format!("{own} ({source}, {genre} {what})"),
     }
 }
 

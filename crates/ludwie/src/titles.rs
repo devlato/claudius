@@ -1463,9 +1463,111 @@ const BAILE_FUNK: Words = Words {
     english: false,
 };
 
+/// The words in brackets that say how a recording was put online, not what it is called: "(Official HD Video)",
+/// "[Lyrics]", "(320 Kbps)", "(2011 Remaster)". A whole word each, or the start of one ("lyric" for "lyrics").
+const PUT_ONLINE: &[&str] = &[
+    "official",
+    "video",
+    "audio",
+    "lyric",
+    "visuali",
+    "kbps",
+    "hd",
+    "hq",
+    "4k",
+    "1080p",
+    "720p",
+    "remaster",
+    "clip",
+    "mv",
+    "m/v",
+    "explicit",
+    "clean",
+    "high quality",
+    "full song",
+    "letra",
+    "paroles",
+    "videoclip",
+];
+
+/// The title of a recording as the name of its file gives it: without its extension, without what a download or a
+/// video site adds in brackets ("(Official HD Video)", "(320 Kbps)", `PUT_ONLINE`), and without the artist before
+/// " - ": "Men At Work - Down Under (Official HD Video) - (320 Kbps).mp3" is "Down Under". A name with no spaces and
+/// underscores between its words has spaces there.
+pub fn of_recording(name: &str) -> String {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let stem = match file.rsplit_once('.') {
+        Some((s, ext)) if !s.trim().is_empty() && ext.len() <= 5 && ext.chars().all(|c| c.is_ascii_alphanumeric()) => s,
+        _ => file,
+    };
+    let stem = if stem.contains(' ') { stem.to_string() } else { stem.replace('_', " ") };
+    // what is in brackets and says how it was put online goes, with its brackets
+    let mut kept = String::new();
+    let mut rest = stem.as_str();
+    while let Some(open) = rest.find(['(', '[', '{']) {
+        let close = match &rest[open..open + 1] {
+            "(" => ')',
+            "[" => ']',
+            _ => '}',
+        };
+        let Some(len) = rest[open..].find(close) else { break };
+        let inside = rest[open + 1..open + len].to_lowercase();
+        let words: Vec<&str> =
+            inside.split(|c: char| !c.is_alphanumeric() && c != '/').filter(|w| !w.is_empty()).collect();
+        let added = PUT_ONLINE.iter().any(|a| {
+            if a.contains(' ') {
+                inside.contains(a)
+            } else {
+                words.iter().any(|w| w == a || (a.len() >= 5 && w.starts_with(a)))
+            }
+        });
+        kept.push_str(&rest[..open]);
+        if !added {
+            kept.push_str(&rest[open..open + len + 1]);
+        }
+        rest = &rest[open + len + 1..];
+    }
+    kept.push_str(rest);
+    let tidy = |s: &str| -> String {
+        let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+        s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '-' | '–' | '—' | '|' | '_' | '~')).to_string()
+    };
+    let whole = tidy(&kept);
+    // "Artist - Title": the title, after the first dash that has a space on each side
+    let parts: Vec<String> = whole
+        .split(" - ")
+        .flat_map(|p| p.split(" – "))
+        .flat_map(|p| p.split(" — "))
+        .map(tidy)
+        .filter(|p| !p.is_empty())
+        .collect();
+    let title = if parts.len() >= 2 { parts[1..].join(" - ") } else { whole };
+    if title.is_empty() { tidy(&stem) } else { title }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_recording_is_titled_as_its_file_names_it_without_what_was_added_online() {
+        for (file, title) in [
+            ("Men At Work - Down Under (Official HD Video) - (320 Kbps).mp3", "Down Under"),
+            ("/Users/someone/Downloads/Telenova - Fault line.mp3", "Fault line"),
+            ("Depeche Mode - Precious.mp3", "Precious"),
+            ("Alizée J'ai Pas Vingt Ans !.mp3", "Alizée J'ai Pas Vingt Ans !"),
+            ("Artist - Song (Radio Edit) [Lyrics].flac", "Song (Radio Edit)"),
+            ("Song (2011 Remaster).wav", "Song"),
+            ("Song [HQ] (Official Music Video).m4a", "Song"),
+            ("down_under.ogg", "down under"),
+            ("Artist – Title – Live.mp3", "Title - Live"),
+            ("demo:takes/abc.flac", "abc"),
+            ("(Official Video).mp3", "(Official Video)"),
+            ("no extension here", "no extension here"),
+        ] {
+            assert_eq!(of_recording(file), title, "{file}");
+        }
+    }
     use crate::theory::scale::Mode;
 
     /// every title the words can give, as written
