@@ -898,7 +898,7 @@ impl Host {
             }
             Command::QuickFix { target } => {
                 let Some(verdict) = self.verdict.clone() else {
-                    return self.no("no verdict yet: let the song render first");
+                    return self.no("There is no verdict yet. Let the song render first.");
                 };
                 let stale = self.render.as_ref().is_none_or(|r| r.version < self.song_version || r.url == PREVIEW_URL);
                 self.edit_take(|bp| edit::quick_fix(&verdict, bp, target.as_deref(), stale))

@@ -424,16 +424,20 @@ pub fn quick_fix(
     stale: bool,
 ) -> Result<String, String> {
     if stale {
-        return Err("the verdict is of the song before its last change: let it render, then fix what it says".into());
+        return Err("The verdict is of the song before its last change. Let it render, then fix what it says.".into());
+    }
+    if v.fixes.is_empty() {
+        return Err(
+            "The critic found nothing one change fixes: its issues need more than that. Try Improve, or change \
+                    the song yourself."
+                .into(),
+        );
     }
     if let Some(t) = target.filter(|t| !v.fixes.iter().any(|f| f.target == *t)) {
-        let has: Vec<&str> = v.fixes.iter().map(|f| f.target.as_str()).collect();
-        return Err(if has.is_empty() {
-            "the verdict has no quick fixes: its issues need a change of the song (Improve, or edits of your own)"
-                .into()
-        } else {
-            format!("no quick fix for '{t}' (the verdict's quick fixes: {})", has.join(", "))
-        });
+        // each by what it does, in words, where the verdict says (else by where it acts)
+        let has: Vec<&str> =
+            v.fixes.iter().map(|f| if f.label.is_empty() { f.target.as_str() } else { f.label.as_str() }).collect();
+        return Err(format!("That issue has no quick fix ({t}). The ones that have: {}.", has.join("; ")));
     }
     let targets: Vec<&str> =
         v.fixes.iter().map(|f| f.target.as_str()).filter(|t| target.is_none_or(|w| w == *t)).collect();
@@ -1197,15 +1201,16 @@ mod tests {
         assert!(said.starts_with(&format!("quick fix: '{part}' 4.0 dB up")), "{said}");
         assert_eq!(script::mix_of(&mut bp, &part).unwrap().level_db, before + 4.0);
         let err = quick_fix(&v, &mut bp, Some("form"), false).unwrap_err();
-        assert!(err.contains("no quick fix for 'form'") && err.contains("band:presence-"), "{err}");
+        assert!(err.starts_with("That issue has no quick fix (form)") && err.contains("band:presence-"), "{err}");
         let stale = quick_fix(&v, &mut bp, None, true).unwrap_err();
-        assert!(stale.starts_with("the verdict is of the song before its last change"), "{stale}");
+        assert!(stale.starts_with("The verdict is of the song before its last change."), "{stale}");
         let all = quick_fix(&v, &mut bp, None, false).unwrap();
         assert!(all.starts_with("quick fixes:") && all.contains("presence"), "{all}");
         let none = VerdictView { fixes: Vec::new(), ..v };
-        assert!(
-            quick_fix(&none, &mut bp, Some("form"), false).unwrap_err().starts_with("the verdict has no quick fixes")
-        );
+        let err = quick_fix(&none, &mut bp, Some("form"), false).unwrap_err();
+        assert!(err.starts_with("The critic found nothing one change fixes"), "{err}");
+        let err = quick_fix(&none, &mut bp, None, false).unwrap_err();
+        assert!(err.starts_with("The critic found nothing one change fixes"), "{err}");
     }
 
     #[test]

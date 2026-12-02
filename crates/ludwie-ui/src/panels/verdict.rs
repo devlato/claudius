@@ -151,7 +151,8 @@ pub fn show(ui: &mut Ui, cx: &mut Cx) {
     };
     // a fix asked for: of one issue, by its target, or of all of them
     let mut fix: Option<Option<String>> = None;
-    let fix_tip = if stale { "the verdict is of the song before its latest changes: let it render first" } else { "" };
+    let fix_tip =
+        if stale { "The verdict is of the song before your latest changes. Let it render first." } else { "" };
     ui.horizontal(|ui| {
         ui.label(RichText::new(heading).strong().size(13.0).color(TEXT));
         if v.fixes.len() > 1 {
