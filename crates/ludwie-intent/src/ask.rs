@@ -1414,6 +1414,13 @@ fn sign(q: &str, value: f64) -> f64 {
 
 /// a key named in a request: "A minor", "C major", "E flat major", "F sharp minor", "G" (major)
 fn key_named(q: &str) -> Option<String> {
+    let about_key = ["key", "transpose", "scale"].iter().any(|k| q.contains(k));
+    key_named_in(q, false).or_else(|| key_named_in(q, about_key))
+}
+
+/// a key named in a request; a letter and an "m" with no accidental ("am", "em"), which is also a word, only where
+/// `bare` (no other key is named and the request is about a key)
+fn key_named_in(q: &str, bare: bool) -> Option<String> {
     let words: Vec<&str> = q.split(|c: char| !(c.is_alphanumeric() || c == '#')).filter(|w| !w.is_empty()).collect();
     const MODES: &[&str] = &["major", "minor", "dorian", "phrygian", "lydian", "mixolydian", "locrian"];
     for (i, w) in words.iter().enumerate() {
@@ -1432,8 +1439,7 @@ fn key_named(q: &str) -> Option<String> {
             "maj" | "major" => Some("major"),
             _ => continue,
         };
-        // a letter and an "m" with no accidental is a word ("am", "em") unless the request is about a key
-        if accidental.is_none() && written.is_some() && !["key", "transpose", "scale"].iter().any(|k| q.contains(k)) {
+        if accidental.is_none() && written.is_some() && !bare {
             continue;
         }
         // "a" alone is an article unless a mode or an accidental follows
@@ -1514,5 +1520,15 @@ mod tests {
         assert_eq!(values("one hundred twenty eight"), [128.0]);
         assert_eq!(values("a hundred"), [100.0]);
         assert_eq!(values("one twenty"), [1.0, 20.0], "no tempo named: two numbers");
+    }
+
+    #[test]
+    fn a_word_like_am_gives_way_to_the_key_named() {
+        let key = |q: &str| key_named(q);
+        assert_eq!(key("i am changing the key to g major").as_deref(), Some("G major"));
+        assert_eq!(key("am i able to move the key to e flat minor").as_deref(), Some("Eb minor"));
+        assert_eq!(key("transpose to am").as_deref(), Some("A minor"), "a chord symbol alone is still the key");
+        assert_eq!(key("key of f#m").as_deref(), Some("F# minor"));
+        assert_eq!(key("i am happy with it"), None, "no key asked");
     }
 }
