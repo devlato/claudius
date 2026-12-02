@@ -25,6 +25,9 @@ use crate::audio::radio::{Placed, RadioPlayer};
 const AHEAD: f64 = 0.5;
 /// how many songs the radio says it played
 const PLAYED: usize = 12;
+/// how many times a song whose title the listener can still see is written again from another seed: after that it
+/// plays as it is, rather than keep the station waiting
+const RETITLE: usize = 4;
 /// how long the free libraries are asked for recordings before a song built on samples: someone waits for the first
 /// song, and the others are written while the song before them plays
 const FIRST: Duration = Duration::from_secs(20);
@@ -92,11 +95,18 @@ impl Engine {
                 None => (Arc::new(Library::prepared_only()), true),
             };
             host.use_library(lib.clone());
+            // the titles of the songs made last: the one on air, those the radio lists as played, and the next
+            let mut seen: Vec<String> = Vec::new();
             for (n, spec) in asks.into_iter().enumerate() {
                 if online {
                     gather(&lib, &spec, if n == 0 { FIRST } else { LATER });
                 }
-                if says.send(Said::Song(make(&mut host, &lib, &spec))).is_err() {
+                let made = make(&mut host, &lib, &spec, &seen);
+                if let Ok(m) = &made {
+                    seen.insert(0, m.info.title.clone());
+                    seen.truncate(PLAYED + 2);
+                }
+                if says.send(Said::Song(made)).is_err() {
                     return;
                 }
                 if let Some(c) = &ctx {
@@ -136,21 +146,33 @@ fn gather(lib: &Library, spec: &Spec, budget: Duration) {
     }
 }
 
-/// the song `spec` asks for, written and rendered whole, built on samples when its genre is: those `lib` holds
-fn make(host: &mut Host, lib: &Library, spec: &Spec) -> Result<Box<Made>, String> {
-    let reply = host.command(Command::NewSong {
-        genre: spec.genre.clone(),
-        seed: Some(spec.seed),
-        bpm: Some(spec.bpm),
-        key: spec.key.map(|k| k.name()),
-        loops: false,
-        sampled: spec.sampled,
-        sample_search: None,
-        complexity: None,
-    });
-    if !reply.ok {
-        return Err(reply.message);
+/// the song `spec` asks for, written and rendered whole, built on samples when its genre is: those `lib` holds. A song
+/// whose title is one of `seen` (on air, or in what played), in capitals or not, is written again from the next seed
+/// before it is rendered, `RETITLE` times at most, so that two songs the listener can see are never called the same;
+/// its `spec` says the seed it was written from.
+fn make(host: &mut Host, lib: &Library, spec: &Spec, seen: &[String]) -> Result<Box<Made>, String> {
+    let mut spec = spec.clone();
+    for tries in 0..=RETITLE {
+        let reply = host.command(Command::NewSong {
+            genre: spec.genre.clone(),
+            seed: Some(spec.seed),
+            bpm: Some(spec.bpm),
+            key: spec.key.map(|k| k.name()),
+            loops: false,
+            sampled: spec.sampled,
+            sample_search: None,
+            complexity: None,
+        });
+        if !reply.ok {
+            return Err(reply.message);
+        }
+        let title = host.state().song.map(|s| s.title).unwrap_or_default();
+        if tries == RETITLE || !seen.iter().any(|s| s.to_lowercase() == title.to_lowercase()) {
+            break;
+        }
+        spec.seed = spec.seed.wrapping_add(1);
     }
+    let spec = &spec;
     let audio = host.render().ok_or("no song to render")??;
     let song = host.state().song.ok_or("no song")?;
     let bp = host.blueprint().cloned().ok_or("no song")?;
@@ -676,7 +698,7 @@ mod tests {
         host.use_library(lib.clone());
         let spec =
             Spec { genre: "trip_hop".into(), bpm: 90.0, key: None, seed: 7, how: radio::How::Echo, sampled: None };
-        let made = make(&mut host, &lib, &spec).unwrap();
+        let made = make(&mut host, &lib, &spec, &[]).unwrap();
         assert!(made.bp.files().contains(&phrase.path.as_str()), "it plays the phrase: {:?}", made.bp.files());
         let credit = |s: &Sampled| format!("\"{}\" by {}, {}", s.found.title, s.found.creator, s.found.licence_name);
         let listed: Vec<(String, &str)> = made.info.sampled.iter().map(|s| (credit(s), s.role.as_str())).collect();
@@ -690,8 +712,23 @@ mod tests {
         // a song that samples nothing writes no credits of recordings
         let spec =
             Spec { genre: "house".into(), bpm: 124.0, key: None, seed: 3, how: radio::How::Blend, sampled: None };
-        let house = make(&mut host, &lib, &spec).unwrap();
+        let house = make(&mut host, &lib, &spec, &[]).unwrap();
         assert!(house.info.sampled.is_empty(), "{:?}", house.info.sampled);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_song_called_as_one_the_listener_can_still_see_is_written_again_from_another_seed() {
+        let mut host = Host::new(1);
+        let lib = Arc::new(Library::with_prepared(Vec::new()));
+        host.use_library(lib.clone());
+        let spec =
+            Spec { genre: "house".into(), bpm: 124.0, key: None, seed: 3, how: radio::How::Blend, sampled: None };
+        let first = make(&mut host, &lib, &spec, &[]).unwrap();
+        // the same seed would write the same song, title and all
+        let next = make(&mut host, &lib, &spec, std::slice::from_ref(&first.info.title)).unwrap();
+        assert_ne!(next.info.title, first.info.title);
+        assert_ne!(next.spec.seed, spec.seed, "the song says the seed it was written from");
+        assert_eq!((next.spec.genre.as_str(), next.info.bpm.round()), ("house", 124.0), "and is the song asked for");
     }
 }
