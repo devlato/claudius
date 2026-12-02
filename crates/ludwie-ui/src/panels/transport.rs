@@ -1530,11 +1530,18 @@ pub(crate) fn mic_told(v: &View) -> String {
     }
 }
 
+/// What a rebuild is in a browser, which can neither take a recording apart nor hear the notes its parts play
+/// (`rebuild::rebuild` without stems or ears): the genre's parts on its chords, and its drums' habits where its kick is.
+const REBUILD_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recording apart or hear its notes yet. A \
+     rebuild here is a song on its chords: the genre's parts play them, drums fall where its kick is, and its voice \
+     stays out. The desktop app rebuilds each part from the notes it plays.";
+
 /// What to do with a recording, chosen or recorded (`file`, None until there is one: the main button says
 /// `none_yet`), in which genre, and the button that does it.
 fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::pick::Picked>>, none_yet: &str) {
     ui.add_space(8.0);
     ui.label(RichText::new("What to do with it").strong());
+    let demo = cx.server.is_none();
     let f = &mut cx.view.new_song;
     let shown = super::genre_words(&f.genre_name());
     let song = cx.state.song.is_some();
@@ -1557,9 +1564,13 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
         (
             WithRecording::Rebuild,
             format!("Rebuild it on {shown} sounds"),
-            "the song itself, every note of it yours to change: its drums struck as it strikes them, its bass and \
-             the rest as the notes ludwie hears them play, in its own sections, its voice kept on a track of its \
-             own and its melody written out",
+            if demo {
+                REBUILD_IN_A_BROWSER
+            } else {
+                "the song itself, every note of it yours to change: its drums struck as it strikes them, its bass and \
+                 the rest as the notes ludwie hears them play, in its own sections, its voice kept on a track of \
+                 its own and its melody written out"
+            },
             None,
         ),
         (
@@ -1593,6 +1604,12 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
                 ui.add_space(24.0);
                 ui.add(egui::Label::new(small(unavailable.unwrap_or(what))).wrap());
             });
+            if demo && *choice == WithRecording::Rebuild && f.with_recording == *choice {
+                ui.horizontal(|ui| {
+                    ui.add_space(24.0);
+                    ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), super::import::GET_THE_APP);
+                });
+            }
         });
         if f.with_recording == *choice {
             why_not = *unavailable;
