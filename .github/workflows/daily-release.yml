@@ -144,10 +144,12 @@ jobs:
             echo "::error title=daily release::GitHub refused auto-merge for $url five times."
             exit 1
           fi
-          # its checks take about half an hour, and GitHub merges it once `ci ok` passes
+          # its checks take about half an hour, and GitHub merges it once `ci ok` passes; three hours leave room for a
+          # second run of jobs that never got a runner
           state=OPEN
           tried=
-          for _ in $(seq 360); do
+          reruns=0
+          for _ in $(seq 540); do
             sleep 20
             # the runs the PR starts wait for approval, and a waiting run of CI hides the `ci ok` of the one dispatched;
             # GitHub has shown them as completed with the conclusion action_required, and may as waiting
@@ -174,12 +176,33 @@ jobs:
               '[(.statusCheckRollup // [])[] | select(.name == "ci ok" and (.conclusion == "FAILURE" or .conclusion == "CANCELLED" or .conclusion == "TIMED_OUT"))] | length') \
               || failed=0
             if [ "$failed" -gt 0 ]; then
+              # a job that never ran (no runner took it before it was cancelled, so none of its steps started) has no
+              # result: its CI run runs the jobs that did not pass again, twice at most, and the release waits for them.
+              # A job that ran and failed, or was cut off by its time limit, stops the release.
+              run=$(gh run list --workflow ci.yml --branch "$branch" --event workflow_dispatch --limit 1 \
+                --json databaseId --jq '.[0].databaseId // empty') || run=
+              [ -n "$run" ] || { echo "::error title=daily release::ci ok did not pass on $url, so ludwie $VERSION is not released."; exit 1; }
+              status=$(gh run view "$run" --json status --jq .status) || status=
+              # a run of its jobs again in progress: its ci ok is not in yet
+              case $status in queued | in_progress | waiting | pending | requested) continue ;; esac
+              unran=
+              if [ "$reruns" -lt 2 ]; then
+                unran=$(gh run view "$run" --json jobs --jq '[.jobs[] | select(.name != "ci ok" and .conclusion != "success"
+                  and .conclusion != "skipped" and .conclusion != "neutral")]
+                  | if length > 0 and all(.conclusion == "cancelled" and (.steps | length) == 0) then "yes" else "" end') \
+                  || unran=
+              fi
+              if [ "$unran" = yes ] && gh run rerun "$run" --failed; then
+                reruns=$((reruns + 1))
+                echo "::warning title=daily release::a job of $url never got a runner: CI run $run runs its jobs that did not pass again ($reruns of 2)."
+                continue
+              fi
               echo "::error title=daily release::ci ok did not pass on $url, so ludwie $VERSION is not released."
               exit 1
             fi
           done
           if [ "$state" != MERGED ]; then
-            echo "::error title=daily release::$url did not merge within two hours: is main ahead of it, or a review thread open?"
+            echo "::error title=daily release::$url did not merge within three hours: is main ahead of it, or a review thread open?"
             exit 1
           fi
           started=
