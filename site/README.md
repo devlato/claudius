@@ -57,6 +57,9 @@ a comment in `_headers`.
   (1200×630, the preview image for links). `cargo xtask icons` draws the logo, the mark and the icons; `og.png` has
   the logo at (72, 64), at its own size.
 - `_headers` and `_redirects`: what Cloudflare adds to responses and where it redirects, described below.
+- `03c41e1284a55508a997e4a91619b032.txt`: the site's IndexNow key. After each deploy, `site.yml` sends the pages of
+  the sitemap to IndexNow, which passes them on to Bing, Yandex, Seznam and Naver. The file at the site's root, of
+  the key's name and holding it, shows them that the site sent the list. The key is public by design.
 - `wrangler.toml`: the Worker that serves the built site on ludwie.com, and sends ludwie.com and www.ludwie.com
   there (not published itself).
 - `tests/`, `package.json`, `playwright.config.mjs`: the smoke test. None of
