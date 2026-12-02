@@ -186,8 +186,8 @@ class Engine {
       return;
     }
     // how many instruments the engine has: those it starts with, then more as it fetches the rest of the packs once its
-    // first song has rendered
-    if (v.library && Number.isFinite(v.library.instruments)) showInstruments(v.library.instruments);
+    // first song has rendered, and how much of their sound has arrived since
+    if (v.library && Number.isFinite(v.library.instruments)) showInstruments(v.library);
     if (v.state && v.state.genres && v.state.genres.length && !this.genres.length) {
       this.genres = v.state.genres.filter((g) => !LEAVE_OUT.has(g.name));
       this.onReady();
@@ -1063,10 +1063,12 @@ function keepAddress() {
   sayGenres();
 }
 
-/** the instruments the station's songs draw on, `n` of them, on the genres' row: more once the engine has fetched the
- *  rest of the packs, which it does after the first song has rendered */
-function showInstruments(n) {
-  show("instruments", `${n} instruments`);
+/** the instruments the station's songs draw on (`instruments`), on the genres' row: more once the engine has fetched
+ *  the rest of the packs, which it does after the first song has rendered, and while their sound arrives in the
+ *  background, how much of it is here (`ready_mb` of `of_mb`) */
+function showInstruments({ instruments, ready_mb, of_mb }) {
+  const arriving = Number.isFinite(ready_mb) && Number.isFinite(of_mb) && ready_mb < of_mb;
+  show("instruments", arriving ? `${instruments} instruments, ${ready_mb} of ${of_mb} MB of sound here` : `${instruments} instruments`);
 }
 
 /** whether the visitor is on mobile data, as the browser says (Chrome and Edge on Android do; Safari says nothing,

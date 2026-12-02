@@ -1,5 +1,7 @@
 // The radio (/radio/): its page under its own policy, and the station on air, a song mixed into the next. It needs the
 // assembled site (cargo xtask site), whose /studio/ holds the engine the station runs.
+import fs from "node:fs";
+import path from "node:path";
 import { test, expect, chromium } from "@playwright/test";
 import { siteRoot } from "./serve.mjs";
 
@@ -192,6 +194,29 @@ test.describe("the radio", () => {
       await page.locator("#data-no").click();
       await expect(page.locator("#data-ask")).toBeHidden();
       await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 120_000 });
+    } finally {
+      await b.close();
+    }
+  });
+
+  test("goes on fetching the fuller packs' sound in the background while it plays", async ({ baseURL }) => {
+    test.skip(!fs.existsSync(path.join(site.dir, "studio/packs-more/index.json")), "needs cargo xtask site --sounds");
+    test.setTimeout(300_000);
+    const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+    try {
+      const page = await b.newPage({ baseURL });
+      const more = [];
+      page.on("response", (r) => {
+        if (/\/studio\/packs-more\/.+\.ogg$/.test(new URL(r.url()).pathname)) more.push(r.status());
+      });
+      await page.goto("/radio/?soon");
+      await page.locator("#tune").click();
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 180_000 });
+      // once the first song plays, the fuller packs' files arrive without any song asking for them, and the genres'
+      // row says how much of their sound is here
+      await expect.poll(() => more.length, { timeout: 120_000 }).toBeGreaterThan(8);
+      expect(more.every((s) => s === 200), `${more}`).toBe(true);
+      await expect(page.locator("#instruments")).toHaveText(/\d+ instruments(, [\d.]+ of [\d.]+ MB of sound here)?/);
     } finally {
       await b.close();
     }
