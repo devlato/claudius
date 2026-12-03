@@ -103,72 +103,79 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
         .collapsible(false)
         .resizable(false)
         .default_width(480.0)
+        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
-            ui.label(
-                RichText::new("What works, what doesn't, what you wish it did. It goes to the people who make ludwie.")
-                    .color(TEXT_DIM),
-            );
-            ui.add_space(6.0);
-            let field = egui::TextEdit::multiline(&mut f.text)
-                .desired_rows(6)
-                .desired_width(f32::INFINITY)
-                .char_limit(ludwie_api::FEEDBACK_MOST)
-                .hint_text("Say it as you would to a friend");
-            ui.add(field);
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label("Your email, if you'd like an answer");
-                ui.add(
-                    egui::TextEdit::singleline(&mut f.contact)
-                        .char_limit(200)
-                        .hint_text("optional")
-                        .desired_width(220.0),
-                );
-            });
-            let what = match &genre {
-                Some(g) => format!(
-                    "Send ludwie's version, your system and the song's genre ({}) with it",
-                    super::genre_words(g)
-                ),
-                None => "Send ludwie's version and your system with it".to_string(),
-            };
-            let mut with = !f.leave_out;
-            if ui.checkbox(&mut with, what).changed() {
-                f.leave_out = !with;
-            }
-            ui.horizontal(|ui| {
+            crate::widgets::fit(ui, |ui| {
                 ui.label(
-                    RichText::new("Nothing else goes with it: not your song, its files or your name.")
-                        .size(11.5)
-                        .color(TEXT_FAINT),
+                    RichText::new(
+                        "What works, what doesn't, what you wish it did. It goes to the people who make ludwie.",
+                    )
+                    .color(TEXT_DIM),
                 );
-                ui.hyperlink_to(RichText::new("What is kept").size(11.5), PRIVACY);
-            });
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                let ready = !f.text.trim().is_empty() && f.sending.is_none();
-                if widgets::primary(ui, "Send", ready).clicked() {
-                    let details = (!f.leave_out).then_some(genre.as_deref());
-                    f.sending = Some(send(ui.ctx(), &message(&f.text, &f.contact, details, demo)));
-                    f.said = None;
+                ui.add_space(6.0);
+                let field = egui::TextEdit::multiline(&mut f.text)
+                    .desired_rows(6)
+                    .desired_width(f32::INFINITY)
+                    .char_limit(ludwie_api::FEEDBACK_MOST)
+                    .hint_text("Say it as you would to a friend");
+                ui.add(field);
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label("Your email, if you'd like an answer");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut f.contact)
+                            .char_limit(200)
+                            .hint_text("optional")
+                            .desired_width(220.0),
+                    );
+                });
+                let what = match &genre {
+                    Some(g) => format!(
+                        "Send ludwie's version, your system and the song's genre ({}) with it",
+                        super::genre_words(g)
+                    ),
+                    None => "Send ludwie's version and your system with it".to_string(),
+                };
+                let mut with = !f.leave_out;
+                if ui.checkbox(&mut with, what).changed() {
+                    f.leave_out = !with;
                 }
-                if ui.button("Close").clicked() {
-                    f.open = false;
-                }
-                if f.sending.is_some() {
-                    ui.spinner();
-                    ui.label(RichText::new("sending…").color(TEXT_FAINT));
-                }
-                match &f.said {
-                    Some(Ok(())) => {
-                        ui.label(RichText::new("Sent. Thank you.").color(theme::GOOD));
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("Nothing else goes with it: not your song, its files or your name.")
+                            .size(11.5)
+                            .color(TEXT_FAINT),
+                    );
+                    ui.hyperlink_to(RichText::new("What is kept").size(11.5), PRIVACY);
+                });
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    let ready = !f.text.trim().is_empty() && f.sending.is_none();
+                    if widgets::primary(ui, "Send", ready).clicked() {
+                        let details = (!f.leave_out).then_some(genre.as_deref());
+                        f.sending = Some(send(ui.ctx(), &message(&f.text, &f.contact, details, demo)));
+                        f.said = None;
                     }
-                    Some(Err(why)) => {
-                        ui.label(RichText::new(format!("Not sent: {why}. Try again in a moment.")).color(theme::BAD));
+                    if ui.button("Close").clicked() {
+                        f.open = false;
                     }
-                    None => {}
-                }
-            });
+                    if f.sending.is_some() {
+                        ui.spinner();
+                        ui.label(RichText::new("sending…").color(TEXT_FAINT));
+                    }
+                    match &f.said {
+                        Some(Ok(())) => {
+                            ui.label(RichText::new("Sent. Thank you.").color(theme::GOOD));
+                        }
+                        Some(Err(why)) => {
+                            ui.label(
+                                RichText::new(format!("Not sent: {why}. Try again in a moment.")).color(theme::BAD),
+                            );
+                        }
+                        None => {}
+                    }
+                });
+            })
         });
     if !open {
         f.open = false;

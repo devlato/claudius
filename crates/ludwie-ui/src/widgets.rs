@@ -682,6 +682,30 @@ impl Dialog {
     }
 }
 
+/// the room a window's title bar takes above what it holds, in points: its title, its close button and the line under
+/// them
+const TITLE_BAR: f32 = 40.0;
+
+/// What a window of the studio (an `egui::Window` that sizes itself to what it holds) holds: what `add` puts in it, in
+/// a scroll area of its own as tall as the studio's window leaves room for (`fit_height`). What does not fit scrolls
+/// within it, its scroll bar beside it rather than over its right edge, so that in a small window its title, its close
+/// button and its buttons stay in reach, as a dialog's do (`Dialog::show`). egui keeps a window within the studio's, so
+/// a tall one moves up to fit. Called first in the window's `show`, the window given `default_height(f32::INFINITY)`:
+/// egui offers a window's contents no more height than its default (420 points) or what they took the frame before, so
+/// that a scroll area in it would never grow past 420.
+pub fn fit<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let tall = fit_height(ui);
+    ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+    egui::ScrollArea::vertical().id_salt("fit").max_height(tall).auto_shrink([true, true]).show(ui, add).inner
+}
+
+/// how tall what a window holds may be (`fit`), in points: the studio's window less `FIT_MARGIN` above and below, the
+/// window's title bar and its margins
+pub fn fit_height(ui: &Ui) -> f32 {
+    let m = ui.spacing().window_margin;
+    (ui.ctx().content_rect().height() - 2.0 * FIT_MARGIN - TITLE_BAR - m.topf() - m.bottomf()).max(120.0)
+}
+
 /// A dialog's head, as egui draws a window's title bar and the Add a recording mockups draw it: a band across the top of
 /// the dialog in the fill of a window's title, its title in the middle and a close button at its right. For the dialogs
 /// shown as a modal (`dialog`), which egui gives no title bar, so that every window opens alike. Returns whether the close

@@ -97,38 +97,42 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
         .default_width(820.0)
         .pivot(egui::Align2::CENTER_CENTER)
         .default_pos(ctx.content_rect().center())
+        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
-            let palette = shown("Cmd+K or Cmd+P", mac);
-            let said = format!("Every action of the studio is in the command palette too ({palette}), with its key.");
-            ui.label(small(said).color(TEXT_DIM));
-            ui.add_space(6.0);
-            let row = |ui: &mut egui::Ui, keys: &str, what: &str| {
-                ui.label(RichText::new(shown(keys, mac)).monospace().strong().color(TEXT));
-                ui.add(egui::Label::new(RichText::new(what).color(TEXT_DIM)).wrap());
-                ui.end_row();
-            };
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Actions").strong());
-                egui::Grid::new("keys_actions").num_columns(2).spacing([18.0, 4.0]).striped(true).show(
-                    &mut cols[0],
-                    |ui| {
-                        for e in ENTRIES.iter().filter(|e| !e.keys.is_empty()) {
-                            row(ui, e.keys, e.name.trim_end_matches("..."));
-                        }
-                    },
-                );
-                cols[1].label(RichText::new("Moving about").strong());
-                egui::Grid::new("keys_moving").num_columns(2).spacing([18.0, 4.0]).striped(true).show(
-                    &mut cols[1],
-                    |ui| {
-                        for (keys, what) in MOVING {
-                            row(ui, keys, what);
-                        }
-                    },
-                );
-                cols[1].add_space(8.0);
-                cols[1].label(small("The keys work while no field is being typed in.").color(TEXT_FAINT));
-            });
+            crate::widgets::fit(ui, |ui| {
+                let palette = shown("Cmd+K or Cmd+P", mac);
+                let said =
+                    format!("Every action of the studio is in the command palette too ({palette}), with its key.");
+                ui.label(small(said).color(TEXT_DIM));
+                ui.add_space(6.0);
+                let row = |ui: &mut egui::Ui, keys: &str, what: &str| {
+                    ui.label(RichText::new(shown(keys, mac)).monospace().strong().color(TEXT));
+                    ui.add(egui::Label::new(RichText::new(what).color(TEXT_DIM)).wrap());
+                    ui.end_row();
+                };
+                ui.columns(2, |cols| {
+                    cols[0].label(RichText::new("Actions").strong());
+                    egui::Grid::new("keys_actions").num_columns(2).spacing([18.0, 4.0]).striped(true).show(
+                        &mut cols[0],
+                        |ui| {
+                            for e in ENTRIES.iter().filter(|e| !e.keys.is_empty()) {
+                                row(ui, e.keys, e.name.trim_end_matches("..."));
+                            }
+                        },
+                    );
+                    cols[1].label(RichText::new("Moving about").strong());
+                    egui::Grid::new("keys_moving").num_columns(2).spacing([18.0, 4.0]).striped(true).show(
+                        &mut cols[1],
+                        |ui| {
+                            for (keys, what) in MOVING {
+                                row(ui, keys, what);
+                            }
+                        },
+                    );
+                    cols[1].add_space(8.0);
+                    cols[1].label(small("The keys work while no field is being typed in.").color(TEXT_FAINT));
+                });
+            })
         });
     if !open {
         cx.view.keys.open = false;

@@ -578,7 +578,8 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
         .default_width(470.0)
         .pivot(egui::Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 110.0))
-        .show(ctx, |ui| body(ui, cx));
+        .default_height(f32::INFINITY)
+        .show(ctx, |ui| crate::widgets::fit(ui, |ui| body(ui, cx)));
     // a take that is recording finishes first
     if !open && !cx.view.record.recording() {
         cx.view.record.open = false;

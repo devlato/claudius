@@ -1123,208 +1123,216 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
         .collapsible(false)
         .pivot(Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 70.0))
+        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
-            ui.set_width(WIDTH);
-            let im = &mut cx.view.import;
-            let held = im.hit.as_ref().map(|h| h.title.clone()).or_else(|| im.file.as_ref().map(|f| f.name.clone()));
-            let Some(held) = held else {
-                ui.add_space(4.0);
-                ui.label(
-                    "A song or a sound of your own, or one from a free library: ludwie listens to it first, then \
-                     it goes in whole as a track, or as its sung phrases, a passage, chops or a stab.",
-                );
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    let tip = "WAV, MP3, FLAC, AAC, AIFF, Ogg or Opus";
-                    if widgets::primary(ui, "Choose a file...", true).on_hover_text(tip).clicked() {
-                        pick::choose(ui.ctx(), Want::Recording);
-                    }
-                    ui.weak("or drop one on the studio");
-                    if im.fetching.is_some() {
-                        ui.spinner();
-                        ui.weak("fetching it ...");
-                    }
-                });
-                ui.add_space(8.0);
-                library(ui, im, server.as_deref());
-                said(ui, &im.said);
-                return;
-            };
-            recording(ui, im, &held);
-            if im.heard.is_some()
-                && let Some(span) = im.span_next.take()
-            {
-                im.chosen = Some(span);
-            }
-            if im.browse {
-                ui.add_space(6.0);
-                library(ui, im, server.as_deref());
-            }
-            ui.add_space(8.0);
-            if let Some(l) = im.heard.clone() {
-                let marks: Vec<Mark> =
-                    l.phrases.iter().map(|[from, to]| Mark { from: *from, to: *to, number: None, on: false }).collect();
-                let playing = im.span.is_some() || im.looping;
-                let at = im.player.as_ref().filter(|p| playing && !p.is_loading()).map(Player::position);
-                let free = ui.input(|i| i.modifiers.alt);
-                let pick = Pick { chosen: &mut im.chosen, drag: &mut im.drag, free };
-                match timeline(ui, &l, &marks, at, Some(pick)) {
-                    Some(Pressed::Mark(i)) => im.hear_span(ui.ctx(), server.as_deref(), marks[i].from, marks[i].to),
-                    Some(Pressed::Chosen) => im.hear_chosen(ui.ctx(), server.as_deref()),
-                    None => {}
-                }
-                // the span going round follows a change of it, by a drag or by the keys
-                if im.looping
-                    && let (Some(span), Some(player)) = (im.chosen, im.player.as_mut())
-                {
-                    player.set_loop(Some(span));
-                }
-                ui.horizontal(|ui| {
-                    let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
-                    ui.painter().rect(
-                        dot,
-                        2.0,
-                        theme::alpha(ACCENT, 0.3),
-                        Stroke::new(1.0, ACCENT),
-                        egui::StrokeKind::Inside,
-                    );
-                    let words = if l.phrases.is_empty() {
-                        "no phrase sung whole heard in it".to_string()
-                    } else {
-                        "a phrase it sings, cut whole · click a phrase to hear it".to_string()
-                    };
-                    ui.label(RichText::new(words).size(11.5).color(TEXT_FAINT));
-                    if let Some(why) = &im.play_said {
-                        ui.label(RichText::new(format!("could not play it: {why}")).size(11.5).color(theme::BAD));
-                    }
-                });
-                chosen_row(ui, im, &l, server.as_deref());
-            }
-            if sections.is_empty() {
-                ui.add_space(8.0);
-                ui.label("Start a song first: the recording goes into it.");
-                return;
-            }
-            // a take starts with the song's first section, as a vocal, until chosen otherwise, whatever way is shown:
-            // its vocals show no sections, and a scripted run adds it whole without choosing the way
-            if !sections.contains(&im.from) {
-                im.from = sections[0].clone();
-            }
-            if im.role.is_empty() {
-                im.role = "vocal".into();
-            }
-            ui.add_space(10.0);
-            ui.label(RichText::new("How should it go in?").strong());
-            ui.add_space(4.0);
-            // its vocals first where ludwie can take them apart; in a browser, its phrases
-            if !WAYS.iter().any(|w| w.0 == im.how) {
-                im.how = if demo { "phrases" } else { "vocals" };
-            }
-            ways(ui, &mut im.how);
-            ui.add_space(12.0);
-            if im.how == "vocals" {
-                // the song follows the recording: there is no "where" to choose
-                let says = if demo { VOCALS_IN_A_BROWSER } else { VOCALS_DOES };
-                ui.label(RichText::new(says).size(12.0).color(TEXT_DIM));
-                if demo {
-                    ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), GET_THE_APP);
-                }
-                if im.chosen.is_some() {
-                    let words = "Its vocals take its whole voice: your span goes in the other ways.";
-                    ui.label(RichText::new(words).size(11.5).color(TEXT_FAINT));
-                }
-            } else {
-                if demo && im.how == "phrases" {
-                    ui.label(RichText::new(PHRASES_IN_A_BROWSER).size(12.0).color(TEXT_DIM));
-                    ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), GET_THE_APP);
-                    ui.add_space(8.0);
-                }
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("Where and how often").strong());
+            crate::widgets::fit(ui, |ui| {
+                ui.set_width(WIDTH);
+                let im = &mut cx.view.import;
+                let held =
+                    im.hit.as_ref().map(|h| h.title.clone()).or_else(|| im.file.as_ref().map(|f| f.name.clone()));
+                let Some(held) = held else {
+                    ui.add_space(4.0);
                     ui.label(
-                        RichText::new("you can change both in the arrangement later").size(11.5).color(TEXT_FAINT),
+                        "A song or a sound of your own, or one from a free library: ludwie listens to it first, then \
+                     it goes in whole as a track, or as its sung phrases, a passage, chops or a stab.",
                     );
-                });
-                ui.add_space(4.0);
-                placing(ui, im, &sections);
-            }
-            ui.add_space(8.0);
-            ui.separator();
-            ui.horizontal(|ui| {
-                let words = if im.browse { "Hide the free libraries" } else { "Search the free libraries instead..." };
-                if ui.link(RichText::new(words).color(ACCENT)).clicked() {
-                    im.browse = !im.browse;
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // in a browser its voice cannot be taken apart: the button waits for the app
-                    let free = im.sending.is_none() && !(demo && im.how == "vocals");
-                    // a span chosen on the timeline goes in whichever way is chosen, but its vocals
-                    let label = match (im.how, im.chosen.is_some()) {
-                        ("vocals", _) => "Put its vocals in the song",
-                        ("whole", false) => "Add it whole",
-                        ("whole", true) => "Add your span",
-                        ("phrases", false) => "Choose its phrases \u{2192}",
-                        ("phrases", true) => "Sample your span",
-                        ("pieces", false) => "Choose its pieces \u{2192}",
-                        ("pieces", true) => "Choose pieces of your span \u{2192}",
-                        ("passage", false) => "Sample a passage",
-                        ("passage", true) => "Sample your span as a passage",
-                        ("chops", false) => "Chop it",
-                        ("chops", true) => "Chop your span",
-                        (_, false) => "Sample a stab",
-                        (_, true) => "Sample a stab of your span",
-                    };
-                    let go = widgets::primary(ui, label, free).clicked();
-                    cancel = ui.add(egui::Button::new("Cancel").min_size(vec2(0.0, 30.0))).clicked();
-                    // with a ludwie, a library's recording goes by its id, which it downloads once and credits
-                    let by_id = im.hit.as_ref().filter(|_| !demo).map(|h| format!("library:{}", h.id));
-                    let found = im.hit.as_ref().and_then(|h| h.found.clone());
-                    // what a scripted run asked for waits for the span it chose, which waits for the recording to be heard
-                    let asked = free && im.span_next.is_none();
-                    let whole = asked && std::mem::take(&mut im.whole);
-                    let phrases = asked && std::mem::take(&mut im.sample_now);
-                    // its phrases are heard and chosen first, but a span chosen by hand is its phrase
-                    let pick_first = im.how == "pieces" || im.how == "phrases" && im.chosen.is_none();
-                    if whole || go && im.how == "whole" {
-                        add_whole(cx.out, im, by_id.as_deref(), found.clone());
-                    } else if phrases || go && pick_first {
-                        // its phrases alone, or every kind of piece it holds
-                        let kinds: Vec<String> = match im.how {
-                            "pieces" => Vec::new(),
-                            _ => vec!["phrase".into()],
-                        };
-                        im.every_kind = kinds.is_empty();
-                        let span = im.chosen;
-                        match (&by_id, &im.file) {
-                            (Some(path), _) => cx.out.push(Command::SamplePieces {
-                                path: path.clone(),
-                                seed: None,
-                                count: Some(4),
-                                bars: None,
-                                find: None,
-                                kinds,
-                                start: span.map(|s| s.0),
-                                end: span.map(|s| s.1),
-                            }),
-                            (None, Some(file)) => {
-                                im.offer = Some(Offer { file: file.clone(), found: found.clone(), kinds, span })
-                            }
-                            (None, None) => {}
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        let tip = "WAV, MP3, FLAC, AAC, AIFF, Ogg or Opus";
+                        if widgets::primary(ui, "Choose a file...", true).on_hover_text(tip).clicked() {
+                            pick::choose(ui.ctx(), Want::Recording);
                         }
-                        im.sample_afresh(true);
-                    } else if go {
-                        listen = sample(cx.out, im, by_id.as_deref(), found);
+                        ui.weak("or drop one on the studio");
+                        if im.fetching.is_some() {
+                            ui.spinner();
+                            ui.weak("fetching it ...");
+                        }
+                    });
+                    ui.add_space(8.0);
+                    library(ui, im, server.as_deref());
+                    said(ui, &im.said);
+                    return;
+                };
+                recording(ui, im, &held);
+                if im.heard.is_some()
+                    && let Some(span) = im.span_next.take()
+                {
+                    im.chosen = Some(span);
+                }
+                if im.browse {
+                    ui.add_space(6.0);
+                    library(ui, im, server.as_deref());
+                }
+                ui.add_space(8.0);
+                if let Some(l) = im.heard.clone() {
+                    let marks: Vec<Mark> = l
+                        .phrases
+                        .iter()
+                        .map(|[from, to]| Mark { from: *from, to: *to, number: None, on: false })
+                        .collect();
+                    let playing = im.span.is_some() || im.looping;
+                    let at = im.player.as_ref().filter(|p| playing && !p.is_loading()).map(Player::position);
+                    let free = ui.input(|i| i.modifiers.alt);
+                    let pick = Pick { chosen: &mut im.chosen, drag: &mut im.drag, free };
+                    match timeline(ui, &l, &marks, at, Some(pick)) {
+                        Some(Pressed::Mark(i)) => im.hear_span(ui.ctx(), server.as_deref(), marks[i].from, marks[i].to),
+                        Some(Pressed::Chosen) => im.hear_chosen(ui.ctx(), server.as_deref()),
+                        None => {}
                     }
-                });
-            });
-            let im = &cx.view.import;
-            if im.sending.is_some() {
+                    // the span going round follows a change of it, by a drag or by the keys
+                    if im.looping
+                        && let (Some(span), Some(player)) = (im.chosen, im.player.as_mut())
+                    {
+                        player.set_loop(Some(span));
+                    }
+                    ui.horizontal(|ui| {
+                        let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                        ui.painter().rect(
+                            dot,
+                            2.0,
+                            theme::alpha(ACCENT, 0.3),
+                            Stroke::new(1.0, ACCENT),
+                            egui::StrokeKind::Inside,
+                        );
+                        let words = if l.phrases.is_empty() {
+                            "no phrase sung whole heard in it".to_string()
+                        } else {
+                            "a phrase it sings, cut whole · click a phrase to hear it".to_string()
+                        };
+                        ui.label(RichText::new(words).size(11.5).color(TEXT_FAINT));
+                        if let Some(why) = &im.play_said {
+                            ui.label(RichText::new(format!("could not play it: {why}")).size(11.5).color(theme::BAD));
+                        }
+                    });
+                    chosen_row(ui, im, &l, server.as_deref());
+                }
+                if sections.is_empty() {
+                    ui.add_space(8.0);
+                    ui.label("Start a song first: the recording goes into it.");
+                    return;
+                }
+                // a take starts with the song's first section, as a vocal, until chosen otherwise, whatever way is shown:
+                // its vocals show no sections, and a scripted run adds it whole without choosing the way
+                if !sections.contains(&im.from) {
+                    im.from = sections[0].clone();
+                }
+                if im.role.is_empty() {
+                    im.role = "vocal".into();
+                }
+                ui.add_space(10.0);
+                ui.label(RichText::new("How should it go in?").strong());
+                ui.add_space(4.0);
+                // its vocals first where ludwie can take them apart; in a browser, its phrases
+                if !WAYS.iter().any(|w| w.0 == im.how) {
+                    im.how = if demo { "phrases" } else { "vocals" };
+                }
+                ways(ui, &mut im.how);
+                ui.add_space(12.0);
+                if im.how == "vocals" {
+                    // the song follows the recording: there is no "where" to choose
+                    let says = if demo { VOCALS_IN_A_BROWSER } else { VOCALS_DOES };
+                    ui.label(RichText::new(says).size(12.0).color(TEXT_DIM));
+                    if demo {
+                        ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), GET_THE_APP);
+                    }
+                    if im.chosen.is_some() {
+                        let words = "Its vocals take its whole voice: your span goes in the other ways.";
+                        ui.label(RichText::new(words).size(11.5).color(TEXT_FAINT));
+                    }
+                } else {
+                    if demo && im.how == "phrases" {
+                        ui.label(RichText::new(PHRASES_IN_A_BROWSER).size(12.0).color(TEXT_DIM));
+                        ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), GET_THE_APP);
+                        ui.add_space(8.0);
+                    }
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Where and how often").strong());
+                        ui.label(
+                            RichText::new("you can change both in the arrangement later").size(11.5).color(TEXT_FAINT),
+                        );
+                    });
+                    ui.add_space(4.0);
+                    placing(ui, im, &sections);
+                }
+                ui.add_space(8.0);
+                ui.separator();
                 ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.weak("ludwie is at it ...");
+                    let words =
+                        if im.browse { "Hide the free libraries" } else { "Search the free libraries instead..." };
+                    if ui.link(RichText::new(words).color(ACCENT)).clicked() {
+                        im.browse = !im.browse;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // in a browser its voice cannot be taken apart: the button waits for the app
+                        let free = im.sending.is_none() && !(demo && im.how == "vocals");
+                        // a span chosen on the timeline goes in whichever way is chosen, but its vocals
+                        let label = match (im.how, im.chosen.is_some()) {
+                            ("vocals", _) => "Put its vocals in the song",
+                            ("whole", false) => "Add it whole",
+                            ("whole", true) => "Add your span",
+                            ("phrases", false) => "Choose its phrases \u{2192}",
+                            ("phrases", true) => "Sample your span",
+                            ("pieces", false) => "Choose its pieces \u{2192}",
+                            ("pieces", true) => "Choose pieces of your span \u{2192}",
+                            ("passage", false) => "Sample a passage",
+                            ("passage", true) => "Sample your span as a passage",
+                            ("chops", false) => "Chop it",
+                            ("chops", true) => "Chop your span",
+                            (_, false) => "Sample a stab",
+                            (_, true) => "Sample a stab of your span",
+                        };
+                        let go = widgets::primary(ui, label, free).clicked();
+                        cancel = ui.add(egui::Button::new("Cancel").min_size(vec2(0.0, 30.0))).clicked();
+                        // with a ludwie, a library's recording goes by its id, which it downloads once and credits
+                        let by_id = im.hit.as_ref().filter(|_| !demo).map(|h| format!("library:{}", h.id));
+                        let found = im.hit.as_ref().and_then(|h| h.found.clone());
+                        // what a scripted run asked for waits for the span it chose, which waits for the recording to be heard
+                        let asked = free && im.span_next.is_none();
+                        let whole = asked && std::mem::take(&mut im.whole);
+                        let phrases = asked && std::mem::take(&mut im.sample_now);
+                        // its phrases are heard and chosen first, but a span chosen by hand is its phrase
+                        let pick_first = im.how == "pieces" || im.how == "phrases" && im.chosen.is_none();
+                        if whole || go && im.how == "whole" {
+                            add_whole(cx.out, im, by_id.as_deref(), found.clone());
+                        } else if phrases || go && pick_first {
+                            // its phrases alone, or every kind of piece it holds
+                            let kinds: Vec<String> = match im.how {
+                                "pieces" => Vec::new(),
+                                _ => vec!["phrase".into()],
+                            };
+                            im.every_kind = kinds.is_empty();
+                            let span = im.chosen;
+                            match (&by_id, &im.file) {
+                                (Some(path), _) => cx.out.push(Command::SamplePieces {
+                                    path: path.clone(),
+                                    seed: None,
+                                    count: Some(4),
+                                    bars: None,
+                                    find: None,
+                                    kinds,
+                                    start: span.map(|s| s.0),
+                                    end: span.map(|s| s.1),
+                                }),
+                                (None, Some(file)) => {
+                                    im.offer = Some(Offer { file: file.clone(), found: found.clone(), kinds, span })
+                                }
+                                (None, None) => {}
+                            }
+                            im.sample_afresh(true);
+                        } else if go {
+                            listen = sample(cx.out, im, by_id.as_deref(), found);
+                        }
+                    });
                 });
-            }
-            said(ui, &im.said);
+                let im = &cx.view.import;
+                if im.sending.is_some() {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.weak("ludwie is at it ...");
+                    });
+                }
+                said(ui, &im.said);
+            })
         });
     if let Some(l) = listen {
         cx.view.listen = Some(l);
@@ -1564,113 +1572,116 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
         .collapsible(false)
         .pivot(Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 70.0))
+        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
-            ui.set_width(WIDTH);
-            let im = &mut cx.view.import;
-            let Some(offered) = offered else {
-                if im.sample_said.as_ref().is_none_or(|(ok, _)| *ok) {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.weak(match (im.offer_span.is_some(), im.every_kind) {
-                            (true, _) => "the auto-sampler is cutting your span ...",
-                            (false, true) => {
-                                "the auto-sampler is cutting what it holds: its drums, its bass, loops, phrases ..."
-                            }
-                            (false, false) => "the auto-sampler is listening for the phrases it sings best ...",
-                        });
-                    });
-                }
-                said(ui, &im.sample_said);
-                ui.add_space(6.0);
-                cancel = ui.button("Cancel").clicked();
-                return;
-            };
-            if im.choices.0 != offered.seed || im.choices.1.len() != offered.pieces.len() {
-                // the best two phrases, as they were cut, to start with: the phrases come numbered as they come in
-                // the recording, and their scores say which sing best; a piece of another kind is the person's to tick
-                let mut best: Vec<usize> = (0..offered.pieces.len()).filter(|&i| phrase(&offered.pieces[i])).collect();
-                best.sort_by(|a, b| offered.pieces[*b].sung.total_cmp(&offered.pieces[*a].sung));
-                let choices = (0..offered.pieces.len()).map(|i| Choice {
-                    used: best.iter().take(2).any(|b| *b == i),
-                    treated: false,
-                    chopped: false,
-                });
-                im.choices = (offered.seed, choices.collect());
-            }
-            if ui.small_button("\u{2190} back").on_hover_text("the other ways to put it in").clicked() {
-                cancel = true;
-            }
-            ui.add_space(4.0);
-            if let Some(l) = im.offer_heard.clone() {
-                let marks: Vec<Mark> = offered
-                    .pieces
-                    .iter()
-                    .zip(&im.choices.1)
-                    .filter(|(p, _)| p.to > p.from)
-                    .map(|(p, c)| Mark { from: p.from, to: p.to, number: Some(p.id), on: c.used })
-                    .collect();
-                if let Some(Pressed::Mark(i)) = timeline(ui, &l, &marks, None, None) {
-                    let id = marks[i].number;
-                    if let Some(c) = offered.pieces.iter().position(|p| Some(p.id) == id) {
-                        im.choices.1[c].used = !im.choices.1[c].used;
-                    }
-                }
-                ui.add_space(8.0);
-            }
-            let hear_now = im.hear_now.take();
-            let sung = offered.pieces.iter().filter(|p| phrase(p)).count();
-            let others = offered.pieces.len() - sung;
-            if sung > 0 {
-                ui.horizontal(|ui| {
-                    let n = sung;
-                    let words = match (n, im.offer_span.is_some()) {
-                        (_, true) => "The phrase in your span".to_string(),
-                        (1, false) => "1 phrase it sings best".to_string(),
-                        _ => format!("{n} phrases it sings best"),
-                    };
-                    ui.label(RichText::new(words).strong());
-                    ui.label(RichText::new("numbered as they come in the recording").size(11.5).color(TEXT_FAINT));
-                });
-                ui.add_space(4.0);
-            }
-            if sung == 0 && !offered.no_phrase.is_empty() {
-                let why = format!("no phrase to offer: {}", offered.no_phrase);
-                ui.label(RichText::new(why).size(12.0).color(TEXT_FAINT));
-                ui.add_space(4.0);
-            }
-            // the window's other rows take about 360 points; the pieces scroll in what the screen has left
-            let room = (ui.ctx().content_rect().height() - 360.0).max(180.0);
-            // as tall whatever is offered, so that the window keeps its height as the pieces come
-            egui::ScrollArea::vertical().max_height(room).auto_shrink([false, false]).show(ui, |ui| {
-                for (i, p) in offered.pieces.iter().enumerate() {
-                    if i == sung && others > 0 {
+            crate::widgets::fit(ui, |ui| {
+                ui.set_width(WIDTH);
+                let im = &mut cx.view.import;
+                let Some(offered) = offered else {
+                    if im.sample_said.as_ref().is_none_or(|(ok, _)| *ok) {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new("Its drums, bass and loops").strong());
-                            let more = match im.offer_span {
-                                Some(_) => "each kind your span holds, cut there",
-                                None => "the best of each kind it holds, and more where they differ",
-                            };
-                            ui.label(RichText::new(more).size(11.5).color(TEXT_FAINT));
+                            ui.spinner();
+                            ui.weak(match (im.offer_span.is_some(), im.every_kind) {
+                                (true, _) => "the auto-sampler is cutting your span ...",
+                                (false, true) => {
+                                    "the auto-sampler is cutting what it holds: its drums, its bass, loops, phrases ..."
+                                }
+                                (false, false) => "the auto-sampler is listening for the phrases it sings best ...",
+                            });
                         });
-                        ui.add_space(4.0);
                     }
-                    piece(ui, im, p, i, hear_now, server.as_deref());
+                    said(ui, &im.sample_said);
+                    ui.add_space(6.0);
+                    cancel = ui.button("Cancel").clicked();
+                    return;
+                };
+                if im.choices.0 != offered.seed || im.choices.1.len() != offered.pieces.len() {
+                    // the best two phrases, as they were cut, to start with: the phrases come numbered as they come in
+                    // the recording, and their scores say which sing best; a piece of another kind is the person's to tick
+                    let mut best: Vec<usize> =
+                        (0..offered.pieces.len()).filter(|&i| phrase(&offered.pieces[i])).collect();
+                    best.sort_by(|a, b| offered.pieces[*b].sung.total_cmp(&offered.pieces[*a].sung));
+                    let choices = (0..offered.pieces.len()).map(|i| Choice {
+                        used: best.iter().take(2).any(|b| *b == i),
+                        treated: false,
+                        chopped: false,
+                    });
+                    im.choices = (offered.seed, choices.collect());
+                }
+                if ui.small_button("\u{2190} back").on_hover_text("the other ways to put it in").clicked() {
+                    cancel = true;
+                }
+                ui.add_space(4.0);
+                if let Some(l) = im.offer_heard.clone() {
+                    let marks: Vec<Mark> = offered
+                        .pieces
+                        .iter()
+                        .zip(&im.choices.1)
+                        .filter(|(p, _)| p.to > p.from)
+                        .map(|(p, c)| Mark { from: p.from, to: p.to, number: Some(p.id), on: c.used })
+                        .collect();
+                    if let Some(Pressed::Mark(i)) = timeline(ui, &l, &marks, None, None) {
+                        let id = marks[i].number;
+                        if let Some(c) = offered.pieces.iter().position(|p| Some(p.id) == id) {
+                            im.choices.1[c].used = !im.choices.1[c].used;
+                        }
+                    }
+                    ui.add_space(8.0);
+                }
+                let hear_now = im.hear_now.take();
+                let sung = offered.pieces.iter().filter(|p| phrase(p)).count();
+                let others = offered.pieces.len() - sung;
+                if sung > 0 {
+                    ui.horizontal(|ui| {
+                        let n = sung;
+                        let words = match (n, im.offer_span.is_some()) {
+                            (_, true) => "The phrase in your span".to_string(),
+                            (1, false) => "1 phrase it sings best".to_string(),
+                            _ => format!("{n} phrases it sings best"),
+                        };
+                        ui.label(RichText::new(words).strong());
+                        ui.label(RichText::new("numbered as they come in the recording").size(11.5).color(TEXT_FAINT));
+                    });
+                    ui.add_space(4.0);
+                }
+                if sung == 0 && !offered.no_phrase.is_empty() {
+                    let why = format!("no phrase to offer: {}", offered.no_phrase);
+                    ui.label(RichText::new(why).size(12.0).color(TEXT_FAINT));
+                    ui.add_space(4.0);
+                }
+                // the window's other rows take about 360 points; the pieces scroll in what the window may hold besides
+                let room = (crate::widgets::fit_height(ui) - 360.0).max(180.0);
+                // as tall whatever is offered, so that the window keeps its height as the pieces come
+                egui::ScrollArea::vertical().max_height(room).auto_shrink([false, false]).show(ui, |ui| {
+                    for (i, p) in offered.pieces.iter().enumerate() {
+                        if i == sung && others > 0 {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Its drums, bass and loops").strong());
+                                let more = match im.offer_span {
+                                    Some(_) => "each kind your span holds, cut there",
+                                    None => "the best of each kind it holds, and more where they differ",
+                                };
+                                ui.label(RichText::new(more).size(11.5).color(TEXT_FAINT));
+                            });
+                            ui.add_space(4.0);
+                        }
+                        piece(ui, im, p, i, hear_now, server.as_deref());
+                        ui.add_space(6.0);
+                    }
+                });
+                if let Some(why) = &im.play_said {
+                    ui.label(RichText::new(format!("could not play it: {why}")).color(ui.visuals().error_fg_color));
+                }
+                let places = if im.places.is_empty() {
+                    "where each suits".to_string()
+                } else {
+                    format!("in {}", im.places.join(", "))
+                };
+                if sung > 0 {
+                    every_row(ui, &mut im.every, &format!(" · {places}"));
                     ui.add_space(6.0);
                 }
-            });
-            if let Some(why) = &im.play_said {
-                ui.label(RichText::new(format!("could not play it: {why}")).color(ui.visuals().error_fg_color));
-            }
-            let places = if im.places.is_empty() {
-                "where each suits".to_string()
-            } else {
-                format!("in {}", im.places.join(", "))
-            };
-            if sung > 0 {
-                every_row(ui, &mut im.every, &format!(" · {places}"));
-                ui.add_space(6.0);
-            }
-            egui::Frame::new()
+                egui::Frame::new()
                 .fill(theme::alpha(theme::GOOD, 0.1))
                 .stroke(Stroke::new(1.0, theme::alpha(theme::GOOD, 0.45)))
                 .corner_radius(6.0)
@@ -1690,47 +1701,48 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
                     };
                     ui.label(RichText::new(note).size(12.0).color(theme::lit(theme::GOOD, 0.35)));
                 });
-            ui.add_space(6.0);
-            ui.separator();
-            let keep: Vec<ludwie_api::KeptPiece> = offered
-                .pieces
-                .iter()
-                .zip(&im.choices.1)
-                .filter(|(_, c)| c.used)
-                .map(|(p, c)| ludwie_api::KeptPiece { id: p.id, treated: c.treated, chopped: c.chopped })
-                .collect();
-            ui.horizontal(|ui| {
-                let (again, tip) = match others > 0 {
-                    true => {
-                        ("\u{21bb} Another take", "other pieces of each kind among the good ones, other treatments")
-                    }
-                    false => ("\u{21bb} Other phrases", "other phrases among the good ones, other treatments"),
-                };
-                let another = ui.add(egui::Button::new(again).min_size(vec2(0.0, 30.0))).on_hover_text(tip);
-                if another.clicked() {
-                    cx.out.push(Command::RedrawPieces { seed: None });
-                    (im.sample_said, im.awaiting) = (None, true);
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let one = if others > 0 { "piece" } else { "phrase" };
-                    let label = match keep.len() {
-                        0 => "Put them in the song".to_string(),
-                        1 => format!("Put 1 {one} in the song"),
-                        n => format!("Put {n} {one}s in the song"),
+                ui.add_space(6.0);
+                ui.separator();
+                let keep: Vec<ludwie_api::KeptPiece> = offered
+                    .pieces
+                    .iter()
+                    .zip(&im.choices.1)
+                    .filter(|(_, c)| c.used)
+                    .map(|(p, c)| ludwie_api::KeptPiece { id: p.id, treated: c.treated, chopped: c.chopped })
+                    .collect();
+                ui.horizontal(|ui| {
+                    let (again, tip) = match others > 0 {
+                        true => {
+                            ("\u{21bb} Another take", "other pieces of each kind among the good ones, other treatments")
+                        }
+                        false => ("\u{21bb} Other phrases", "other phrases among the good ones, other treatments"),
                     };
-                    let put = widgets::primary(ui, &label, !keep.is_empty())
-                        .on_disabled_hover_text(format!("tick a {one} first"));
-                    if put.clicked() {
-                        let every = im.every.map(str::to_string);
-                        cx.out.push(Command::KeepPieces { keep: keep.clone(), sections: im.places.clone(), every });
-                        im.sample_said = None;
+                    let another = ui.add(egui::Button::new(again).min_size(vec2(0.0, 30.0))).on_hover_text(tip);
+                    if another.clicked() {
+                        cx.out.push(Command::RedrawPieces { seed: None });
+                        (im.sample_said, im.awaiting) = (None, true);
                     }
-                    if ui.add(egui::Button::new("Cancel").min_size(vec2(0.0, 30.0))).clicked() {
-                        cancel = true;
-                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let one = if others > 0 { "piece" } else { "phrase" };
+                        let label = match keep.len() {
+                            0 => "Put them in the song".to_string(),
+                            1 => format!("Put 1 {one} in the song"),
+                            n => format!("Put {n} {one}s in the song"),
+                        };
+                        let put = widgets::primary(ui, &label, !keep.is_empty())
+                            .on_disabled_hover_text(format!("tick a {one} first"));
+                        if put.clicked() {
+                            let every = im.every.map(str::to_string);
+                            cx.out.push(Command::KeepPieces { keep: keep.clone(), sections: im.places.clone(), every });
+                            im.sample_said = None;
+                        }
+                        if ui.add(egui::Button::new("Cancel").min_size(vec2(0.0, 30.0))).clicked() {
+                            cancel = true;
+                        }
+                    });
                 });
-            });
-            said(ui, &im.sample_said);
+                said(ui, &im.sample_said);
+            })
         });
     let im = &mut cx.view.import;
     // kept or closed, the offer goes, and so does the window; back, the window shows the ways again
