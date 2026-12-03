@@ -137,7 +137,8 @@ pub(crate) enum Cmd {
     /// Analyse a song: tempo, key, swing, sections, chords, drum habits, bass style
     Analyze {
         file: PathBuf,
-        /// a genre whose tempo range guides the beat tracker
+        /// the song's own genre: the tempo is heard inside its range, which settles half or double; a song played
+        /// outside it comes out at the tempo in the range its beats fit best, so name the genre it is in
         #[arg(short, long)]
         genre: Option<String>,
         #[arg(long)]
@@ -235,6 +236,7 @@ pub(crate) enum Cmd {
         file: PathBuf,
         #[arg(long, default_value_t = 2)]
         bars: usize,
+        /// the recording's own genre: the tempo is heard inside its range, as `analyze --genre`
         #[arg(short, long)]
         genre: Option<String>,
         /// a description of sounds to find and cut out (repeatable)
