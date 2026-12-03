@@ -374,6 +374,10 @@ pub fn effect_in_words(fx: &str) -> (String, &'static str) {
         "transient" => {
             ("transient shaper", "sharpens or softens the start of each hit, and lengthens or shortens its tail")
         }
+        "amp" => ("guitar amp", "a guitar amplifier: clean, crunch or high gain, with its bass, middle and treble"),
+        "cab" => {
+            ("guitar cabinet", "a 4x12 speaker cabinet as a close mic hears it: what makes a distorted guitar a guitar")
+        }
         "tape" => ("tape", "the wow, flutter, saturation and dulled top of a tape machine"),
         "vinyl" => ("vinyl", "the crackle and hiss of a record"),
         "tape_stop" => ("tape stop", "it slowing to a halt, as a tape machine stopped"),
@@ -430,6 +434,15 @@ pub fn setting_in_words(key: &str) -> (String, &'static str, &'static str) {
         "wow" => ("wow", "", "a slow wavering of the pitch"),
         "flutter" => ("flutter", "", "a fast wavering of the pitch"),
         "lowpass_hz" => ("top cut", "Hz", "the highs the tape dulls"),
+        "gain_db" => {
+            ("gain", "dB", "how hard the amp is driven: 0 clean, 15 crunch, 30 a rhythm guitar's, 40 a lead's")
+        }
+        "bass" => ("bass", "dB", "the amp's low end, around 120 Hz"),
+        "mid" => ("middle", "dB", "the amp's middle, around 650 Hz: cut it for a scooped metal sound"),
+        "treble" => ("treble", "dB", "the amp's highs, from 2.8 kHz"),
+        "presence" => ("presence", "dB", "the amp's top, from 5 kHz: bite"),
+        "level_db" => ("level", "dB", "how loud the amp comes out"),
+        "mic" => ("mic", "", "the mic the cabinet is heard by: an SM57, a C414 or a ribbon"),
         "crackle" => ("crackle", "", ""),
         "hiss_db" => ("hiss", "dB", ""),
         "start" => ("start", "beat", ""),
@@ -472,6 +485,9 @@ pub fn option_in_words(option: &str) -> String {
         "chords" => "the chords' notes",
         "key" => "the key's notes",
         "chromatic" => "every semitone",
+        "sm57" => "SM57 (a dynamic mic, close)",
+        "c414" => "C414 (a condenser, close)",
+        "ribbon" => "ribbon (a little further back)",
         other => return name_in_words(other),
     }
     .to_string()

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use rhai::{Array, Dynamic, Engine, FnPtr, INT, NativeCallContext};
 
+use crate::fx::CabMic;
 use crate::pattern::{CtrlKey, Kind, Node, Pattern, Value, fmt_num, mini, notes, quote};
 use crate::rng::hash_str;
 
@@ -240,4 +241,12 @@ pub(super) fn register_patterns(engine: &mut Engine) {
     num_opt!("hpf", hpf);
     num_opt!("crush", crush);
     num_opt!("distort", drive);
+    num_opt!("amp", amp);
+    engine.register_fn("cab", |p: &mut Pattern, mic: &str| -> R<Pattern> {
+        let known: Vec<&str> = [CabMic::Sm57, CabMic::C414, CabMic::Ribbon].iter().map(|m| m.name()).collect();
+        if !known.contains(&mic) {
+            return fail(format!("cab(\"{mic}\"): no such mic; the cabinet is heard by {}", known.join(", ")));
+        }
+        Ok(opt(p, format!(".cab({})", quote(mic)), |o| o.cab = Some(mic.to_string())))
+    });
 }

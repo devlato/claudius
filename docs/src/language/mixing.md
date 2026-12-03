@@ -164,7 +164,9 @@ run in this order, before the level stage:
 1. `.hpf(hz)`: a highpass filter (resonance 0.1);
 2. `.lpf(hz)` / `.cutoff(hz)`: a lowpass filter (resonance 0.15);
 3. `.crush(bits)`: a bitcrusher, 1 to 24 bits;
-4. `.distort(db)`: tanh saturation with that much drive.
+4. `.distort(db)`: tanh saturation with that much drive;
+5. `.amp(db)`: a guitar amp driven that hard (0 clean, 15 crunch, 30 a rhythm guitar's, 40 a lead's);
+6. `.cab(mic)`: a guitar's 4x12 cabinet, heard by `"sm57"`, `"c414"` or `"ribbon"`.
 
 Because the level stage comes after, saturation and filtering change the tone, not the loudness.
 
@@ -182,8 +184,9 @@ fx("lead", [
 ```
 
 - `fx(track, chain)` replaces a track's whole chain, and `fx("lead", [])` empties it. The chain runs in order, before
-  the level stage, so it changes the tone, not the loudness. A pattern track's `.hpf()`, `.lpf()`, `.crush()` and
-  `.distort()` are the first effects of its chain, and the next `track()` for that name sets them again.
+  the level stage, so it changes the tone, not the loudness. A pattern track's `.hpf()`, `.lpf()`, `.crush()`,
+  `.distort()`, `.amp()` and `.cab()` are the first effects of its chain, and the next `track()` for that name sets them
+  again.
 - `bus(name, chain)` does the same for a bus, `master(#{ fx: chain })` for the master, and
   `send_fx(#{ reverb: effect, delay: effect })` replaces what the sends feed.
 - `mix(track, #{ bus: name })` sends a track to another bus. A bus of a new name, with a chain of its own, groups
@@ -266,6 +269,8 @@ where it is how loud the repeats are on top of the signal.
 | `tremolo`, `auto_pan` | `beats` (one cycle), `depth` | |
 | `gate` | `steps` (a level for each step), `step_beats` (0.25), `depth`, `smooth_ms` (0) | |
 | `transient` | `attack_db`, `sustain_db` | |
+| `amp` | `gain_db` (0 clean, 15 crunch, 30 a rhythm guitar's, 40 a lead's), `bass`, `mid`, `treble`, `presence` (each in dB, 0), `level_db` (0): a guitar amplifier, its input tightened and pushed in the middle, two stages clipping as valves do (4x oversampled), the tone stack after | `gain_db` |
+| `cab` | `mic` (`sm57`, `c414`, `ribbon`), `mix` (1): a guitar's 4x12 cabinet of Celestion V30s as three mics heard it, measured from real recordings ([credits](../credits.md#sounds)) | `mix` |
 | `tape` | `wow`, `flutter`, `drive_db`, `lowpass_hz` | |
 | `vinyl` | `crackle`, `hiss_db` | |
 | `tape_stop`, `reverse` | `start` (a beat), `len` (beats) | |

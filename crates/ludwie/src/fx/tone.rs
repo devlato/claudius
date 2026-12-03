@@ -1,6 +1,7 @@
-//! Tone shaping: gain, EQ, resonant filters with automation, saturation (2x oversampled), bitcrushing, tape, vinyl.
+//! Tone shaping: gain, EQ, resonant filters with automation, saturation (2x oversampled), a guitar amp (4x oversampled)
+//! and its cabinet, bitcrushing, tape, vinyl.
 
-use super::{Ctx, EqBand, SatKind, blend};
+use super::{CabMic, Ctx, EqBand, SatKind, blend};
 use crate::audio::{Stereo, db_to_gain};
 use crate::dsp::env::Param;
 use crate::dsp::filter::{self, Biquad, BiquadKind, FilterMode};
@@ -104,6 +105,106 @@ pub fn saturate(x: &mut Stereo, kind: SatKind, drive_db: &Param, mix: f32, ctx: 
         if kind == SatKind::Tube {
             filter::dc_block(ch, sr);
         }
+    }
+    if let Some(d) = dry {
+        blend(&d, x, mix);
+    }
+}
+
+/// A guitar amplifier, as rock and metal play through one (`Effect::Amp`). The input is high-passed at 90 Hz, so that the
+/// low strings stay tight, and pushed 6 dB around 800 Hz before the gain, as a boost pedal does. Two gain stages clip it
+/// softly, the first unevenly as a valve does, four times oversampled so that the harmonics they make fold back as
+/// nothing; the coupling between them takes off what is under 30 Hz and over 9 kHz, and the power stage what is over 7
+/// kHz. Then the tone stack (`tone`: bass at 120 Hz, middle at 650 Hz, treble at 2.8 kHz and presence at 5 kHz, each a
+/// boost or a cut in dB) and `level_db`. The gain is spread over the two stages, three fifths in the first, and full
+/// scale comes out at full scale whatever the gain, as `saturate`'s does: more gain is more distortion, quieter playing
+/// driven denser, and not a louder guitar.
+pub fn amp(x: &mut Stereo, gain_db: &Param, tone: [f32; 4], level_db: f32, ctx: &Ctx) {
+    let (sr, os) = (ctx.sr, 4.0 * ctx.sr);
+    let gains = ctx.values(gain_db, x.len(), false);
+    // each stage's gain, and what full scale comes out as through both, again only when the gain moves
+    let (mut last, mut g1, mut g2, mut norm) = (f32::NAN, 1.0f64, 1.0f64, 1.0f64);
+    let stage1 = |v: f64, g: f64| (v * g + 0.2).tanh() - 0.2f64.tanh();
+    let level = db_to_gain(level_db);
+    for ch in x.channels_mut() {
+        let mut tight = Biquad::new(BiquadKind::Highpass, 90.0, sr, 0.707, 0.0);
+        let mut push = Biquad::new(BiquadKind::Peak, 800.0, sr, 0.8, 6.0);
+        let mut up = filter::Butter::<4>::new(false, 0.45 * sr, os);
+        let mut down = up;
+        let mut couple_low = Biquad::new(BiquadKind::Highpass, 30.0, os, 0.707, 0.0);
+        let mut couple_high = Biquad::new(BiquadKind::Lowpass, 9000.0, os, 0.707, 0.0);
+        let mut power = Biquad::new(BiquadKind::Lowpass, 7000.0, os, 0.707, 0.0);
+        for (i, v) in ch.iter_mut().enumerate() {
+            let g = gains.at(i);
+            if g != last {
+                last = g;
+                (g1, g2) = (db_to_gain(0.6 * g) as f64, db_to_gain(0.4 * g) as f64);
+                norm = (stage1(1.0, g1) * g2).tanh().abs().max(1e-6);
+            }
+            let input = push.tick(tight.tick(*v));
+            // a sample and three zeros after it, lowpassed, through both stages, lowpassed and the first kept
+            let mut kept = 0.0;
+            for k in 0..4 {
+                let u = up.tick(if k == 0 { 4.0 * input } else { 0.0 }) as f64;
+                let coupled = couple_high.tick(couple_low.tick(stage1(u, g1) as f32)) as f64;
+                let out = down.tick(power.tick(((coupled * g2).tanh() / norm) as f32));
+                if k == 0 {
+                    kept = out;
+                }
+            }
+            *v = kept * level;
+        }
+        filter::dc_block(ch, sr);
+        let [bass, mid, treble, presence] = tone;
+        for (kind, f, db) in [
+            (BiquadKind::Lowshelf, 120.0, bass),
+            (BiquadKind::Peak, 650.0, mid),
+            (BiquadKind::Highshelf, 2800.0, treble),
+            (BiquadKind::Highshelf, 5000.0, presence),
+        ] {
+            if db.abs() > 1e-3 {
+                Biquad::new(kind, f, sr, 0.707, db as f64).process(ch);
+            }
+        }
+    }
+}
+
+/// the cabinet's three responses (`data/cabs/4x12.json`: a 4x12 of Celestion V30s and the valve amp before it, its
+/// controls flat, as an SM57, a C414 and a ribbon heard them, 25 ms each at 48 kHz, unit energy; how they were measured
+/// is in `data/cabs/README.md`)
+fn cabinets() -> &'static std::collections::HashMap<String, Vec<f32>> {
+    static IRS: OnceLock<std::collections::HashMap<String, Vec<f32>>> = OnceLock::new();
+    IRS.get_or_init(|| serde_json::from_str(include_str!("../../data/cabs/4x12.json")).expect("the cabinet responses"))
+}
+
+/// `mic`'s response at `sr`: as measured at 48 kHz, else stretched to `sr` between its samples
+fn cabinet(mic: CabMic, sr: f64) -> Vec<f32> {
+    let ir = &cabinets()[mic.name()];
+    if (sr - 48_000.0).abs() < 1.0 {
+        return ir.clone();
+    }
+    let n = ((ir.len() as f64) * sr / 48_000.0).round() as usize;
+    let scale = (48_000.0 / sr) as f32;
+    (0..n)
+        .map(|i| {
+            let t = i as f64 * 48_000.0 / sr;
+            let (a, f) = (t.floor() as usize, (t - t.floor()) as f32);
+            let at = |j: usize| ir.get(j).copied().unwrap_or(0.0);
+            (at(a) + (at(a + 1) - at(a)) * f) * scale.sqrt()
+        })
+        .collect()
+}
+
+/// A guitar cabinet (`Effect::Cab`): the signal convolved with a 4x12's response as `mic` heard it (`cabinets`), at unit
+/// energy, so that it colours the guitar (the cone's low resonance, its presence, the fall above 6 kHz) rather than
+/// making it louder or quieter.
+pub fn cab(x: &mut Stereo, mic: CabMic, mix: f32, ctx: &Ctx) {
+    let ir = cabinet(mic, ctx.sr);
+    let dry = if mix < 0.999 { Some(x.clone()) } else { None };
+    for ch in x.channels_mut() {
+        let wet = crate::dsp::fft::convolve(ch, &ir);
+        let n = ch.len();
+        ch.copy_from_slice(&wet[..n]);
     }
     if let Some(d) = dry {
         blend(&d, x, mix);

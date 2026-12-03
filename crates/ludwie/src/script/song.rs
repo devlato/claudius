@@ -588,6 +588,14 @@ pub(super) fn pattern_mix(o: &crate::pattern::TrackOpts, labels: &[String], role
     if let Some(d) = o.drive {
         fx.push(Effect::Saturate { kind: SatKind::Tanh, drive_db: d.into(), mix: 1.0.into() });
     }
+    // a guitar's amp, then its cabinet
+    if let Some(g) = o.amp {
+        fx.push(Effect::Amp { gain_db: g.into(), bass: 0.0, mid: 0.0, treble: 0.0, presence: 0.0, level_db: 0.0 });
+    }
+    if let Some(mic) = &o.cab {
+        let mic = serde_json::from_value(serde_json::Value::String(mic.clone())).unwrap_or_default();
+        fx.push(Effect::Cab { mic, mix: 1.0.into() });
+    }
     TrackMix {
         level_db: o.level_db.unwrap_or(0.0),
         pan: o.pan.unwrap_or(0.0),

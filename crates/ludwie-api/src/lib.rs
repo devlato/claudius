@@ -1257,6 +1257,8 @@ pub fn effect_summary(v: &serde_json::Value) -> String {
         "compressor" => vec![with(" dB", "threshold_db"), num("ratio").map(|r| format!("{r}:1"))],
         "limiter" => vec![with(" dB", "ceiling_db")],
         "saturate" => vec![num("kind"), with(" dB", "drive_db")],
+        "amp" => vec![with(" dB gain", "gain_db")],
+        "cab" => vec![num("mic")],
         "bitcrush" => vec![with(" bits", "bits")],
         "reverb" => vec![with(" s", "decay")],
         "delay" => vec![with(" beats", "beats"), with(" feedback", "feedback")],
@@ -1622,6 +1624,8 @@ pub const EFFECT_TEMPLATES: &[(&str, &str)] = &[
     ("auto_pan", r#"{"fx": "auto_pan", "beats": 2, "depth": 0.6}"#),
     ("gate", r#"{"fx": "gate", "steps": [1, 0, 1, 0, 1, 1, 0, 1], "step_beats": 0.25, "depth": 0.8, "smooth_ms": 3}"#),
     ("transient", r#"{"fx": "transient", "attack_db": 4, "sustain_db": -2}"#),
+    ("amp", r#"{"fx": "amp", "gain_db": 30, "bass": 2, "mid": -2, "treble": 1, "presence": 2}"#),
+    ("cab", r#"{"fx": "cab", "mic": "sm57"}"#),
     ("tape", r#"{"fx": "tape", "wow": 0.4, "flutter": 0.25, "drive_db": 3, "lowpass_hz": 12000}"#),
     ("vinyl", r#"{"fx": "vinyl", "crackle": 0.25, "hiss_db": -46}"#),
     (

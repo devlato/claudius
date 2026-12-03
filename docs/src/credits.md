@@ -78,6 +78,10 @@ asks ([their credits](guide/packs.md#credits), [design 0007](design/0007-sample-
 recording from [Freesound, Wikimedia Commons, Openverse, ccMixter or Jamendo](guide/online-samples.md#the-libraries)
 keeps that recording's credit with what plays it ([credits](guide/online-samples.md#where-they-go-and-credits)).
 
+The guitar cabinet's responses (`fx::Cab`, `crates/ludwie/data/cabs/`) were measured from
+[EG-IPT](https://zenodo.org/records/15205644), the Electric Guitar Instrument Playing Techniques dataset (CC BY 4.0),
+which recorded a guitar's direct signal and the mics on its amplifier's 4x12 cabinet at the same moments.
+
 ## Research
 
 What the engine draws on, by the part of it that does. A paper new to the engine goes here in the pull request that

@@ -92,7 +92,7 @@ Methods on patterns:
   `.transpose(-12)` (always semitones)
 - track settings: `.s("808")` (the instrument), `.bank("tr909")`, `.octave(4)`, `.voicing()`, `.arp("updown")`,
   `.root()` (a chord's root: a bass line), `.level(-3) .pan(-0.4) .room(0.3) .delay(0.2) .duck(0.5) .lpf(1200)
-  .hpf(200) .crush(8) .distort(6)`, `.role("lead")`
+  .hpf(200) .crush(8) .distort(6) .amp(30) .cab("sm57")` (a guitar amp and its cabinet), `.role("lead")`
 
 ## Sounds
 

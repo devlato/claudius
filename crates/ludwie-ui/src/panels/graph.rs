@@ -547,6 +547,7 @@ pub(super) fn effect(ui: &mut Ui, cx: &mut Cx, song: &SongView, id: &str, c: &Ch
                         let options: &[&str] = match (name.as_str(), k.as_str()) {
                             ("filter", "mode") => &["lp", "hp", "bp", "notch", "ladder"],
                             ("saturate", "kind") => &["tanh", "tube", "tape", "hard", "fold"],
+                            ("cab", "mic") => &["sm57", "c414", "ribbon"],
                             ("tune", "scale") => &["chords", "key", "chromatic"],
                             _ => &[],
                         };

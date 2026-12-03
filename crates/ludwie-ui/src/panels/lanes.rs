@@ -1522,6 +1522,33 @@ fn picture(ui: &Ui, r: Rect, e: &Value, color: Color32) {
             let x = r.left() + ((t + 60.0) / 60.0).clamp(0.0, 1.0) as f32 * r.width();
             p.line_segment([pos2(x, r.top()), pos2(x, r.bottom())], Stroke::new(1.0, theme::alpha(color, 0.35)));
         }
+        "amp" => {
+            // the stages' clip, as hard as the amp is driven: a valve's uneven curve
+            p.line_segment([r.left_bottom(), r.right_top()], faint);
+            let gain = setting(e, "gain_db", 30.0);
+            let pts = curve(&|u| (0.5 + 0.5 * shaped("tube", gain, (2.0 * u - 1.0) as f64)) as f32);
+            p.add(Shape::line(pts, line));
+        }
+        "cab" => {
+            // a 4x12's response, 20 Hz to 20 kHz across: the cone's low resonance, its presence, the fall above 6 kHz
+            // (a ribbon rounder in the lows and darker on top, a C414 smoother)
+            p.line_segment([pos2(r.left(), r.center().y), pos2(r.right(), r.center().y)], faint);
+            let mic = e.get("mic").and_then(Value::as_str).unwrap_or("sm57").to_string();
+            let (low, top) = match mic.as_str() {
+                "ribbon" => (14.0, 18.0),
+                "c414" => (9.0, 11.0),
+                _ => (8.0, 15.0),
+            };
+            let pts = curve(&|u| {
+                let f = 20.0 * 1000f64.powf(u as f64);
+                let bump = |f0: f64, w: f64, db: f64| db * (-(f / f0).ln().powi(2) / (2.0 * w * w)).exp();
+                let roll = if f > 6000.0 { -40.0 * (f / 6000.0).log2() } else { 0.0 };
+                let cut = if f < 70.0 { -24.0 * (70.0 / f).log2() } else { 0.0 };
+                let db = bump(120.0, 0.6, low) + bump(3200.0, 0.45, top) - bump(500.0, 0.4, 4.0) + roll + cut;
+                0.5 + (db.clamp(-18.0, 18.0) / 36.0) as f32
+            });
+            p.add(Shape::line(pts, line));
+        }
         "saturate" => {
             p.line_segment([r.left_bottom(), r.right_top()], faint);
             let kind = e.get("kind").and_then(Value::as_str).unwrap_or("tanh").to_string();
