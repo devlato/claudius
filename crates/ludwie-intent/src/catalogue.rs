@@ -50,6 +50,13 @@ pub const ENTRIES: &[Entry] = &[
     e("open", "Open a song...", "load a file, a blueprint, a script, a project", "toolbar", "Cmd+O"),
     e("save", "Save or download", "download, export, keep the song as a file, wav mp3 flac audio", "toolbar", "Cmd+S"),
     e(
+        "save_as",
+        "Save as...",
+        "save a copy elsewhere, under another name, in another folder",
+        "toolbar",
+        "Shift+Cmd+S",
+    ),
+    e(
         "render",
         "Render",
         "listen to the latest version, judge it, how good is it, rate it, the verdict and its score out of 100, what \

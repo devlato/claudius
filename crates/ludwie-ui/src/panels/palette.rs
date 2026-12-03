@@ -324,6 +324,8 @@ pub(crate) enum Run {
     Example,
     Open,
     Save,
+    /// Save As: where and by what name the project is kept, in the app (design 0026)
+    SaveAs,
     Play,
     ToStart,
     Stop,
@@ -394,6 +396,8 @@ pub(crate) struct Now {
     pub packs: bool,
     /// the chat has something in it: an assistant listening, messages, or assistants ludwie can start there
     pub chat: bool,
+    /// a song can be saved under another name and folder: in the app, whose ludwie runs on this computer
+    pub saves_as: bool,
 }
 
 impl Now {
@@ -414,6 +418,7 @@ impl Now {
             phone: cx.server.is_some() || cfg!(target_arch = "wasm32"),
             packs: cx.sounds.is_some_and(|l| l.packs.iter().any(|p| p.default && p.wanted())) && !downloading,
             chat: chat_works(st),
+            saves_as: cx.server.is_some() && !cfg!(target_arch = "wasm32"),
         }
     }
 }
@@ -454,6 +459,7 @@ pub(crate) fn works(run: &Run, now: &Now) -> bool {
         Run::Phone => now.phone,
         Run::Packs => now.packs,
         Run::Chat => now.chat,
+        Run::SaveAs => now.song && now.saves_as,
         Run::Loop
         | Run::Save
         | Run::Render
@@ -523,6 +529,7 @@ pub(crate) fn run_of(id: &str) -> Option<Run> {
         "example" => Run::Example,
         "open" => Run::Open,
         "save" => Run::Save,
+        "save_as" => Run::SaveAs,
         "render" => Run::Render,
         "record" => Run::Record,
         "add_recording" => Run::AddRecording,
@@ -766,6 +773,7 @@ pub(crate) fn act(ctx: &egui::Context, cx: &mut Cx, run: Run) -> Option<Asked> {
         }
         Run::Open => return Some(Asked::Open),
         Run::Save => super::transport::ask_download(cx.state, cx.view, cx.out, cx.server.is_none(), cx.now, None),
+        Run::SaveAs => super::transport::save_as(cx),
         // as Space does: a take recording ends, and the song plays only once it has its audio
         Run::Play if cx.view.record.recording() => cx.view.record.stop = true,
         Run::Play if cx.player.is_playing() => cx.player.pause(),
@@ -836,6 +844,7 @@ mod tests {
         phone: true,
         packs: false,
         chat: false,
+        saves_as: true,
     };
 
     #[test]

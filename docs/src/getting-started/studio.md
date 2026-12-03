@@ -232,6 +232,10 @@ another seed is another take of it. Assistants do the same with `change_genre`, 
 downloads it: the demo (where it is **Download**) as a FLAC file, lossless at about half a WAV's size, and a ludwie
 as an MP3, which also saves the song's folder on the computer ludwie runs on. In the app it saves the folder, under
 `~/Music/ludwie`, and shows it. When the song changed since its last render, the download waits for the new render.
+The song's folder is its project ([design 0026](../design/0026-projects.md)): while the song has changes the folder
+does not have yet, a dot follows its title in the top bar and comes first in the window's title (`• Glass Garden —
+ludwie`), and saving takes it away. **Save as...** (Shift+Cmd+S, in the app) asks where to keep the project and by
+what name, and saves it in the folder named, which is the song's project from then on.
 The **Export** menu downloads the song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis
 ([Exporting](../guide/export.md)), and renders each track on its own as a WAV (stems): the app asks where to save the
 file, and a browser downloads it. In the demo it offers WAV,
@@ -524,6 +528,7 @@ shortcuts**), and every action is in the command palette, with its key. Cmd is C
 | L | loop the song or the selected section |
 | N | a new song |
 | Cmd+O, Cmd+S | open a song; save it (download it in the demo) |
+| Shift+Cmd+S | save the project as another, under a name and in a folder you choose (in the app) |
 | R | record a take |
 | I | add a recording, or sample one |
 | T | add a track |

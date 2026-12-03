@@ -312,7 +312,7 @@ impl App {
         let bp = compose::generate(&g, seed, &opts, Some(lib.as_ref() as &dyn compose::Library));
         let msg =
             format!("new song: {} — {} at {:.0} BPM in {} (seed {seed})", bp.title, bp.genre, bp.bpm, bp.key.name());
-        self.lock().folder = None;
+        self.unfiled();
         self.commit_song(Some(bp), msg);
     }
 

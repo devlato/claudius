@@ -63,6 +63,30 @@ pub fn saved() -> Vec<Result<String, String>> {
     std::mem::take(&mut *SAVED.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
+/// the place Save As chose for the project, until the studio takes it (`placed`)
+#[cfg(not(target_arch = "wasm32"))]
+static PLACED: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// Save As: the system's dialog asks where to keep the project and by what name, starting from `name` (the song's
+/// title), as a sheet on the studio's window waited for on a thread of its own, as `deliver`'s is. The folder it names
+/// arrives through `placed`; ludwie makes it as it saves the song there.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn choose_place(name: &str) {
+    let dialog = rfd::AsyncFileDialog::new().set_title("Save the project as").set_file_name(name).save_file();
+    std::thread::spawn(move || {
+        if let Some(file) = pollster::block_on(dialog) {
+            *PLACED.lock().unwrap_or_else(|e| e.into_inner()) = Some(file.path().to_path_buf());
+            crate::pick::repaint();
+        }
+    });
+}
+
+/// the folder Save As chose since the studio last asked, if it chose one
+#[cfg(not(target_arch = "wasm32"))]
+pub fn placed() -> Option<std::path::PathBuf> {
+    PLACED.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 #[cfg(target_arch = "wasm32")]
 fn download(name: &str, mime: &str, bytes: &[u8]) -> Result<(), String> {
     use wasm_bindgen::JsCast;

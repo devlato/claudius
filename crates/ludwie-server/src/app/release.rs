@@ -46,12 +46,22 @@ impl Prepared {
     }
 }
 
-/// the open song lives in `dir` now (it was saved there): its release stays as it is
+/// the open song lives in `dir` now (it was saved there, as it is now): its release stays as it is
 pub(super) fn moved(s: &mut Session, dir: PathBuf) {
     if let Some(p) = s.release.as_mut() {
         p.song.2 = Some(dir.clone());
     }
     s.folder = Some(dir);
+    s.saved = Some(s.song_version);
+}
+
+impl super::App {
+    /// the open song is a new one, in no folder yet: Save puts it in one of its own
+    pub(super) fn unfiled(&self) {
+        let mut s = self.lock();
+        s.folder = None;
+        s.saved = None;
+    }
 }
 
 /// where Save puts a song that has no folder yet
