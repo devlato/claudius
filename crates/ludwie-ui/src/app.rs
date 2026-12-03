@@ -1589,7 +1589,19 @@ impl eframe::App for Studio {
         // Save As chose where the project goes: ludwie saves it there, and it is the project from then on
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(dir) = crate::keep::placed() {
-            self.out.push(Command::Save { path: Some(dir.display().to_string()), stems: false });
+            // a project is a folder: a file the dialog let the person replace is still a file there, and ludwie does not
+            // delete it, so it says so rather than fail to save
+            if dir.is_file() {
+                let name =
+                    dir.file_name().map_or_else(|| dir.display().to_string(), |n| n.to_string_lossy().into_owned());
+                self.toast(
+                    format!("“{name}” is a file, not a project folder: Save As again with another name"),
+                    false,
+                    now,
+                );
+            } else {
+                self.out.push(Command::Save { path: Some(dir.display().to_string()), stems: false });
+            }
         }
         self.deliver(now);
         self.finish_update(ctx, now);

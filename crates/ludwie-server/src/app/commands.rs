@@ -1188,7 +1188,10 @@ impl App {
                 return ok(format!("{}; its folder stays at {}: {e}", r.message, from.display()), r.version);
             }
             self.update(|s| {
+                // the folder moved, but the song in it is not saved until the save below writes it there
+                let saved = s.saved;
                 super::release::moved(s, to.clone());
+                s.saved = saved;
                 if s.job {
                     s.moved_folders.push((from.clone(), to.clone()));
                 }

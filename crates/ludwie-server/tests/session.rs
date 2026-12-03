@@ -1320,6 +1320,50 @@ async fn a_song_renamed_takes_its_folder_and_its_history_along_and_stays_one_pro
     let _ = std::fs::remove_dir_all(&songs);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_whose_save_fails_leaves_the_song_unsaved() {
+    let songs = std::env::temp_dir().join(format!("ludwie-rename-fails-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&songs);
+    std::fs::create_dir_all(&songs).unwrap();
+    let app = App::new(Settings {
+        library: false,
+        ears: false,
+        auto_render: false,
+        file_roots: None,
+        voice: None,
+        samples: false,
+        gather: false,
+        songs: Some(songs.clone()),
+    });
+    let new = Command::NewSong {
+        genre: "house".into(),
+        seed: Some(5),
+        bpm: None,
+        key: None,
+        loops: false,
+        sampled: None,
+        sample_search: None,
+        complexity: None,
+    };
+    assert!(app.command(new).ok);
+    assert!(app.command(Command::RenameSong { title: "First Light".into() }).ok);
+    assert!(app.command(Command::Save { stems: false, path: None }).ok);
+    app.settled(Duration::from_secs(240)).await;
+    let folder = songs.join("house-first-light-5");
+    assert!(folder.join("blueprint.json").is_file() && !app.state().unsaved);
+    // the score's place in the folder taken by a folder of files, so that the save after the move cannot write it
+    std::fs::remove_file(folder.join("blueprint.json")).unwrap();
+    std::fs::create_dir_all(folder.join("blueprint.json")).unwrap();
+    std::fs::write(folder.join("blueprint.json").join("in the way"), b"x").unwrap();
+    let r = app.command(Command::RenameSong { title: "Night Drive".into() });
+    assert!(!r.ok && r.message.contains("its folder moved to"), "{}", r.message);
+    let st = app.state();
+    assert!(st.folder.as_deref().is_some_and(|f| f.ends_with("house-night-drive-5")), "{:?}", st.folder);
+    // the folder moved, but the song in it under its new title was never written there: it still has changes to save
+    assert!(st.unsaved, "a rename whose save failed marked the song saved");
+    std::fs::remove_dir_all(&songs).ok();
+}
+
 #[tokio::test]
 async fn files_a_studio_read_open_and_are_listened_to_by_their_contents() {
     let app = app();
