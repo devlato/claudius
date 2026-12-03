@@ -281,6 +281,12 @@ impl Studio {
                         Err(e) => self.view.record.answered(false, format!("the take did not arrive: {e}")),
                     }
                 }
+                // the save the closing window asked for did not save: the window asks again, rather than wait for
+                // a save that is not coming, and a later Save does not close it unasked
+                #[cfg(not(target_arch = "wasm32"))]
+                if what == "save" && self.view.closing == panels::Closing::Saving && !matches!(&result, Ok(r) if r.ok) {
+                    self.view.closing = panels::Closing::Asking;
+                }
                 #[cfg(not(target_arch = "wasm32"))]
                 if what == "save"
                     && self.plan.is_none()

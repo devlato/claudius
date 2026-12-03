@@ -327,10 +327,15 @@ impl App {
             Command::Load { path } => self.load(Path::new(&path)),
             Command::Recover { keep } => self.recover(keep),
             Command::DropCopy {} => {
+                // taken away while the copy is held, as keep_copy writes it; and the song as it is now marked as
+                // needing no copy, so that the timer's next copy does not bring the changes let go of back (a change
+                // after this one is copied again)
                 if let Some(copy) = self.copy.get() {
+                    let _held = copy.hold();
                     copy.clear();
+                    let mut s = self.lock();
+                    s.recovered = Some(s.song_version);
                 }
-                self.lock().recovered = None;
                 ok("the song's copy against a crash is taken away: its changes were let go of", self.version())
             }
             Command::OpenText { name, text } => self.open_text(&name, &text, None),

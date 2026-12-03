@@ -850,6 +850,45 @@ mod tests {
     }
 
     #[test]
+    fn changes_let_go_of_on_closing_are_not_copied_again() {
+        let songs = std::env::temp_dir().join(format!("ludwie-recovery-dropped-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&songs);
+        let settings = || Settings {
+            library: false,
+            ears: false,
+            auto_render: false,
+            file_roots: None,
+            voice: None,
+            samples: false,
+            gather: false,
+            songs: Some(songs.clone()),
+        };
+        let app = App::new(settings());
+        app.start_recovery();
+        let new = Command::NewSong {
+            genre: "house".into(),
+            seed: Some(10),
+            bpm: None,
+            key: None,
+            loops: false,
+            sampled: None,
+            sample_search: None,
+            complexity: None,
+        };
+        assert!(app.command(new).ok);
+        assert!(app.keep_copy(), "a new song's changes are copied");
+        // Don't save: the copy goes, and the timer's next copy does not bring it back
+        assert!(app.command(Command::DropCopy {}).ok);
+        assert!(app.keep_copy(), "the changes let go of need no copy");
+        drop(app);
+        let next = App::new(settings());
+        next.start_recovery();
+        assert_eq!(next.state().recovery, None, "changes let go of on closing are offered at the next start");
+        drop(next);
+        let _ = std::fs::remove_dir_all(&songs);
+    }
+
+    #[test]
     fn a_song_put_away_leaves_no_copy_to_offer() {
         let songs = std::env::temp_dir().join(format!("ludwie-recovery-replaced-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&songs);
