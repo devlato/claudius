@@ -1192,7 +1192,10 @@ impl Host {
                 (Ok(r), Ok(t)) => (r, t),
                 (Err(e), _) | (_, Err(e)) => return self.no(format!("cannot make the pieces to hear: {e}")),
             };
-            let (from, to) = p.phrase.within.unwrap_or((p.phrase.start, p.phrase.start));
+            let (from, to) = match p.kind {
+                ludwie::kinds::Kind::Phrase => p.span(),
+                _ => p.phrase.within.unwrap_or((p.phrase.start, p.phrase.start)),
+            };
             views.push(PieceView {
                 id: i as u32 + 1,
                 kind: p.kind.name().into(),

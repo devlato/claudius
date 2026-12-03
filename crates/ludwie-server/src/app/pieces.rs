@@ -85,7 +85,10 @@ impl App {
                     return no(format!("cannot keep the pieces to hear: {e:#}"), v);
                 }
             }
-            let (from, to) = p.phrase.within.unwrap_or((p.phrase.start, p.phrase.start));
+            let (from, to) = match p.kind {
+                ludwie::kinds::Kind::Phrase => p.span(),
+                _ => p.phrase.within.unwrap_or((p.phrase.start, p.phrase.start)),
+            };
             views.push(PieceView {
                 id,
                 kind: p.kind.name().into(),

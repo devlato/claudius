@@ -774,9 +774,16 @@ fn snapped(lines: &[f64], secs: f64, a: f64, b: f64, free: bool) -> (f64, f64) {
     let bar = bars.windows(2).find(|w| w[1] > lo).map_or(2.0, |w| w[1] - w[0]);
     let points = if hi - lo >= 0.75 * bar { bars } else { grid(lines, secs, true) };
     let near = |t: f64| points.iter().copied().min_by(|x, y| (x - t).abs().total_cmp(&(y - t).abs())).unwrap_or(t);
-    let (from, mut to) = (near(lo).max(0.0), near(hi).min(secs));
+    // both ends within the recording: a line past its end would put the start after the end
+    let (mut from, mut to) = (near(lo).clamp(0.0, secs), near(hi).clamp(0.0, secs));
     if to <= from + 1e-6 {
-        to = points.iter().copied().find(|&p| p > from + 1e-6).unwrap_or(secs).min(secs);
+        match points.iter().copied().find(|&p| p > from + 1e-6 && p <= secs) {
+            Some(p) => to = p,
+            None => {
+                to = secs;
+                from = points.iter().copied().rev().find(|&p| p < secs - 1e-6).unwrap_or(0.0).max(0.0);
+            }
+        }
     }
     (from, to)
 }
@@ -2188,6 +2195,13 @@ mod tests {
         // before the first bar and after the last, bars as long as those
         assert_eq!(snapped(&lines, l.secs, 0.2, 2.8, false), (1.0, 3.0));
         assert_eq!(snapped(&lines, l.secs, 30.1, 33.9, false), (31.0, 33.0));
+        // at the recording's end: a span within it and the right way round, however near the end it starts
+        for (a, b) in
+            [(l.secs - 0.1, l.secs), (l.secs, l.secs), (l.secs - 1.6, l.secs + 3.0), (l.secs - 0.2, l.secs - 1.9)]
+        {
+            let (from, to) = snapped(&lines, l.secs, a, b, false);
+            assert!(0.0 <= from && from < to && to <= l.secs, "{a}-{b}: {from}-{to}");
+        }
         // with Alt held, as dragged: a tenth of a second at least
         assert_eq!(snapped(&lines, l.secs, 7.13, 7.71, true), (7.13, 7.71));
         let (from, to) = snapped(&lines, l.secs, 7.13, 7.15, true);
