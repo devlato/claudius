@@ -543,7 +543,7 @@ impl AppArgs {
         if self.sound.synth_only {
             ludwie_packs::set_disabled(true);
         }
-        ludwie_server::App::new(ludwie_server::Settings {
+        let app = ludwie_server::App::new(ludwie_server::Settings {
             library: self.sound.library_on(),
             ears: !self.no_ears,
             auto_render: !self.no_auto_render,
@@ -552,7 +552,10 @@ impl AppArgs {
             samples: !self.sound.synth_only,
             gather: self.sound.gathers(),
             songs: None,
-        })
+        });
+        // a copy of the song against a crash, and one a crash left offered (design 0026)
+        app.start_recovery();
+        app
     }
 
     pub(crate) fn web(&self) -> Option<PathBuf> {

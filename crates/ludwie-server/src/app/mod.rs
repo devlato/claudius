@@ -25,6 +25,7 @@ mod library;
 mod phone;
 mod pieces;
 mod recent;
+mod recover;
 mod release;
 mod takes;
 mod voice;
@@ -103,6 +104,10 @@ struct Session {
     saved: Option<u64>,
     /// the projects worked on most recently, described (`recent::described`)
     recent: Vec<ludwie_api::RecentProject>,
+    /// the version of the song its recovery copy holds, if it holds one (`App::keep_copy`)
+    recovered: Option<u64>,
+    /// a copy that a session left without saving, offered until it is kept or thrown away
+    recovery: Option<ludwie_api::RecoveryView>,
     /// the folders a rename moved while the running job ran, each from where to where: a save the job holds is
     /// written where its folder went (`jobs::render_job`)
     moved_folders: Vec<(PathBuf, PathBuf)>,
@@ -214,6 +219,8 @@ pub struct App {
     shared: AtomicBool,
     /// how many agents have been started for the chat
     agents: AtomicU64,
+    /// this session's recovery copy, once `start_recovery` opened it
+    copy: OnceLock<recover::Copy>,
 }
 
 /// how many sessions this process has started
@@ -246,6 +253,63 @@ fn no(message: impl Into<String>, version: u64) -> Reply {
 }
 
 impl App {
+    /// Keeps a copy of the song while it has changes not saved, every `recover::EVERY`, and offers a copy that a session
+    /// left without saving (design 0026). Called by the sessions people work in (the studio's, `ludwie serve`'s, an
+    /// assistant's own), and never by tests, whose songs folder may be the person's.
+    pub fn start_recovery(self: &Arc<Self>) {
+        if let Some(offer) = recover::left(&self.songs) {
+            self.update(|s| s.recovery = Some(offer));
+        }
+        let Some(copy) = recover::Copy::open(&self.songs) else { return };
+        if self.copy.set(copy).is_err() {
+            return;
+        }
+        let app = Arc::downgrade(self);
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(recover::EVERY);
+                let Some(app) = app.upgrade() else { return };
+                app.keep_copy();
+            }
+        });
+    }
+
+    /// The song copied, when it has changes not saved that its copy does not have yet; a copy of a song that is saved
+    /// now taken away. Whether the copy holds the song as it is now: true when it was copied, or held it already.
+    /// Decided and done while the copy is held (`recover::Copy::hold`), so that a save that clears the copy meanwhile is
+    /// never undone by a copy taken before it.
+    fn keep_copy(&self) -> bool {
+        let Some(copy) = self.copy.get() else { return false };
+        let _held = copy.hold();
+        let (bp, history, folder, version) = {
+            let mut s = self.lock();
+            let Some(bp) = s.bp.clone() else { return false };
+            if s.saved == Some(s.song_version) {
+                if s.recovered.take().is_some() {
+                    copy.clear();
+                }
+                return false;
+            }
+            if s.recovered == Some(s.song_version) {
+                return true;
+            }
+            (bp, s.history.to_jsonl(), s.folder.clone(), s.song_version)
+        };
+        let written = copy.write(&bp, &history, folder.as_deref()).is_ok();
+        if written {
+            self.lock().recovered = Some(version);
+        }
+        written
+    }
+
+    /// this session's copy taken away: the song it held is no longer the one open (another opened, a new one started)
+    fn forget_copy(&self) {
+        let Some(copy) = self.copy.get() else { return };
+        let _held = copy.hold();
+        copy.clear();
+        self.lock().recovered = None;
+    }
+
     /// `folder` worked on now: first in the recent projects, described again
     fn worked_on(&self, folder: &Path) {
         recent::touch(&self.songs, folder);
@@ -287,6 +351,7 @@ impl App {
             dug_out: Mutex::new(Default::default()),
             roots: settings.file_roots,
             songs: settings.songs.unwrap_or_else(config::songs_dir),
+            copy: OnceLock::new(),
             voice_file: settings.voice.clone(),
             transport: Mutex::new((Transport::default(), Instant::now())),
             studio: Mutex::new(None),
@@ -472,6 +537,7 @@ impl App {
             folder: s.folder.as_ref().map(|d| d.display().to_string()),
             unsaved: s.bp.is_some() && s.saved != Some(s.song_version),
             recent: s.recent.clone(),
+            recovery: s.recovery.clone(),
         }
     }
 
@@ -695,6 +761,126 @@ mod tests {
         Arc::get_mut(&mut app).expect("no one else holds it yet").samples_lib =
             samples.map(|p| Arc::new(Library::with_prepared(p)));
         app
+    }
+
+    #[test]
+    fn a_song_put_away_leaves_no_copy_to_offer() {
+        let songs = std::env::temp_dir().join(format!("ludwie-recovery-replaced-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&songs);
+        let settings = || Settings {
+            library: false,
+            ears: false,
+            auto_render: false,
+            file_roots: None,
+            voice: None,
+            samples: false,
+            gather: false,
+            songs: Some(songs.clone()),
+        };
+        let new_song = |seed| Command::NewSong {
+            genre: "house".into(),
+            seed: Some(seed),
+            bpm: None,
+            key: None,
+            loops: false,
+            sampled: None,
+            sample_search: None,
+            complexity: None,
+        };
+        let app = App::new(settings());
+        app.start_recovery();
+        // a project's folder, as a save leaves it (without a render job, which would hold the session)
+        let saved = songs.join("saved-song");
+        std::fs::create_dir_all(&saved).unwrap();
+        let bp = ludwie::compose::generate(
+            &ludwie::genres::get("house").unwrap(),
+            7,
+            &ludwie::compose::Options::default(),
+            None,
+        );
+        std::fs::write(saved.join("blueprint.json"), bp.to_json()).unwrap();
+        // a new song copied with its changes not saved
+        assert!(app.command(new_song(8)).ok);
+        assert!(app.keep_copy(), "a new song's changes are copied");
+        // the project opened: the new song's copy goes with it, and a copy taken now finds nothing to keep
+        assert!(app.command(Command::Load { path: saved.display().to_string() }).ok);
+        assert!(!app.state().unsaved, "opened from its folder, it is saved");
+        assert!(!app.keep_copy(), "a saved song needs no copy");
+        assert_eq!(Arc::strong_count(&app), 1, "nothing else holds the session");
+        drop(app);
+        let next = App::new(settings());
+        next.start_recovery();
+        assert_eq!(next.state().recovery, None, "a session that ended with its song saved left nothing to offer");
+        drop(next);
+        let _ = std::fs::remove_dir_all(&songs);
+    }
+
+    #[test]
+    fn a_song_a_session_left_unsaved_is_offered_once_and_recovered_with_its_changes_not_saved() {
+        let songs = std::env::temp_dir().join(format!("ludwie-recovery-app-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&songs);
+        let settings = || Settings {
+            library: false,
+            ears: false,
+            auto_render: false,
+            file_roots: None,
+            voice: None,
+            samples: false,
+            gather: false,
+            songs: Some(songs.clone()),
+        };
+        let new_song = |seed| Command::NewSong {
+            genre: "house".into(),
+            seed: Some(seed),
+            bpm: None,
+            key: None,
+            loops: false,
+            sampled: None,
+            sample_search: None,
+            complexity: None,
+        };
+        // a session with a song never saved, copied, that ends without saving it (its lock goes with it)
+        let first = App::new(settings());
+        first.start_recovery();
+        assert!(first.command(new_song(5)).ok);
+        let title = first.state().song.unwrap().title;
+        first.keep_copy();
+        assert_eq!(Arc::strong_count(&first), 1, "nothing else holds the session");
+        drop(first);
+        // the next offers its copy, and keeps it: the song again, its changes not saved, the offer gone
+        let second = App::new(settings());
+        second.start_recovery();
+        assert_eq!(second.state().recovery.map(|r| r.title), Some(title.clone()));
+        let r = second.command(Command::Recover { keep: true });
+        assert!(r.ok && r.message.starts_with(&format!("recovered “{title}”")), "{}", r.message);
+        let st = second.state();
+        assert_eq!(st.song.map(|s| s.title), Some(title.clone()));
+        assert!(st.unsaved && st.recovery.is_none() && st.folder.is_none());
+        assert!(!second.command(Command::Recover { keep: true }).ok, "offered once");
+        drop(second);
+        // the song recovered is in the second session's copy at once: it ended without saving, so it is offered again
+        let third = App::new(settings());
+        third.start_recovery();
+        assert_eq!(third.state().recovery.map(|r| r.title), Some(title.clone()), "kept against a second crash");
+        assert!(third.command(Command::Recover { keep: false }).ok);
+        drop(third);
+        let third = App::new(settings());
+        third.start_recovery();
+        assert_eq!(third.state().recovery, None, "thrown away, it is not offered");
+        // and one thrown away is not offered again
+        assert!(third.command(new_song(6)).ok);
+        third.keep_copy();
+        drop(third);
+        let fourth = App::new(settings());
+        fourth.start_recovery();
+        assert!(fourth.state().recovery.is_some());
+        assert!(fourth.command(Command::Recover { keep: false }).ok);
+        assert_eq!(fourth.state().recovery, None);
+        drop(fourth);
+        let fifth = App::new(settings());
+        fifth.start_recovery();
+        assert_eq!(fifth.state().recovery, None);
+        let _ = std::fs::remove_dir_all(&songs);
     }
 
     fn sample(role: Role, path: &str) -> Prepared {
