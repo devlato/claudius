@@ -6,6 +6,45 @@ language or the API, and the changelog says how.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-03
+
+### Added
+
+- site: Llms.txt tells assistants what ludwie is and where its docs are ([#513](https://github.com/devlato/claudius/pull/513))
+- site: Each deploy tells search engines through IndexNow which pages the site has ([#515](https://github.com/devlato/claudius/pull/515))
+- intent: Needle reads requests and questions with v17f's adapters ([#517](https://github.com/devlato/claudius/pull/517))
+- studio: A song remade from a recording names the recording in its title ([#520](https://github.com/devlato/claudius/pull/520))
+- radio: Skip shows the next-track mark and a speaker mutes the station ([#522](https://github.com/devlato/claudius/pull/522))
+- studio: The window says when the song has changes not saved, and Save As keeps the project where you choose ([#525](https://github.com/devlato/claudius/pull/525))
+- studio: The first screen and Open list the projects worked on most recently ([#526](https://github.com/devlato/claudius/pull/526))
+- studio: A song with changes not saved is copied every two minutes, and a copy a crash left is offered once ([#527](https://github.com/devlato/claudius/pull/527))
+- studio: Closing the app with changes not saved asks whether to save them first ([#528](https://github.com/devlato/claudius/pull/528))
+- stems: The vocals come apart cleaner, by Spleeter's own multichannel Wiener filter on both channels ([#532](https://github.com/devlato/claudius/pull/532))
+- sampler: A span of a recording dragged across its waveform, or given by start and end, is sampled there and nowhere else, whichever way it goes in ([#536](https://github.com/devlato/claudius/pull/536))
+
+### Fixed
+
+- packages: The release's downloads retry on every error ([#511](https://github.com/devlato/claudius/pull/511))
+- site: The home page says only ludwie, and free ([#510](https://github.com/devlato/claudius/pull/510))
+- radio: Two songs the listener can see never share a title ([#514](https://github.com/devlato/claudius/pull/514))
+- site: Robots.txt keeps training crawlers out and lets search and assistants in ([#516](https://github.com/devlato/claudius/pull/516))
+- site: The docs, the studio demo and the radio let in Cloudflare's Web Analytics too, so that every page is counted ([#518](https://github.com/devlato/claudius/pull/518))
+- critic: A quick fix that cannot be made says why in plain words ([#519](https://github.com/devlato/claudius/pull/519))
+- studio: In the web demo, Rebuild says what a rebuild can do in a browser ([#523](https://github.com/devlato/claudius/pull/523))
+- sampler: Asking for other phrases gives phrases no offer held, for as long as there are any good enough ([#533](https://github.com/devlato/claudius/pull/533))
+- studio: A dialog never grows taller than its window: what does not fit scrolls inside it, its head and buttons in reach ([#534](https://github.com/devlato/claudius/pull/534))
+- radio: A station's songs take tempos of their genres' ranges: the first is drawn from its range, and after three blends at one tempo the set moves on ([#535](https://github.com/devlato/claudius/pull/535))
+- studio: The Record a take card says the take records from the section's first downbeat after the count-in, and an assistant's card keeps its Connect controls at its right ([#537](https://github.com/devlato/claudius/pull/537))
+- studio: A mixer strip's level fits beside its mute and solo, and a strip silenced by another's solo keeps its height, the word for it in place of its level ([#538](https://github.com/devlato/claudius/pull/538))
+- studio: A floating window never grows taller than the studio's window: what does not fit scrolls inside it, its buttons in reach ([#539](https://github.com/devlato/claudius/pull/539))
+
+### Documentation
+
+- design: 0026 Projects, proposed: a project is a song's folder, saved, listed and recovered ([#524](https://github.com/devlato/claudius/pull/524))
+- design: 0027 Several projects at once, proposed: a session for each open project, a window each, and clients that name the project they mean ([#529](https://github.com/devlato/claudius/pull/529))
+- design: 0028 The smart flip, proposed: a remake that keeps the sections that stand for the song, flips the rest and adds the genre's own ([#530](https://github.com/devlato/claudius/pull/530))
+- skills: --genre names the song's own genre, whose tempo range its beats are heard in, as the CLI does ([#531](https://github.com/devlato/claudius/pull/531))
+
 ## [0.17.0] - 2026-12-01
 
 ### Highlights
@@ -1523,7 +1562,8 @@ The first public release.
   theory checks), Linux on x86_64 and ARM64 with a headless build for machines without sound or a display, and
   Windows as a preview. One-line installers for each, which come with every release and are in its checksums.
 
-[unreleased]: https://github.com/devlato/claudius/compare/v0.17.0...HEAD
+[unreleased]: https://github.com/devlato/claudius/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/devlato/claudius/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/devlato/claudius/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/devlato/claudius/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/devlato/claudius/compare/v0.14.0...v0.15.0
