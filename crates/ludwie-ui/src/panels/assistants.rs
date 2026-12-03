@@ -166,15 +166,23 @@ fn commands(ui: &mut Ui) {
 fn card(ui: &mut Ui, name: &str, line: RichText, right: impl FnOnce(&mut Ui)) {
     egui::Frame::new().fill(theme::RAISED.into()).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
+        let full = ui.available_width();
+        // what goes at the right first, in a child at the card's right that takes none of its room, as `item_card` does:
+        // the line beside the icon then stops short of it, however long it is (Bugbot, on #452)
+        let row = egui::Rect::from_min_size(ui.cursor().min, vec2(full, 32.0));
+        let layout = egui::Layout::right_to_left(egui::Align::Center);
+        let mut side = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(layout));
+        right(&mut side);
+        let taken = side.min_rect().width();
         ui.horizontal(|ui| {
             let (tile, _) = ui.allocate_exact_size(vec2(32.0, 32.0), egui::Sense::hover());
             ui.painter().rect_filled(tile, 6.0, theme::WELL);
             widgets::paint_icon(ui.painter(), tile.shrink(9.0), Icon::Improve, theme::ACCENT);
             ui.vertical(|ui| {
+                ui.set_max_width((full - 32.0 - 8.0 - taken - 12.0).max(80.0));
                 ui.label(RichText::new(name).color(TEXT).strong().size(13.5));
                 ui.add(egui::Label::new(line).truncate());
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), right);
         });
     });
     ui.add_space(6.0);
