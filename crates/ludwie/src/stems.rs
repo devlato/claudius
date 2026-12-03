@@ -250,8 +250,15 @@ mod separating {
         }))
     }
 
+    /// a recording's folder in the cache: what the recording is, and how its stems shared it
+    /// (`earshot::separate::SHARE`), so that stems an earlier ludwie separated another way are made again, not given
+    /// back
     fn key(x: &Stereo) -> String {
-        audio::fingerprint(x).to_hex()[..20].to_string()
+        let way = match earshot::separate::SHARE {
+            earshot::separate::Share::Squares => "squares".to_string(),
+            earshot::separate::Share::Wiener(k) => format!("wiener{k}"),
+        };
+        format!("{}-{way}", &audio::fingerprint(x).to_hex()[..20])
     }
 
     fn folder(key: &str) -> PathBuf {
