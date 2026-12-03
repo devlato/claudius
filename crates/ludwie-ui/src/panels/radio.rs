@@ -2,6 +2,7 @@
 //! genre at a time, each mixed into the next as a DJ mixes records (`crate::radio`), beside the person's song, which
 //! stays as it is. In a browser the radio is the site's own page, which the window links to.
 
+use crate::widgets::Fits;
 use eframe::egui::{self, RichText, Ui, vec2};
 
 use super::Cx;
@@ -113,14 +114,13 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     }
     let mut open = true;
     egui::Window::new("Infinite Radio")
-        .id(egui::Id::unique("radio"))
+        .fits(ctx, egui::Id::unique("radio"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(460.0)
         .pivot(egui::Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 90.0))
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| crate::widgets::fit(ui, |ui| body(ui, cx)));
     if !open {
         cx.view.radio.open = false;

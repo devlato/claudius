@@ -2,6 +2,8 @@
 //! and lays the panels out like a DAW: transport on top, the arrangement in the middle, the editors docked below,
 //! the section inspector and the verdict on the right.
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::widgets::Fits;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1525,11 +1527,10 @@ impl Studio {
         }
         let title = self.state.song.as_ref().map_or_else(|| "The song".to_string(), |s| format!("“{}”", s.title));
         egui::Window::new("Save the changes?")
-            .id(egui::Id::unique("closing"))
+            .fits(ctx, egui::Id::unique("closing"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .default_height(f32::INFINITY)
             .show(ctx, |ui| {
                 crate::widgets::fit(ui, |ui| {
                     ui.set_width(400.0);

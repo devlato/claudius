@@ -5,6 +5,7 @@
 //! chops, a stab), and where it plays and how often are plain choices. The Sample window shows the phrases offered,
 //! to hear and tick. Trimming a take is a window of its own (`Trim`), opened from its track's menu.
 
+use crate::widgets::Fits;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -1136,13 +1137,12 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     let mut cancel = false;
     let mut listen = None;
     egui::Window::new("Add a recording")
-        .id(egui::Id::unique("add-a-recording"))
+        .fits(ctx, egui::Id::unique("add-a-recording"))
         .open(&mut open)
         .resizable(false)
         .collapsible(false)
         .pivot(Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 70.0))
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
             crate::widgets::fit(ui, |ui| {
                 ui.set_width(WIDTH);
@@ -1585,13 +1585,12 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
     let title = offered.as_ref().map_or_else(|| capital(what), |p| format!("{} · {what}", p.recording));
     // in the Add a recording window's place, as its next step: back goes to the ways it could go in
     egui::Window::new(title)
-        .id(egui::Id::unique("add-a-recording"))
+        .fits(ctx, egui::Id::unique("add-a-recording"))
         .open(&mut open)
         .resizable(false)
         .collapsible(false)
         .pivot(Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 70.0))
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
             crate::widgets::fit(ui, |ui| {
                 ui.set_width(WIDTH);
