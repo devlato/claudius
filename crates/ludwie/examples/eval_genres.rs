@@ -88,6 +88,7 @@
 //!     [--threads N]
 //! cargo run --release -p ludwie --example eval_genres -- run REAL [--seeds 1..20] [--half tune|confirm]
 //!     [--out FILE] [--genres a,b,...] [--songs FILE] [--beats FILE] [--primary a,b] [--threads N] [--keep DIR]
+//!     [--sampled]   (the songs built on the samples `ludwie samples gather GENRE` gathered beforehand)
 //! cargo run --release -p ludwie --example eval_genres -- kad REAL BEFORE AFTER [--half tune|confirm]
 //!     [--resamples 10000] [--out FILE]
 //! cargo run --release -p ludwie --example eval_genres -- remake REAL --sources DIR --genre G
@@ -218,6 +219,7 @@ fn main() {
                 beats: flag("--beats").map(PathBuf::from),
                 primary: flag("--primary")
                     .map_or_else(|| vec!["kad".to_string()], |p| p.split(',').map(String::from).collect()),
+                sampled: args.iter().any(|a| a == "--sampled"),
             },
             threads,
         ),
@@ -993,8 +995,17 @@ fn heard_as<'a>(e: &[f64], centroids: &'a [(String, Vec<f64>)]) -> Option<&'a st
 /// A song of genre `g` made with `seed`, rendered as it is made, written at the dataset's bitrate into `dir` and heard.
 /// A song of genre `g` made with `seed`, as `run` hears it: its embedding, and with `beats` how much its beat changes
 /// from bar to bar, heard from the MP3 as a real song's is (`beat_of`).
-fn hear_song(ears: &Ears, g: &genres::GenreProfile, seed: u64, dir: &Path, beats: bool) -> Result<Song, String> {
-    let bp = compose::generate(g, seed, &Options { sampled: Some(false), ..Options::default() }, None);
+fn hear_song(
+    ears: &Ears,
+    g: &genres::GenreProfile,
+    seed: u64,
+    dir: &Path,
+    beats: bool,
+    samples: Option<&ludwie::library::Library>,
+) -> Result<Song, String> {
+    // built on the samples gathered beforehand when given (`--sampled`), else on none
+    let opts = Options { sampled: Some(samples.is_some()), ..Options::default() };
+    let bp = compose::generate(g, seed, &opts, samples.map(|l| l as &dyn compose::Library));
     let project = compose::arrange(&bp);
     let r = render::render(&project, &render::Options::default()).map_err(|e| format!("{} {seed}: {e:#}", g.name))?;
     let spec: export::Spec = AS_THE_DATASET.parse().map_err(|e| format!("{e}"))?;
@@ -1133,6 +1144,10 @@ struct Runs {
     beats: Option<PathBuf>,
     /// the metrics a change is judged on (`--primary`, kad unless told otherwise)
     primary: Vec<String>,
+    /// the songs built on samples, from those gathered beforehand (`--sampled`: `ludwie samples gather GENRE` for
+    /// each genre, read from the samples folder; nothing is fetched while it renders), as a genre that samples by
+    /// default builds them; else none sampled, as before
+    sampled: bool,
 }
 
 /// The folder a run renders, separates and hears in: its own in the system's temporary folder, removed when the run
@@ -1179,6 +1194,14 @@ fn run(real: &Path, r: &Runs, threads: usize) -> Result<(), String> {
     let next = AtomicUsize::new(0);
     let (tx, rx) = mpsc::channel::<(String, u64, Result<Song, String>)>();
     let with_beats = real_beat.is_some();
+    // the samples gathered beforehand, read once and shared by every song (`--sampled`)
+    let samples = r.sampled.then(ludwie::library::Library::prepared_only);
+    if let Some(l) = &samples
+        && l.is_empty()
+    {
+        return Err("--sampled: no samples gathered: run `ludwie samples gather GENRE` for each genre first".into());
+    }
+    let samples = samples.as_ref();
     std::thread::scope(|scope| {
         for _ in 0..threads {
             let tx = tx.clone();
@@ -1191,7 +1214,7 @@ fn run(real: &Path, r: &Runs, threads: usize) -> Result<(), String> {
                 while let Some(&(g, seed)) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let heard = genres::get(g)
                         .map_err(|e| format!("{e:#}"))
-                        .and_then(|p| hear_song(&ears, &p, seed, scratch, with_beats));
+                        .and_then(|p| hear_song(&ears, &p, seed, scratch, with_beats, samples));
                     let _ = tx.send((g.to_string(), seed, heard));
                 }
             });
