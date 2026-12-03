@@ -918,15 +918,23 @@ impl App {
             m if m < 120 => format!("{m} minutes before"),
             m => format!("{} hours before", m / 60),
         };
+        // the offer answered, whatever comes of it: its lock let go once its copy is dealt with
+        let let_go = || *self.offered.lock().unwrap_or_else(|e| e.into_inner()) = None;
         if !keep {
             super::recover::discard(&copy);
+            let_go();
             self.update(|s| s.recovery = None);
             return ok(format!("threw away the copy of “{}” kept {when}", offer.title), self.version());
         }
         let Some((bp, log)) = super::recover::song(&copy) else {
+            // a copy that does not read is offered no more
+            super::recover::discard(&copy);
+            let_go();
             self.update(|s| s.recovery = None);
             return no(format!("the copy of “{}” does not read any more", offer.title), v);
         };
+        // the offer goes in the same version as the song it brings back, so that no state has both
+        self.lock().recovery = None;
         let r = self.reopen(bp, &log, format!("recovered “{}” as it was {when} ludwie stopped", offer.title));
         // the project it belonged to, if its folder is still there, with the changes the copy holds not saved
         let folder = offer.folder.map(PathBuf::from).filter(|d| d.is_dir());
@@ -940,6 +948,7 @@ impl App {
         if self.keep_copy() {
             super::recover::discard(&copy);
         }
+        let_go();
         r
     }
 
