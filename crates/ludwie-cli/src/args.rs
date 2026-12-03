@@ -65,7 +65,7 @@ pub(crate) enum Cmd {
         loops: bool,
         /// build it on samples from free libraries (CC0, public domain, CC BY) as the genre's producers sample: a
         /// phrase it takes its key, tempo and chords from, played up or down as a sampler plays it, a break, a texture
-        /// (trip-hop, boom bap, lo-fi, jungle, big beat and filter house are, unless --unsampled)
+        /// (hip hop, trip-hop, boom bap, lo-fi, jungle, big beat and filter house are, unless --unsampled)
         #[arg(long, conflicts_with = "unsampled")]
         sampled: bool,
         /// make it of the genre's own sounds, without samples from free libraries

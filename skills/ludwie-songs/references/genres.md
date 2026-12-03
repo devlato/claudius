@@ -34,7 +34,7 @@ Funk, reggae, phonk, the hip hop and soul genres and the disco ones sometimes sa
 bass, an upright's pluck, a fretless, an 808): the song's `bass` part keeps its notes and plays them on it as a
 sampler would, within an octave of where it was played (the history says `bass '<recording>', played at E1`). Its
 sound is a `sample` like any other: set the part's sound to a synth to go back.
-Trip-hop, boom bap, lo-fi, jungle, big beat and filter house are
+Hip hop, trip-hop, boom bap, lo-fi, jungle, big beat and filter house are
 built on samples unless `sampled: false`. When the person wants a sampled song, say which record kind you searched
 for, and offer another if the phrase is not to their taste.
 

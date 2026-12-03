@@ -58,7 +58,7 @@
     {"name": "pad", "role": "pad", "presets": ["string_ensemble|strings", "warm_pad", "string_ensemble|strings", "warm_pad", "air_pad", "strings"], "styles": ["sustain", "sustain", "legato"], "register": [48, 72], "voices": 3, "voicing": "open", "optional": 0.6, "mix": {"reverb": 0.45, "level_db": -3}}
   ],
   "sampling": {
-    "by_default": false,
+    "by_default": true,
     "phrase": {
       "search": ["soul", "70s soul", "soul vocal", "rnb guitar", "piano melody", "minor piano", "rhodes", "soul strings", "gospel", "funk guitar"],
       "listen": "a soulful phrase from an old record: a voice, a piano or a guitar",

@@ -40,12 +40,13 @@ judges it. You do the work; the person you make music with decides what sounds g
    A brief that names no genre gets the nearest one, said so, or an answer to ask them which. `new_song` with a genre
    (and seed, bpm, key if they matter) gives a complete, arranged song in 10 to 60 seconds; when the person names a
    style, an era or a scene rather than a genre ("90s rap", "west coast"), `find_genre` with their words answers the
-   genres for it. A song built on samples (trip-hop, boom bap, lo-fi, jungle, big beat and filter house are; any other
-   genre with `sampled: true`, or `sample_search` naming a kind of record such as "70s soul") gathers a few first, a
-   minute or two more. `complexity` says how layered it is: 0.8 to 1 for a full, layered or lush song (its harmony and
-   lead doubled on second instruments, a counter-melody, a pad, more percussion), 0.1 to 0.3 for a sparse or minimal
-   one; leave it out for the genre as written. A script that begins with `blank("<genre>")` builds one from your own
-   patterns instead. Use the generator when the person wants a song; use patterns when they describe the parts.
+   genres for it. A song built on samples (hip hop, trip-hop, boom bap, lo-fi, jungle, big beat and filter house are;
+   any other genre with `sampled: true`, or `sample_search` naming a kind of record such as "70s soul") gathers a few
+   first, a minute or two more. `complexity` says how layered it is: 0.8 to 1 for a full, layered or lush song (its
+   harmony and lead doubled on second instruments, a counter-melody, a pad, more percussion), 0.1 to 0.3 for a sparse
+   or minimal one; leave it out for the genre as written. A script that begins with `blank("<genre>")` builds one
+   from your own patterns instead. Use the generator when the person wants a song; use patterns when they describe
+   the parts.
 3. **Listen.** Every edit through the tools renders and returns the verdict. On the command line, `ludwie script`
    and `ludwie render` write the folder and print the verdict.
 4. **Change one thing**, from what the person says or from the verdict's "Fix first" list, then listen again. A
