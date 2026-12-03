@@ -1,6 +1,7 @@
 //! The auto-sampler's pieces (`sample_pieces`): phrases of a recording offered before any goes into the song, each as
 //! it was cut and as treated, to hear side by side (`/api/pieces/<file>`), drawn again for another take
-//! (`redraw_pieces`), and kept as chosen (`keep_pieces`). Only the last offer is held.
+//! (`redraw_pieces`, which goes on to pieces no offer before held), and kept as chosen (`keep_pieces`). Only the last
+//! offer is held, with the pieces every offer of it held.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -122,7 +123,10 @@ impl App {
         let Some(o) = held else {
             return no("no pieces to draw again: sample_pieces offers some first", self.version());
         };
-        let opt = sampler::Options { shown: sampler::shown(&o.pieces), ..o.opt };
+        // every piece offered so far, not only the last ones (as the session's host does), so that asking again and
+        // again goes on to others
+        let mut opt = o.opt;
+        opt.shown.extend(sampler::shown(&o.pieces));
         self.offer_pieces(o.src, &o.name, o.sources, opt, seed.unwrap_or(o.seed + 1))
     }
 
