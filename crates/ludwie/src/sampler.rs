@@ -125,12 +125,15 @@ pub struct Options {
     pub shown: Vec<(Kind, f64, f64)>,
     /// the kinds of piece the song's genre samples (`leaning`), which `pieces` offers more of
     pub lean: Vec<Kind>,
+    /// the span of the recording the person chose by hand, from where to where in seconds: what is sampled is cut
+    /// there and nowhere else, on the recording's own bar lines (`spanned`, `nearest_bars`); none: the sampler chooses
+    pub span: Option<(f64, f64)>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        let (how, kinds, shown, lean) = (How::Phrases, Vec::new(), Vec::new(), Vec::new());
-        Options { count: 2, bars: None, find: None, sections: Vec::new(), how, every: None, kinds, shown, lean }
+        let (how, kinds, shown, lean, span) = (How::Phrases, Vec::new(), Vec::new(), Vec::new(), None);
+        Options { count: 2, bars: None, find: None, sections: Vec::new(), how, every: None, kinds, shown, lean, span }
     }
 }
 
@@ -211,8 +214,115 @@ fn checked(bp: &Blueprint, src: &Stereo, opt: &Options) -> Result<(), String> {
     if (src.len() as f64 / SRF) < 4.0 {
         return Err("the recording is too short to sample (4 s at least)".into());
     }
+    if let Some(span) = opt.span {
+        in_recording(src, span)?;
+    }
     groups(bp, &opt.sections).map(|_| ())
 }
+
+/// a moment of a recording as the window shows it: 1:12.4
+fn at_text(t: f64) -> String {
+    let t = t.max(0.0);
+    format!("{}:{:04.1}", (t / 60.0) as u64, t % 60.0)
+}
+
+/// whether a span chosen by hand (`Options::span`) lies in the recording `src`, lasts a tenth of a second at least, and
+/// is not silent: what is sampled is brought to -1 dBFS (`clean`, `voice`, `whole`), which would raise a silence's noise
+/// to full scale, so a span as quiet as `candidates` leaves out (a mean square of 1e-6, -60 dBFS) is refused
+fn in_recording(src: &Stereo, (from, to): (f64, f64)) -> Result<(), String> {
+    let secs = src.len() as f64 / SRF;
+    if !(from.is_finite() && to.is_finite()) || from < 0.0 || to > secs + 0.05 {
+        return Err(format!(
+            "the span from {} to {} is not in the recording, which lasts {}",
+            at_text(from),
+            at_text(to),
+            at_text(secs)
+        ));
+    }
+    if to - from < 0.1 {
+        return Err(format!(
+            "the span from {} to {} is too short to sample: choose a tenth of a second at least, its end after its \
+             start",
+            at_text(from),
+            at_text(to)
+        ));
+    }
+    let (s0, s1) = (((from * SRF) as usize).min(src.len()), ((to * SRF) as usize).min(src.len()));
+    let power = (s0..s1).map(|i| ((src.l[i] as f64).powi(2) + (src.r[i] as f64).powi(2)) / 2.0).sum::<f64>()
+        / s1.saturating_sub(s0).max(1) as f64;
+    if power <= 1e-6 {
+        return Err(format!(
+            "the span from {} to {} is silent: choose one where the recording plays",
+            at_text(from),
+            at_text(to)
+        ));
+    }
+    Ok(())
+}
+
+/// The bars a span chosen by hand (`Options::span`) falls in, as `bar_time` counts them: from the bar it starts in to
+/// the one it ends in, a moment within a twentieth of a bar of a bar line taken as on it; and whether it starts and
+/// ends on their bar lines (else what falls outside it in those bars is left out: `Phrase::within`).
+fn spanned(a: &Analysis, (from, to): (f64, f64)) -> (i64, u32, bool) {
+    let near = a.bar_secs / 20.0;
+    let first = bar_of(a, from + near);
+    let bars = (bar_of(a, to - near) - first + 1).max(1) as u32;
+    let on = (from - bar_time(a, first)).abs() <= near && (to - bar_time(a, first + bars as i64)).abs() <= near;
+    (first, bars, on)
+}
+
+/// the whole bars nearest a span chosen by hand (`Options::span`), a bar at least: what a loop or a passage of it is cut
+/// in, which plays its bars whole
+fn nearest_bars(a: &Analysis, (from, to): (f64, f64)) -> (i64, u32) {
+    let line = |t: f64| {
+        let k = bar_of(a, t);
+        if t - bar_time(a, k) > bar_time(a, k + 1) - t { k + 1 } else { k }
+    };
+    let first = line(from);
+    (first, (line(to) - first).max(1) as u32)
+}
+
+/// How much of `src` from `from` to `to` seconds holds a pitch in a voice's range, in what its vocals sing (all of it,
+/// without its stems apart), and how much of its sound is the voice (with its stems) or in the middle (without): as
+/// `candidates` measures a span.
+fn measured(src: &Stereo, stems: Option<&Stems>, (from, to): (f64, f64)) -> (f64, f64) {
+    let sings = stems.map_or(src, |s| &s.vocals);
+    let (s0, s1) = (((from * SRF) as usize).min(src.len()), ((to * SRF) as usize).min(src.len()));
+    let pitches = melody::pitches(&sings.slice(s0, s1.max(s0)));
+    let held = pitches.iter().filter(|p| p.is_some_and(|m| (45.0..=84.0).contains(&m))).count();
+    let sung = held as f64 / pitches.len().max(1) as f64;
+    let (mut mid, mut side, mut voice) = (0f64, 0f64, 0f64);
+    for i in s0..s1 {
+        mid += ((src.l[i] + src.r[i]) as f64 * 0.5).powi(2);
+        side += ((src.l[i] - src.r[i]) as f64 * 0.5).powi(2);
+        voice += ((sings.l[i] + sings.r[i]) as f64 * 0.5).powi(2);
+    }
+    let centred = match stems {
+        Some(_) => (voice / (mid + side).max(1e-12)).sqrt().min(1.0),
+        None => mid.sqrt() / (mid.sqrt() + side.sqrt()).max(1e-12),
+    };
+    (sung, centred)
+}
+
+/// The span the person chose (`Options::span`) as a phrase of the recording: the bars it falls in (`spanned`), silent
+/// outside it unless it falls on their bar lines, measured as `candidates` measures a span.
+fn chosen(src: &Stereo, stems: Option<&Stems>, a: &Analysis, span: (f64, f64)) -> Phrase {
+    let (first, bars, on) = spanned(a, span);
+    let (sung, centred) = measured(src, stems, span);
+    Phrase { start: bar_time(a, first), first, bars, z: None, sung, centred, score: 0.0, within: (!on).then_some(span) }
+}
+
+/// whether a voice sings in a span of the recording `src`, its stems apart: its vocals no quieter than a tenth of all
+/// of it there (20 dB under it)
+fn voice_in(src: &Stereo, stems: &Stems, (from, to): (f64, f64)) -> bool {
+    let (s0, s1) = (((from * SRF) as usize).min(src.len()), ((to * SRF) as usize).min(src.len()));
+    let len = s1.saturating_sub(s0);
+    len > 0 && rms(&stems.vocals, s0, len) >= 0.1 * rms(src, s0, len)
+}
+
+/// what the sampler says of a span chosen where no voice sings, when it is to take a voice from it
+const NO_VOICE_THERE: &str =
+    "no voice sings in the span chosen: choose a span where it sings, or take another of its parts (Pieces of it)";
 
 /// `sample`, of a recording already heard: its stems, when they are apart, and its analysis. Its phrases, and with
 /// `opt.kinds` the pieces of those kinds, are those the Sample window offers first (`offer`, take 0): `opt.count`
@@ -292,11 +402,12 @@ fn moved(t: i32, key: &crate::theory::scale::Key) -> String {
     }
 }
 
-/// what the ears made of a span, in words, when they listened
+/// what the ears made of a span, in words, when they listened; that the person chose it, when they did
 fn heard_text(z: Option<f64>, opt: &Options) -> String {
-    match z {
-        Some(z) => format!("the ears {z:+.1} for '{}', ", opt.find.as_deref().unwrap_or(DEFAULT_FIND)),
-        None => String::new(),
+    match (opt.span, z) {
+        (Some(_), _) => "the span chosen, ".to_string(),
+        (None, Some(z)) => format!("the ears {z:+.1} for '{}', ", opt.find.as_deref().unwrap_or(DEFAULT_FIND)),
+        (None, None) => String::new(),
     }
 }
 
@@ -316,16 +427,32 @@ fn passage(
     let long = h.src.len() as f64 / SRF + 1e-6;
     let held = (1..=64).take_while(|&b| a.bar_start(b) <= long).count() as u32;
     let short = |b: u32| format!("the recording holds {held} bars, fewer than a passage of {b}");
-    let (len, (label, secs)) = match opt.bars {
-        Some(b) if b > held => return Err(format!("{}: ask for a shorter one", short(b))),
-        Some(b) => (
+    // a span chosen by hand is the passage, in the whole bars nearest it, however many
+    let hand = opt.span.map(|s| {
+        let (first, bars) = nearest_bars(a, s);
+        let (sung, centred) = measured(h.src, h.stems, (bar_time(a, first), bar_time(a, first + bars as i64)));
+        Phrase { start: bar_time(a, first), first, bars, z: None, sung, centred, score: 0.0, within: None }
+    });
+    let (len, (label, secs)) = match (hand.as_ref(), opt.bars) {
+        (Some(p), _) => (
+            p.bars,
+            room(bp, &groups, p.bars).ok_or_else(|| {
+                format!(
+                    "no section asked for has room for the span chosen, {} bars: choose a shorter one, or longer \
+                     sections",
+                    p.bars
+                )
+            })?,
+        ),
+        (None, Some(b)) if b > held => return Err(format!("{}: ask for a shorter one", short(b))),
+        (None, Some(b)) => (
             b,
             room(bp, &groups, b)
                 .ok_or_else(|| format!("no section asked for has room for a passage of {b} bars: try a shorter one"))?,
         ),
-        None if held < 4 => return Err(format!("{}: sample its phrases instead", short(4))),
+        (None, None) if held < 4 => return Err(format!("{}: sample its phrases instead", short(4))),
         // the drops and hooks before the rest, 8 bars in them before 4
-        None => groups
+        (None, None) => groups
             .iter()
             .find_map(|g| {
                 [8, 4]
@@ -339,11 +466,17 @@ fn passage(
     let lift = |p: &Phrase| {
         p.score + if starts.contains(&p.first) { 0.3 } else { 0.1 * (p.first.rem_euclid(4) == 0) as u8 as f64 }
     };
-    let best = candidates(h.src, h.stems, a, ears, &Options { bars: Some(len), ..opt.clone() })
-        .into_iter()
-        .max_by(|x, y| lift(x).total_cmp(&lift(y)))
-        .ok_or(NO_VOICE)?;
-    let (cut, apart) = match h.stems {
+    let chose = hand.is_some();
+    let best = match hand {
+        Some(p) => p,
+        None => candidates(h.src, h.stems, a, ears, &Options { bars: Some(len), ..opt.clone() })
+            .into_iter()
+            .max_by(|x, y| lift(x).total_cmp(&lift(y)))
+            .ok_or(NO_VOICE)?,
+    };
+    // its voice where its stems are apart, unless the person chose bars where no voice sings: then all of it
+    let bars_secs = (bar_time(a, best.first), bar_time(a, best.first + len as i64));
+    let (cut, apart) = match h.stems.filter(|s| !chose || voice_in(h.src, s, bars_secs)) {
         Some(s) => (voice(&cut_bars(a, &s.vocals, best.first, len as usize)), true),
         None => (whole(&cut_bars(a, h.src, best.first, len as usize)), false),
     };
@@ -500,7 +633,10 @@ fn chops(
     voiced.truncate(6);
     voiced.sort_unstable();
     if voiced.len() < 2 {
-        return Err("the phrase holds too little voice to chop: try another recording, or phrases".into());
+        return Err(match opt.span {
+            Some(_) => "the span chosen holds too little voice to chop: choose a span where it sings".into(),
+            None => "the phrase holds too little voice to chop: try another recording, or phrases".into(),
+        });
     }
     let mut rng = crate::rng::Rng::seed_from(bp.seed, &format!("chops {name}"));
     let rhythm = *rng.pick(&CHOP_RHYTHMS);
@@ -605,27 +741,35 @@ fn stabs(
         secs = groups.first().map(|g| g.1.clone()).unwrap_or_default();
     }
     secs.sort_unstable();
-    let mut best: Option<(f64, Stereo, Phrase, f64)> = None;
-    for p in find(h.src, h.stems, a, ears, &Options { bars: Some(2), ..opt.clone() }, 3) {
-        let (sound, heard) = match h.stems {
-            Some(s) => {
-                let v = voice(&cut_bars(a, &s.vocals, p.first, 2));
-                (v.clone(), v)
+    // the stab and where it starts in the recording, in seconds: from the span chosen, or the best phrases' sharpest
+    let (mut shot, from) = match opt.span {
+        Some(span) => hand_stab(h, span)?,
+        None => {
+            let mut best: Option<(f64, Stereo, Phrase, f64)> = None;
+            for p in find(h.src, h.stems, a, ears, &Options { bars: Some(2), ..opt.clone() }, 3) {
+                let (sound, heard) = match h.stems {
+                    Some(s) => {
+                        let v = voice(&cut_bars(a, &s.vocals, p.first, 2));
+                        (v.clone(), v)
+                    }
+                    None => {
+                        let mid = middle(&cut_bars(a, h.src, p.first, 2));
+                        let sustained = fft::harmonic(&mid.l);
+                        (mid, Stereo { l: sustained.clone(), r: sustained })
+                    }
+                };
+                if let Some((score, at, len)) = hit(&heard)
+                    && best.as_ref().is_none_or(|b| score > b.0)
+                {
+                    let shot = sound.slice(at, (at + len).min(sound.len()));
+                    best = Some((score, shot, p, at as f64 / SRF));
+                }
             }
-            None => {
-                let mid = middle(&cut_bars(a, h.src, p.first, 2));
-                let sustained = fft::harmonic(&mid.l);
-                (mid, Stereo { l: sustained.clone(), r: sustained })
-            }
-        };
-        if let Some((score, at, len)) = hit(&heard)
-            && best.as_ref().is_none_or(|b| score > b.0)
-        {
-            let shot = sound.slice(at, (at + len).min(sound.len()));
-            best = Some((score, shot, p, at as f64 / SRF));
+            let (_, shot, p, at) =
+                best.ok_or("nothing in the recording strikes like a syllable: try phrases instead")?;
+            (shot, p.start + at)
         }
-    }
-    let (_, mut shot, p, at) = best.ok_or("nothing in the recording strikes like a syllable: try phrases instead")?;
+    };
     let peak = shot.peak();
     if peak > 0.0 {
         let g = 0.891 / peak;
@@ -639,7 +783,6 @@ fn stabs(
     let mut rng = crate::rng::Rng::seed_from(bp.seed, &format!("stabs {name}"));
     let steps = *rng.pick(&STAB_RHYTHMS);
     let (hits, pattern_bars) = crate::script::steps_to_hits(steps, 16);
-    let from = p.start + at;
     bp.drums.push(DrumLane {
         name: lane.clone(),
         sound: Sound::Sample {
@@ -688,6 +831,35 @@ fn stabs(
     out.tracks.push(lane);
     bp.lineage.push(format!("sampled {}: a stab from {name}", out.tracks.join(" and ")));
     Ok(out)
+}
+
+/// The stab of a span chosen by hand (`Options::span`): the span itself when it is a hit's length (`kinds::HIT_SECS`),
+/// else its sharpest short sound (`hit`); from its vocals when they are apart and a voice sings there, else from the
+/// middle of the mix; and where it starts in the recording, in seconds.
+fn hand_stab(h: &Heard, (from, to): (f64, f64)) -> Result<(Stereo, f64), String> {
+    // with the 40 ms before it, which `hit` does not look at, so that a hit the span starts on is heard rising
+    let start = (from - 0.04).max(0.0);
+    let cut = |x: &Stereo| x.slice(((start * SRF) as usize).min(x.len()), ((to * SRF) as usize).min(x.len()));
+    let (sound, heard) = match h.stems.filter(|s| voice_in(h.src, s, (from, to))) {
+        Some(s) => {
+            let v = voice(&cut(&s.vocals));
+            (v.clone(), v)
+        }
+        None => {
+            let mid = middle(&cut(h.src));
+            let sustained = fft::harmonic(&mid.l);
+            (mid, Stereo { l: sustained.clone(), r: sustained })
+        }
+    };
+    if to - from <= kinds::HIT_SECS {
+        let skip = (((from - start) * SRF) as usize).min(sound.len());
+        return Ok((sound.slice(skip, sound.len()), from));
+    }
+    let (_, at, len) = hit(&heard).ok_or(
+        "nothing in the span chosen strikes like a syllable or a hit: choose a shorter span round one, half a second \
+         at most",
+    )?;
+    Ok((sound.slice(at, (at + len).min(sound.len())), start + at as f64 / SRF))
 }
 
 /// The sharpest short sound of `x`, as (how good a stab it makes, where it starts in samples, how long it is): where
@@ -859,11 +1031,11 @@ fn period(bp: &Blueprint, secs: &[usize], bars: u32, every: Option<Every>, sung:
         return round(Every::Once, Some("as a lead or a voice sings there already".into()));
     }
     let genre = bp.genre.replace('_', " ");
+    // a phrase of 3 bars, as a span chosen by hand may be, comes round every 8 as one of 4 does, on the song's phrases
+    let twice = (2 * bars).next_power_of_two();
     match crate::genres::get(&bp.genre).is_ok_and(|g| g.sampling.is_some_and(|s| s.by_default)) {
-        true => round(Every::Bars(2 * bars), Some(format!("as {genre} is built on samples"))),
-        false => {
-            round(Every::Bars((2 * bars).max(8)), Some(format!("now and then, as {genre} is not built on samples")))
-        }
+        true => round(Every::Bars(twice), Some(format!("as {genre} is built on samples"))),
+        false => round(Every::Bars(twice.max(8)), Some(format!("now and then, as {genre} is not built on samples"))),
     }
 }
 
@@ -968,10 +1140,7 @@ fn place(
             bp.form[si].layers.push(track.clone());
             voiced.push(si);
         }
-        let heard = match p.z {
-            Some(z) => format!("the ears {z:+.1} for '{}', ", opt.find.as_deref().unwrap_or(DEFAULT_FIND)),
-            None => String::new(),
-        };
+        let heard = heard_text(p.z, opt);
         let moved = match transpose {
             0 => "in its own key".to_string(),
             t => {
@@ -1151,13 +1320,17 @@ const FEW: usize = 4;
 /// Take `seed` 0 offers the best with the gentler treatments; each other take draws again from the good ones, away
 /// from those the take before offered (`opt.shown`), with other treatments. The ears, when given, listen for
 /// `opt.find`. When its phrases cannot be cut, the other kinds it holds are still offered, with why there is no
-/// phrase.
+/// phrase. From a span chosen by hand (`opt.span`), each kind it holds there is offered once, cut there: its voice as
+/// a phrase, a loop of its instruments, its drums, its bass line and a hit.
 pub fn offer(src: &Stereo, ears: Option<&crate::ears::Ears>, opt: &Options, seed: u64) -> Result<Offered, String> {
     if let Some(b) = opt.bars.filter(|b| !(1..=8).contains(b)) {
         return Err(format!("a piece is 1 to 8 bars, not {b}"));
     }
     if (src.len() as f64 / SRF) < 4.0 {
         return Err("the recording is too short to sample (4 s at least)".into());
+    }
+    if let Some(span) = opt.span {
+        in_recording(src, span)?;
     }
     let stems = crate::stems::of(src, &mut |_| {});
     let a = analysis::analyze_with(src, stems.as_deref(), None);
@@ -1176,10 +1349,20 @@ fn offer_from(h: &Heard, ears: Option<&crate::ears::Ears>, opt: &Options, seed: 
     // the pieces of each other kind worth offering, each kind drawn on its own (so that asking for one draws it as it
     // is drawn among them all), then a varied choice of them
     let mut pool: Vec<(kinds::Cut, Stereo)> = Vec::new();
+    // a span chosen by hand: the whole bars nearest it, a loop's, which hold at least one of the recording's own
+    let hand = opt.span.map(|s| {
+        let (first, bars) = nearest_bars(a, s);
+        let first = first.clamp(0, a.bars.saturating_sub(1) as i64) as usize;
+        (first, bars.min(a.bars.saturating_sub(first).max(1) as u32), s)
+    });
     for kind in Kind::ALL.into_iter().filter(|&k| k != Kind::Phrase && asked(k)) {
         let Some((x, rest)) = kinds::source(kind, src, stems) else { continue };
         let mut rng = crate::rng::Rng::seed_from(seed, kind.name());
-        for c in kinds::cuts(kind, a, &x, &rest, seed, &opt.shown, &mut rng) {
+        let cuts = match hand {
+            Some((first, bars, span)) => kinds::chosen(kind, a, &x, &rest, first, bars, span).into_iter().collect(),
+            None => kinds::cuts(kind, a, &x, &rest, seed, &opt.shown, &mut rng),
+        };
+        for c in cuts {
             let cut = match c.span {
                 Some((from, to)) => x.slice(((from * SRF) as usize).min(x.len()), ((to * SRF) as usize).min(x.len())),
                 None => cut_bars(a, &x, c.first as i64, c.bars as usize),
@@ -1191,8 +1374,11 @@ fn offer_from(h: &Heard, ears: Option<&crate::ears::Ears>, opt: &Options, seed: 
     let mut kinds_held: Vec<Kind> = held.iter().map(|c| c.kind).collect();
     kinds_held.dedup();
     let want = (kinds_held.len() + MORE).max(FEW);
-    let cuts: Vec<(kinds::Cut, Stereo)> =
-        kinds::varied(&held, want, &opt.lean).into_iter().map(|i| pool[i].clone()).collect();
+    // from a span chosen by hand, every kind it holds there, each once: the person chose where, not ludwie
+    let cuts: Vec<(kinds::Cut, Stereo)> = match hand {
+        Some(_) => pool,
+        None => kinds::varied(&held, want, &opt.lean).into_iter().map(|i| pool[i].clone()).collect(),
+    };
     let (phrases, no_phrase) = match phrases {
         Ok(p) => (p, None),
         // what else a recording holds is still offered when its phrases cannot be cut, and why there is none
@@ -1201,7 +1387,13 @@ fn offer_from(h: &Heard, ears: Option<&crate::ears::Ears>, opt: &Options, seed: 
     };
     if phrases.is_empty() && cuts.is_empty() {
         let names: Vec<&str> = opt.kinds.iter().map(|k| k.name()).collect();
-        return Err(format!("nothing of the kinds asked for ({}) plays in the recording", names.join(", ")));
+        let what = if names.is_empty() {
+            "nothing".to_string()
+        } else {
+            format!("nothing of the kinds asked for ({})", names.join(", "))
+        };
+        let place = if hand.is_some() { "the span chosen" } else { "the recording" };
+        return Err(format!("{what} plays in {place}"));
     }
     let first = if seed == 0 { 0 } else { rng.below(7) };
     let treated = |i: usize, raw: &Stereo, beats: f64| {
@@ -1243,6 +1435,7 @@ fn offer_from(h: &Heard, ears: Option<&crate::ears::Ears>, opt: &Options, seed: 
 
 /// The phrases `pieces` offers: `opt.count` the recording sings whole, the best on take `seed` 0 and drawn again from
 /// the good ones on any other (`rng`), no two overlapping, in the order they are sung; why there are none, when none.
+/// From a span chosen by hand, the span: one phrase, where a voice sings in it (`chosen`).
 fn sung_pieces(
     src: &Stereo,
     stems: Option<&Stems>,
@@ -1252,6 +1445,13 @@ fn sung_pieces(
     seed: u64,
     rng: &mut crate::rng::Rng,
 ) -> Result<Vec<Phrase>, String> {
+    if let Some(span) = opt.span {
+        // without its stems apart all of it is the phrase, as a whole mix's phrases are
+        return match stems.is_none_or(|s| voice_in(src, s, span)) {
+            true => Ok(vec![chosen(src, stems, a, span)]),
+            false => Err(NO_VOICE_THERE.into()),
+        };
+    }
     let count = opt.count.clamp(1, MOST);
     let mut pool = sung_whole(src, stems, a, ears, opt);
     if pool.is_empty() {
@@ -1922,7 +2122,8 @@ fn parted(sung: &cuts::Sung, p: cuts::Span, fits: &dyn Fn(&cuts::Span) -> bool, 
     }
 }
 
-/// Every span `find` scores, the best first (the 64 best, when the ears listen), overlapping as they may.
+/// Every span `find` scores, the best first (the 64 best, when the ears listen), overlapping as they may; the span the
+/// person chose alone, when they chose one (`chosen`).
 fn candidates(
     src: &Stereo,
     stems: Option<&Stems>,
@@ -1930,6 +2131,9 @@ fn candidates(
     ears: Option<&crate::ears::Ears>,
     opt: &Options,
 ) -> Vec<Phrase> {
+    if let Some(span) = opt.span {
+        return vec![chosen(src, stems, a, span)];
+    }
     let secs = src.len() as f64 / SRF;
     let lens: Vec<u32> = opt.bars.map_or_else(|| vec![1, 2], |b| vec![b]);
     let sings = stems.map_or(src, |s| &s.vocals);
@@ -3273,5 +3477,136 @@ pub(crate) mod tests {
         let err = sample_from(&mut song(), &heard, None, &passage, &dir).unwrap_err();
         assert!(err.ends_with("ask for kinds with phrases or chops, not passage"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `x` heard on a grid of 2-second bars from its first moment, as a recording at 120 BPM is
+    fn on_grid(x: &Stereo) -> Analysis {
+        Analysis {
+            bpm: 120.0,
+            first_downbeat: 0.0,
+            bar_secs: 2.0,
+            bar_starts: Vec::new(),
+            phrases: Vec::new(),
+            ..analysis::analyze(x, Some((110.0, 130.0)))
+        }
+    }
+
+    #[test]
+    fn a_span_chosen_by_hand_falls_in_the_bars_it_covers_and_a_loop_in_the_nearest_whole_bars() {
+        let x = hummed(4, 8);
+        let a = on_grid(&x);
+        // on its bar lines, or within a twentieth of a bar of them: whole bars, nothing left out
+        assert_eq!(spanned(&a, (8.0, 10.0)), (4, 1, true));
+        assert_eq!(spanned(&a, (7.95, 12.05)), (4, 2, true));
+        // off them: the bars it falls in, what falls outside it left out
+        assert_eq!(spanned(&a, (8.3, 9.6)), (4, 1, false));
+        assert_eq!(spanned(&a, (7.5, 12.4)), (3, 4, false));
+        // a loop: the nearest whole bars, a bar at least
+        assert_eq!(nearest_bars(&a, (7.5, 12.4)), (4, 2));
+        assert_eq!(nearest_bars(&a, (8.2, 8.4)), (4, 1));
+        // as a phrase: where the hum is, sung; where it is not, the person's choice all the same
+        let sung = chosen(&x, None, &a, (4.0, 8.0));
+        assert_eq!((sung.first, sung.bars, sung.within), (2, 2, None));
+        assert!(sung.sung > 0.8, "{sung:?}");
+        let ask = Options { span: Some((10.3, 11.5)), bars: Some(4), ..Options::default() };
+        let found = find(&x, None, &a, None, &ask, 2);
+        assert_eq!(found.len(), 1, "the span alone, whatever was asked besides: {found:?}");
+        assert_eq!((found[0].first, found[0].bars, found[0].within), (5, 1, Some((10.3, 11.5))));
+        // a phrase of 3 bars comes round every 8, on the song's phrases, as one of 4 does
+        let bp = song();
+        let drop = bp.form.iter().position(|s| s.kind == SectionKind::Drop).unwrap();
+        assert_eq!(period(&bp, &[drop], 3, None, &[]).bars, 8);
+    }
+
+    #[test]
+    fn a_span_chosen_by_hand_is_sampled_there_whichever_way_it_goes_in() {
+        let dir = std::env::temp_dir().join(format!("ludwie-span-{}", std::process::id()));
+        // phrases sung in the third bar and the fifth: the fifth chosen, though two phrases were asked for
+        let x = sung_lines();
+        let a = on_grid(&x);
+        let heard = Heard { src: &x, stems: None, a: &a, name: "song" };
+        let mut bp = song();
+        let opt = Options { count: 2, span: Some((8.0, 10.0)), ..Options::default() };
+        let out = sample_from(&mut bp, &heard, None, &opt, &dir).unwrap();
+        assert_eq!(out.tracks, ["vox1"], "{:?}", out.lines);
+        assert!(out.lines[0].contains("bar 5 of song (the span chosen, "), "{}", out.lines[0]);
+        // a passage: the whole bars nearest it, however many
+        let mut bp = song();
+        let opt = Options { how: How::Passage, span: Some((8.1, 13.9)), ..Options::default() };
+        let out = sample_from(&mut bp, &heard, None, &opt, &dir).unwrap();
+        assert!(out.lines[0].contains("bars 5-7 of song"), "{}", out.lines[0]);
+        let passage = bp.loops.iter().find(|l| l.name == out.tracks[0]).unwrap();
+        assert!(matches!(passage.sound, Sound::Loop { beats, .. } if beats == 12.0), "{:?}", passage.sound);
+        // a stab: a span a hit long is the hit itself; a longer one, the sharpest hit in it, on one of its beats
+        let s = syllables();
+        let a = on_grid(&s);
+        let heard = Heard { src: &s, stems: None, a: &a, name: "ahs" };
+        let stab = |span| Options { how: How::Stabs, span: Some(span), ..Options::default() };
+        let out = sample_from(&mut song(), &heard, None, &stab((6.5, 6.8)), &dir).unwrap();
+        assert!(out.lines[0].contains("300 ms of ahs from 0:06.5"), "{}", out.lines[0]);
+        let mut bp = song();
+        let out = sample_from(&mut bp, &heard, None, &stab((5.9, 7.2)), &dir).unwrap();
+        let lane = bp.drums.iter().find(|d| d.name == out.tracks[0]).unwrap();
+        let Sound::Sample { label, .. } = &lane.sound else { panic!("{:?}", lane.sound) };
+        assert!(["0:06.0", "0:06.5", "0:07.0"].iter().any(|t| label.ends_with(t)), "{label}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_pieces_of_a_span_chosen_by_hand_are_each_kind_it_holds_there_once() {
+        // drums all through, the bass and the chords from the fifth bar on, no voice
+        let (mix, stems) = band();
+        let a = analysis::analyze_with(&mix, Some(&stems), None);
+        let heard = Heard { src: &mix, stems: Some(&stems), a: &a, name: "band" };
+        let span = (a.bar_start(8), a.bar_start(12));
+        let o = offer_from(&heard, None, &Options { span: Some(span), ..Options::default() }, 0).unwrap();
+        let kinds: Vec<Kind> = o.pieces.iter().map(|p| p.kind).collect();
+        assert!(kinds.contains(&Kind::Break) && kinds.contains(&Kind::Bass), "{kinds:?}");
+        let loops = kinds.iter().filter(|k| matches!(k, Kind::Hook | Kind::Passage)).count();
+        assert_eq!(loops, 1, "one loop of the instruments: {kinds:?}");
+        assert!(!kinds.contains(&Kind::Phrase), "no voice sings there: {kinds:?}");
+        assert!(o.no_phrase.as_deref().is_some_and(|e| e.starts_with("no voice sings in the span chosen")));
+        for p in o.pieces.iter().filter(|p| p.kind != Kind::Stab) {
+            assert_eq!((p.phrase.first, p.phrase.bars), (8, 4), "{:?} in the bars chosen", p.kind);
+        }
+        // where the drums play alone: the drums alone
+        let early = (a.bar_start(0), a.bar_start(2));
+        let o = offer_from(&heard, None, &Options { span: Some(early), ..Options::default() }, 0).unwrap();
+        let kinds: Vec<Kind> = o.pieces.iter().map(|p| p.kind).collect();
+        assert_eq!(kinds, [Kind::Break], "{kinds:?}");
+        // without the stems, as in a browser, from the mix's parts: there too no loop of instruments, though the kick
+        // rings in what is left of the drums
+        let a = analysis::analyze_with(&mix, None, None);
+        let heard = Heard { src: &mix, stems: None, a: &a, name: "band" };
+        let early = (a.bar_start(0), a.bar_start(2));
+        let o = offer_from(&heard, None, &Options { span: Some(early), ..Options::default() }, 0).unwrap();
+        let kinds: Vec<Kind> = o.pieces.iter().map(|p| p.kind).collect();
+        assert!(kinds.contains(&Kind::Break), "{kinds:?}");
+        assert!(!kinds.iter().any(|k| matches!(k, Kind::Hook | Kind::Passage)), "{kinds:?}");
+    }
+
+    #[test]
+    fn a_span_chosen_outside_the_recording_or_too_short_is_refused_saying_why() {
+        let dir = std::env::temp_dir().join(format!("ludwie-span-refused-{}", std::process::id()));
+        let x = sung_lines();
+        let ask = |span| Options { span: Some(span), ..Options::default() };
+        let err = sample(&mut song(), &x, "song", None, &ask((14.0, 20.0)), &dir).unwrap_err();
+        assert!(err.contains("is not in the recording, which lasts 0:16.0"), "{err}");
+        let err = sample(&mut song(), &x, "song", None, &ask((5.0, 5.05)), &dir).unwrap_err();
+        assert!(err.contains("too short to sample"), "{err}");
+        let err = pieces(&x, None, &ask((-1.0, 2.0)), 0).err().unwrap();
+        assert!(err.contains("is not in the recording"), "{err}");
+        // a silent span: what is sampled is brought to full scale, which would raise its noise as loud as music
+        let sr = SRF as usize;
+        let mut quiet = Stereo::zeros(16 * sr);
+        for i in 8 * sr..12 * sr {
+            let v = ((std::f64::consts::TAU * 220.0 * i as f64 / SRF).sin() * 0.3) as f32;
+            (quiet.l[i], quiet.r[i]) = (v, v);
+        }
+        let err = sample(&mut song(), &quiet, "quiet", None, &ask((1.0, 3.0)), &dir).unwrap_err();
+        assert!(err.contains("is silent"), "{err}");
+        let err = pieces(&quiet, None, &ask((1.0, 3.0)), 0).err().unwrap();
+        assert!(err.contains("is silent"), "{err}");
+        assert!(in_recording(&quiet, (8.5, 9.5)).is_ok(), "where it plays");
     }
 }

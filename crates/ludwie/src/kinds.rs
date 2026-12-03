@@ -571,6 +571,106 @@ pub fn cuts_of(
     drawn_cuts(kind, a, x, rest, Draw { seed, shown: &[], lengths }, rng)
 }
 
+/// a span chosen by hand this short is a stab whole, in seconds: as long as a hit and its decay
+pub const HIT_SECS: f64 = 0.5;
+
+/// The piece of `kind` the person chose by hand, cut from `x` (what it plays in) apart from `rest`: a loop, a break or a
+/// bass line in bars `first` to `first + bars` (the whole bars nearest the span chosen), a stab the hardest hit in
+/// `span`, in seconds (`chosen_stab`); scored and said as `cuts` scores and says a piece of its kind. None where what
+/// it is cut from does not play there, and for a loop of the instruments of the kind its section is not (a hook in the
+/// recording's hooks, another passage elsewhere), so that the span is offered once as a loop of them.
+pub fn chosen(
+    kind: Kind,
+    a: &Analysis,
+    x: &Stereo,
+    rest: &Stereo,
+    first: usize,
+    bars: u32,
+    span: (f64, f64),
+) -> Option<Cut> {
+    if kind == Kind::Stab {
+        return chosen_stab(a, x, rest, span);
+    }
+    let bars = bars.min(a.bars.saturating_sub(first) as u32);
+    if kind == Kind::Phrase || bars == 0 {
+        return None;
+    }
+    let range = first..first + bars as usize;
+    let loudest = (0..a.bars).map(|b| db(bar_power(a, x, b))).fold(f64::MIN, f64::max);
+    // what it is cut from plays there, in one of its bars at least
+    if range.clone().all(|b| db(bar_power(a, x, b)) < loudest - PRESENT_DB) {
+        return None;
+    }
+    // a loop of instruments plays notes, which a drum ringing in what is left of the drums does not (as `cuts` asks)
+    if matches!(kind, Kind::Hook | Kind::Passage) && !chordal(&bar_of(a, x, first)) {
+        return None;
+    }
+    let (hook, hooks) = hook_sections(a);
+    let in_hook = hooks.iter().any(|h| (h.start_bar..h.start_bar + h.bars).contains(&first));
+    if matches!(kind, Kind::Hook | Kind::Passage) && (kind == Kind::Hook) != in_hook {
+        return None;
+    }
+    let power = range.clone().map(|b| bar_power(a, x, b)).sum::<f64>() / bars as f64;
+    let others = range.map(|b| bar_power(a, rest, b)).sum::<f64>() / bars as f64;
+    let c =
+        Candidate { first, bars, features: features(kind, a, x, first, bars, db(power) - db(others), hook), fits: 1.0 };
+    let score = quality(kind, &c, weights(kind));
+    let about = about(kind, &c.features, a, first);
+    let section = a.sections.iter().position(|s| (s.start_bar..s.start_bar + s.bars).contains(&first));
+    let (print, strikes) = (print(a, x, first), strikes(a, x, first));
+    Some(Cut { kind, first, bars, score, about, section, drawn: score, print, strikes, span: None })
+}
+
+/// The stab the person chose by hand in `span` (in seconds) of the instruments `x` play apart from `rest`: all of it,
+/// when it is no longer than a hit (`HIT_SECS`), else its hardest hit (`analysis::onsets::superflux_hits`) and the beat
+/// after it, within the span; scored as `stabs` scores one. None where they strike nothing there, or play nothing.
+fn chosen_stab(a: &Analysis, x: &Stereo, rest: &Stereo, (from, to): (f64, f64)) -> Option<Cut> {
+    let beat = a.bar_secs / 4.0;
+    let at = |t: f64| ((t * SRF).max(0.0) as usize).min(x.len());
+    let (i0, i1) = (at(from), at(to));
+    if i1 <= i0 {
+        return None;
+    }
+    let mono = x.mono();
+    let hits = crate::analysis::onsets::superflux_hits(&mono[i0..i1]);
+    let hard = |h: &crate::analysis::onsets::Onset| h.rise.iter().sum::<f32>();
+    let hardest = hits.iter().enumerate().max_by(|(_, p), (_, q)| hard(p).total_cmp(&hard(q)));
+    let (start, end) = match hardest {
+        _ if to - from <= HIT_SECS => (from, to),
+        Some((_, h)) => {
+            let s = (i0 + h.at) as f64 / SRF;
+            (s, (s + beat).min(to))
+        }
+        None => return None,
+    };
+    let power = |y: &Stereo| {
+        let (j0, j1) = (at(start), at(end).max(at(start) + 1).min(y.len()));
+        y.l[j0..j1].iter().chain(&y.r[j0..j1]).map(|v| (*v as f64).powi(2)).sum::<f64>() / (2 * (j1 - j0)).max(1) as f64
+    };
+    let loudest = (0..a.bars).map(|b| db(bar_power(a, x, b))).fold(f64::MIN, f64::max);
+    if db(power(x)) < loudest - PRESENT_DB {
+        return None;
+    }
+    // how hard it comes in (struck hard where a hit leaps there at all) and how clean its tail is: how far into its
+    // beat the next hit a quarter as hard comes, all of it when none does
+    let (attack, tail) = match hardest {
+        Some((i, h)) => {
+            let next = hits[i + 1..].iter().find(|n| hard(n) >= 0.25 * hard(h)).map(|n| (i0 + n.at) as f64 / SRF);
+            (1.0, next.map_or(1.0, |n| ((n - start) / beat).clamp(0.0, 1.0)))
+        }
+        None => (0.3, 1.0),
+    };
+    let isolation = db(power(x)) - db(power(rest));
+    let first = usize::try_from(a.bar_at(start)).unwrap_or(0);
+    let c = Candidate { first, bars: 1, features: vec![attack, tail, isolation], fits: 1.0 };
+    let score = quality(Kind::Stab, &c, &[1.0, 0.8, 0.6]);
+    let about = about(Kind::Stab, &c.features, a, first);
+    let section = a.sections.iter().position(|s| (s.start_bar..s.start_bar + s.bars).contains(&first));
+    let print = beat_at(x, start, beat).into_iter().collect();
+    let (strikes, span) = (Vec::new(), Some((start, end)));
+    Some(Cut { kind: Kind::Stab, first, bars: 1, score, about, section, drawn: score, print, strikes, span })
+}
+
 /// What pieces are drawn for: the take (`seed`; the first, 0, offers the best), the pieces the take before offered
 /// (each its kind and where it is in the recording, in seconds), and the lengths asked for, in bars (those its kind
 /// takes, when none are).
@@ -579,6 +679,54 @@ struct Draw<'a> {
     seed: u64,
     shown: &'a [(Kind, f64, f64)],
     lengths: &'a [u32],
+}
+
+/// What a piece of `kind` (one cut on bars) is judged by, bars `first` to `first + bars` of `x`, what it is cut from,
+/// `isolation` decibels over the rest there: a break its isolation, how busy it is and how well it loops; a bass line
+/// how much it moves instead of how busy; a hook how much of the recording it stands for, how well it loops, its
+/// isolation and how salient its section is beside the recording's `hook`; another passage how unlike the hook it is,
+/// how well it loops and its isolation.
+fn features(
+    kind: Kind,
+    a: &Analysis,
+    x: &Stereo,
+    first: usize,
+    bars: u32,
+    isolation: f64,
+    hook: Option<&SectionGuess>,
+) -> Vec<f64> {
+    let loops = loopability(a, x, first, bars);
+    match kind {
+        Kind::Break => vec![isolation, busy(a, x, first, bars), loops],
+        Kind::Bass => vec![isolation, moves(a, x, first, bars), loops],
+        Kind::Hook => {
+            // how salient its section is: 1 for the hook's own, a half for one that pulls `HOOKS_NEAR` less
+            let salience = hook
+                .zip(a.sections.iter().find(|s| (s.start_bar..s.start_bar + s.bars).contains(&first)))
+                .map_or(1.0, |(h, s)| 1.0 - (hookness(h) - hookness(s)) / (2.0 * HOOKS_NEAR));
+            vec![fitness(a, first, bars), loops, isolation, salience]
+        }
+        Kind::Passage => {
+            let hook_chroma = hook.and_then(|h| chroma_of(a, h.start_bar, h.bars.min(4) as u32));
+            let alike = hook_chroma
+                .zip(chroma_of(a, first, bars.min(4)))
+                .and_then(|(h, own)| {
+                    crate::sampling::correlation(&h[..own.len().min(h.len())], &own[..own.len().min(h.len())])
+                })
+                .unwrap_or(0.0);
+            vec![1.0 - alike.max(0.0), loops, isolation]
+        }
+        Kind::Phrase | Kind::Stab => unreachable!("phrases and stabs are not cut on bars"),
+    }
+}
+
+/// how much each of a piece's `features` weighs in its quality (`quality`), by its kind
+fn weights(kind: Kind) -> &'static [f64] {
+    match kind {
+        Kind::Break | Kind::Bass => &[1.0, 0.6, 1.0],
+        Kind::Hook => &[1.0, 1.0, 0.5, 0.5],
+        _ => &[0.8, 1.0, 0.5],
+    }
 }
 
 /// `cuts`, drawn as `d` says
@@ -602,7 +750,6 @@ fn drawn_cuts(kind: Kind, a: &Analysis, x: &Stereo, rest: &Stereo, d: Draw, rng:
             .collect(),
         Kind::Break | Kind::Bass => a.sections.iter().collect(),
     };
-    let hook_chroma = hook.and_then(|h| chroma_of(a, h.start_bar, h.bars.min(4) as u32));
     let mut cands: Vec<Candidate> = Vec::new();
     for (first, bars, fits) in runs(lengths, &sections, a.bars) {
         let bar_range = first..first + bars as usize;
@@ -617,36 +764,10 @@ fn drawn_cuts(kind: Kind, a: &Analysis, x: &Stereo, rest: &Stereo, d: Draw, rng:
         }
         let others: f64 = bar_range.map(|b| bar_power(a, rest, b)).sum::<f64>() / bars as f64;
         let isolation = db(power) - db(others);
-        let loops = loopability(a, x, first, bars);
-        let features = match kind {
-            Kind::Break => vec![isolation, busy(a, x, first, bars), loops],
-            Kind::Bass => vec![isolation, moves(a, x, first, bars), loops],
-            Kind::Hook => {
-                // how salient its section is: 1 for the hook's own, a half for one that pulls `HOOKS_NEAR` less
-                let salience = hook
-                    .zip(a.sections.iter().find(|s| (s.start_bar..s.start_bar + s.bars).contains(&first)))
-                    .map_or(1.0, |(h, s)| 1.0 - (hookness(h) - hookness(s)) / (2.0 * HOOKS_NEAR));
-                vec![fitness(a, first, bars), loops, isolation, salience]
-            }
-            Kind::Passage => {
-                let alike = hook_chroma
-                    .zip(chroma_of(a, first, bars.min(4)))
-                    .and_then(|(h, own)| {
-                        crate::sampling::correlation(&h[..own.len().min(h.len())], &own[..own.len().min(h.len())])
-                    })
-                    .unwrap_or(0.0);
-                vec![1.0 - alike.max(0.0), loops, isolation]
-            }
-            Kind::Phrase | Kind::Stab => unreachable!("phrases and stabs are not cut on bars"),
-        };
+        let features = features(kind, a, x, first, bars, isolation, hook);
         cands.push(Candidate { first, bars, features, fits });
     }
-    let weights: &[f64] = match kind {
-        Kind::Break | Kind::Bass => &[1.0, 0.6, 1.0],
-        Kind::Hook => &[1.0, 1.0, 0.5, 0.5],
-        _ => &[0.8, 1.0, 0.5],
-    };
-    let q: Vec<f64> = cands.iter().map(|c| quality(kind, c, weights)).collect();
+    let q: Vec<f64> = cands.iter().map(|c| quality(kind, c, weights(kind))).collect();
     let top = q.iter().copied().fold(0.0, f64::max);
     let secs = |c: &Candidate| (a.bar_start(c.first), a.bar_start(c.first + c.bars as usize));
     let was_shown = |c: &Candidate| shown.iter().any(|&(k, f, t)| k == kind && same_span(secs(c), (f, t)));

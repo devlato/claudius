@@ -284,6 +284,13 @@ pub(crate) enum Cmd {
         /// the best piece of each other kind; with --how chops, chopped onto pads); default: its phrases
         #[arg(long, value_delimiter = ',')]
         kinds: Vec<String>,
+        /// the span of the recording to sample, chosen by hand: from --start to --end seconds into it, cut there and
+        /// nowhere else on its own bar lines (a phrase silent outside it, a passage or a loop in the whole bars nearest
+        /// it, a stab the sharpest hit in it); default: ludwie chooses
+        #[arg(long, requires = "end")]
+        start: Option<f64>,
+        #[arg(long, requires = "start")]
+        end: Option<f64>,
         #[command(flatten)]
         ears: EarsArgs,
         #[arg(short, long, default_value = "out")]

@@ -239,7 +239,11 @@ engine answers as (`Listen::what`), so another analysis that ends first is never
 (`Import::hearing_answered`). Each
 recording held is counted, so that what comes of one held before stays in the window unshown, and one chosen while
 another is heard goes once that one is answered. The window draws its sections over its `waveform` with its `phrases` marked, each played
-from the recording ludwie kept (`/api/listened/`) or, in the demo, the file itself; the Sample window keeps what was
+from the recording ludwie kept (`/api/listened/`) or, in the demo, the file itself. A drag across the waveform
+chooses a span to sample by hand (`Import::chosen`, through `Pick`): `snapped` puts its ends on the recording's bar
+lines, or its beats under a bar (free with Alt held), a drag from an edge moves that edge, a click inside it plays it
+round and round (`Player::set_loop`), and every way sends it (`start` and `end`; `Listen::span`, `Upload::span`,
+`Offer::span`), the sampler cutting there (`sampler::Options::span`); the Sample window keeps what was
 heard in the recording it offers pieces of, for its timeline. The ways are cards, and where and how often are chips. Its search of the free libraries
 (`Backend::search_library`: `/api/library/search`, or in the demo ludwie's site, as the demo's sampler asks it)
 lists `LibraryHit`s, each heard in a player of the window's own (`Import::hear`: a browser plays its URL; the app

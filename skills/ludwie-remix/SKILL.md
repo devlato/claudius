@@ -268,6 +268,13 @@ song.mp3 into the song: vox1, vox2"), the lines after it where each phrase came 
   kept as `keep_pieces` keeps it (a break beside the song's drums, a bass line in place of its bass, a loop of the
   hook or of another passage, a stab struck by a drum lane); `phrase` among them adds `count` phrases, and `how:
   "chops"` chops each onto pads. When the person wants to hear the pieces and choose, use `sample_pieces` instead.
+- **The part the person chose** (`start` and `end`, in seconds into the recording): "sample the bit at 1:12 to 1:20",
+  "use the horns after the second chorus". ludwie cuts there and nowhere else, whichever `how`: a phrase in the bars
+  the span falls in (silent outside it), a passage or a loop in the whole bars nearest it, a stab the sharpest hit in
+  it. `analyze` lists the recording's bars and sections with where each starts, to turn "the second chorus" into
+  seconds; `sample_pieces` with `start` and `end` offers each kind the span holds (its voice, a loop of its
+  instruments, its drums, its bass line, a hit), and `add_take` with them adds only the span. Use it whenever the
+  person says which part they want, or did not like the part ludwie chose.
 - **How often it comes round** (`every`): `once` ("once in each chorus"), `2`, `4`, `8` or `16` ("every four bars"),
   or `through` ("loop it all through the break"). Said nothing, the song decides by its genre and what its sections
   play (once where a lead or a voice sings already, every other time round in a genre built on samples, every 8 bars

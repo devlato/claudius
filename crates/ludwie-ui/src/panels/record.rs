@@ -330,6 +330,8 @@ pub struct Upload {
     pub file: Option<String>,
     /// the library's record of it, when a free library offered it: what the demo's engine credits it by
     pub found: Option<serde_json::Value>,
+    /// the span of it the person chose, from where to where in seconds: the take is cut to it
+    pub span: Option<(f64, f64)>,
 }
 
 /// a take recorded and not kept yet
@@ -1521,6 +1523,7 @@ fn keep(cx: &mut Cx) {
         request: asked,
         file: None,
         found: None,
+        span: None,
     });
 }
 

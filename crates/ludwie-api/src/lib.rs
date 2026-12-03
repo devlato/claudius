@@ -839,6 +839,9 @@ pub enum Listen {
         sections: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         every: Option<String>,
+        /// the span of it chosen by hand, from where to where in seconds (`Command::SampleSong`'s `start` and `end`)
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        span: Option<[f64; 2]>,
     },
     ExtractGroove {
         name: String,
@@ -856,6 +859,10 @@ pub enum Listen {
         /// the library's record of it, when a free library offered it (`LibraryHit::found`): the take credits it
         #[serde(default, skip_serializing_if = "Option::is_none")]
         found: Option<serde_json::Value>,
+        /// the span of it chosen by hand, from where to where in seconds: the take is cut to it (`Command::AddTake`'s
+        /// `start` and `end`)
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        span: Option<[f64; 2]>,
     },
     /// the auto-sampler's pieces of a recording, offered before any goes into the song, as `/api/sample/pieces`
     /// offers them (`seed`, `count`: as for `sample_pieces`)
@@ -871,6 +878,9 @@ pub enum Listen {
         /// the kinds of piece to offer (`PIECE_KINDS`); none: every kind it holds
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         kinds: Vec<String>,
+        /// the span of it chosen by hand, from where to where in seconds (`Command::SamplePieces`' `start` and `end`)
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        span: Option<[f64; 2]>,
     },
     /// the answers to pitch check `id`, sung over its phrases from their first beat, as `/api/pitch-check` hears them
     PitchCheck {
@@ -2507,6 +2517,14 @@ pub enum Command {
         /// "stab"): `count` phrases and the best piece of each other kind; none: its phrases, or as `how` says
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         kinds: Vec<String>,
+        /// the span of the recording to sample, chosen by hand, from `start` to `end` seconds into it: what is sampled
+        /// is cut there and nowhere else, on its own bar lines (a sung phrase silent outside the span; a passage, a loop
+        /// or a break in the whole bars nearest it; a stab the sharpest hit in it, or all of it when half a second or
+        /// shorter); none: ludwie chooses
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<f64>,
     },
     /// a recording (an audio file) as a take: it plays once from the start of section `from`, on through the sections
     /// after it as long as it lasts, at the song's tempo; ludwie keeps a copy with the song
@@ -2519,6 +2537,12 @@ pub enum Command {
         /// vocal, lead, chords, keys, bass, drums or texture: how loud the mix makes it (default lead)
         #[serde(default)]
         role: Option<String>,
+        /// only the span of the recording from `start` to `end` seconds in, chosen by hand: the take is cut to it (all
+        /// of it, without one)
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<f64>,
     },
     /// take `track` cut down to its recording from `start` to `end` seconds in (to its end without one): the cut plays
     /// from the start of the same section, the recording stays for undo
@@ -2659,6 +2683,12 @@ pub enum Command {
         find: Option<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         kinds: Vec<String>,
+        /// the span to offer pieces of, chosen by hand, from `start` to `end` seconds in (as for `SampleSong`): each kind
+        /// it holds there, once; none: the best of all of it
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<f64>,
     },
     /// the recording the auto-sampler offered pieces of, drawn again for take `seed` (the next one by default)
     RedrawPieces {

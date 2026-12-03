@@ -425,12 +425,13 @@ impl Host {
                     Err(e) => self.no(e),
                 }
             }
-            Listen::SampleSong { found, how, sections, every, .. } => {
+            Listen::SampleSong { found, how, sections, every, span, .. } => {
                 let Some(mut bp) = self.bp.clone() else {
                     return self.no("no song yet: start one with a new song, then sample a recording into it");
                 };
+                let span = span.map(|[from, to]| (from, to));
                 let opt = match listen::sampling(None, None, None, sections.clone(), how.as_deref())
-                    .and_then(|o| Ok(ludwie::sampler::Options { every: listen::every(every.as_deref())?, ..o }))
+                    .and_then(|o| Ok(ludwie::sampler::Options { every: listen::every(every.as_deref())?, span, ..o }))
                 {
                     Ok(opt) => opt,
                     Err(e) => return self.no(e),
@@ -451,18 +452,24 @@ impl Host {
             }
             Listen::PitchCheck { id } => self.hear_pitch_check(*id, &x),
             Listen::OpenProject { .. } => self.no("a project is opened, not listened to"),
-            Listen::SamplePieces { seed, count, found, kinds, .. } => {
+            Listen::SamplePieces { seed, count, found, kinds, span, .. } => {
                 let kinds = match crate::listen::kinds(kinds) {
                     Ok(k) => k,
                     Err(e) => return self.no(e),
                 };
                 let count = count.map_or(2, |c| c as usize);
-                let opt = ludwie::sampler::Options { count, kinds, ..Default::default() };
+                let span = span.map(|[from, to]| (from, to));
+                let opt = ludwie::sampler::Options { count, kinds, span, ..Default::default() };
                 self.offer_pieces(Arc::new(x), &name, found.clone(), opt, seed.unwrap_or(0))
             }
-            Listen::Take { from, track, role, found, .. } => {
+            Listen::Take { from, track, role, found, span, .. } => {
                 let Some(mut bp) = self.bp.clone() else {
                     return self.no("no song yet: start one with a new song, then record a take for it");
+                };
+                // the span of it chosen by hand, when one was
+                let x = match listen::cut_to(x, span.map(|[from, to]| (from, to))) {
+                    Ok(x) => x,
+                    Err(e) => return self.no(e),
                 };
                 let secs = x.secs();
                 if secs > model::MAX_SECONDS {
@@ -2412,6 +2419,7 @@ mod tests {
             role: role.into(),
             recording: false,
             found: None,
+            span: None,
         };
         assert_eq!(take("intro", "vocal").what(), "take");
         let added = Listen::Take {
@@ -2421,6 +2429,7 @@ mod tests {
             role: "vocal".into(),
             recording: true,
             found: None,
+            span: None,
         };
         assert_eq!(added.what(), "add_recording", "the Add a recording window's answer is its own");
         let heard = Listen::Analyze { name: "a song.m4a".into(), recording: true };
@@ -2516,6 +2525,7 @@ mod tests {
             count: Some(1),
             found: Some(found),
             kinds: vec!["phrase".into()],
+            span: None,
         };
         assert_eq!(offer.what(), "sample_pieces");
         let r = h.listen(&offer, wav(&x));
@@ -2688,6 +2698,7 @@ mod tests {
             role: "texture".into(),
             recording: true,
             found: Some(found),
+            span: None,
         };
         assert!(h.listen(&take, wav(&a_song())).ok);
         let bp = h.blueprint().unwrap().clone();
@@ -2736,6 +2747,7 @@ mod tests {
             role: "vocal".into(),
             recording: false,
             found: None,
+            span: None,
         };
         assert!(h.listen(&take, wav(&sung)).ok);
         let r = command(&mut h, json!({"cmd": "tune", "track": "take1"}));
@@ -2945,6 +2957,7 @@ mod tests {
             how: how.map(str::to_string),
             sections: Vec::new(),
             every: every.map(str::to_string),
+            span: None,
         };
         let refused = h.listen(&sampling(None, Some("3")), wav(&x));
         assert!(!refused.ok && refused.message.contains('3'), "{}", refused.message);
@@ -2977,5 +2990,35 @@ mod tests {
             r.message
         );
         assert_eq!(h.blueprint().cloned(), before);
+        // a span chosen on the page is sampled there: the sung bars from the fourth second, whichever way
+        let chosen = |how: &str, span: [f64; 2]| Listen::SampleSong {
+            name: "vocal.wav".into(),
+            found: None,
+            how: Some(how.to_string()),
+            sections: Vec::new(),
+            every: None,
+            span: Some(span),
+        };
+        let r = h.listen(&chosen("phrases", [4.0, 12.0]), wav(&x));
+        assert!(r.ok && r.message.contains("(the span chosen, "), "{}", r.message);
+        let r = h.listen(&chosen("passage", [0.0, 3.0]), wav(&x));
+        assert!(r.ok && r.message.contains("the span chosen"), "{}", r.message);
+        let r = h.listen(&chosen("phrases", [14.0, 30.0]), wav(&x));
+        assert!(!r.ok && r.message.contains("is not in the recording"), "{}", r.message);
+        // a take cut to the span chosen: as long as it
+        let take = Listen::Take {
+            name: "vocal.wav".into(),
+            from: "intro".into(),
+            track: Some("cut".into()),
+            role: "vocal".into(),
+            recording: true,
+            found: None,
+            span: Some([4.0, 6.0]),
+        };
+        assert!(h.listen(&take, wav(&x)).ok);
+        let bp = h.blueprint().unwrap();
+        let cut = bp.loops.iter().find(|l| l.name == "cut").expect("the take");
+        let model::Sound::Loop { beats, .. } = &cut.sound else { panic!("{:?}", cut.sound) };
+        assert!((beats - 2.0 * bp.bpm / 60.0).abs() < 0.05, "two seconds of it: {beats} beats at {} BPM", bp.bpm);
     }
 }

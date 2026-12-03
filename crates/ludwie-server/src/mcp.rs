@@ -563,6 +563,12 @@ pub struct TakeArgs {
     /// vocal, lead, chords, keys, bass, drums or texture: how loud the mix makes it (default lead)
     #[serde(default)]
     pub role: Option<String>,
+    /// only the span of the recording from `start` to `end` seconds in, chosen by hand: the take is cut to it (both, or
+    /// neither: all of it)
+    #[serde(default)]
+    pub start: Option<f64>,
+    #[serde(default)]
+    pub end: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -597,6 +603,14 @@ pub struct PiecesArgs {
     /// drums), bass (its bass line); default every kind it holds
     #[serde(default)]
     pub kinds: Vec<String>,
+    /// the span to offer pieces of, chosen by hand: from `start` to `end` seconds into the recording (both, or
+    /// neither: the best of all of it). Each kind it holds there is offered once, cut there: its voice as a phrase, a
+    /// loop of its instruments (a hook where the recording's hooks are, another passage elsewhere), its drums, its bass
+    /// line and its hardest hit
+    #[serde(default)]
+    pub start: Option<f64>,
+    #[serde(default)]
+    pub end: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -790,6 +804,15 @@ pub struct SampleArgs {
     /// best piece of each other kind, each kept as its kind plays, or chopped onto pads with how "chops"
     #[serde(default)]
     pub kinds: Vec<String>,
+    /// the span of the recording to sample, chosen by hand: from `start` to `end` seconds into it (both, or neither:
+    /// ludwie chooses). What is sampled is cut there and nowhere else, on the recording's own bar lines: a phrase in
+    /// the bars the span falls in, silent outside it; a passage, a loop or a break in the whole bars nearest it; a stab
+    /// the sharpest hit in it, or all of it when it is half a second or shorter. For when the person heard the part they
+    /// want: analyze lists the recording's bars and sections, with where each starts
+    #[serde(default)]
+    pub start: Option<f64>,
+    #[serde(default)]
+    pub end: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -1834,10 +1857,11 @@ impl Studio {
     }
 
     #[tool(
-        description = "Add a recording to the song as a take: an audio file someone recorded for it (a vocal, a guitar, a sung melody), which plays once from the start of section `from` and on through the sections after it for as long as it lasts, at the song's tempo. Each section keeps its own stretch of it: a section added (which plays none of the takes), removed or moved leaves the others playing what they played, and get_song shows each section's place in each take (`takes`, bars from the take's start). ludwie keeps a copy with the song, mixes the take by its role and judges it with the rest. It turns off like any track (toggle_layer)."
+        description = "Add a recording to the song as a take: an audio file someone recorded for it (a vocal, a guitar, a sung melody), which plays once from the start of section `from` and on through the sections after it for as long as it lasts, at the song's tempo. Each section keeps its own stretch of it: a section added (which plays none of the takes), removed or moved leaves the others playing what they played, and get_song shows each section's place in each take (`takes`, bars from the take's start). ludwie keeps a copy with the song, mixes the take by its role and judges it with the rest. It turns off like any track (toggle_layer). With `start` and `end` (seconds into the recording), only that span of it goes in."
     )]
     async fn add_take(&self, Parameters(a): Parameters<TakeArgs>) -> Result<String, String> {
-        self.edit(Command::AddTake { path: a.path, from: a.from, name: a.name, role: a.role }, true).await
+        let (start, end) = (a.start, a.end);
+        self.edit(Command::AddTake { path: a.path, from: a.from, name: a.name, role: a.role, start, end }, true).await
     }
 
     #[tool(
@@ -1860,11 +1884,11 @@ impl Studio {
     }
 
     #[tool(
-        description = "Offer the auto-sampler's pieces of a recording before any goes into the song, as producers sample records: `count` phrases sung whole that sound most like a voice (or like `find`), each cut in the quiet before its first word and after its last note's release (never inside a word), in whole bars of its own beat grid that are silent outside the phrase, and cleaned of its drums; and the best piece of each other kind it holds, on its bars: a loop of its hook and of another passage (the instruments, without the drums, bass and voice), its drums as a break, its bass line, a stab of its chords (one hit of the instruments and a beat of it, kept struck as a drum); and up to two more of the kinds producers sample most (breaks and bass lines) and the song's genre samples, where they are good and unlike those offered (a sparse groove and a busy one, never two cuts of one); asked for one kind, up to four of it. Each piece is scored as its kind (how alone what it is cut from plays there, how well it loops, how busy a break is, how much a bass line moves, how often a hook comes back) and says why. `kinds` asks for some only (phrase, hook, passage, break, bass, stab); a recording no voice sings in offers the rest. Each piece comes as it was cut and through a treatment (dusty tape, a washed echo, lo-fi crushing, a phaser, a telephone band, a stutter, a reversed tail). Lists each with its number (the phrases numbered as they come in the recording), its kind, where it is in the recording, its treatment, and the two files to hear (the studio's Sample window shows them side by side). Then redraw_pieces for another take, or keep_pieces to sample the chosen ones into the song, each as it was or treated. path: a file, or library:<id> from search_recordings."
+        description = "Offer the auto-sampler's pieces of a recording before any goes into the song, as producers sample records: `count` phrases sung whole that sound most like a voice (or like `find`), each cut in the quiet before its first word and after its last note's release (never inside a word), in whole bars of its own beat grid that are silent outside the phrase, and cleaned of its drums; and the best piece of each other kind it holds, on its bars: a loop of its hook and of another passage (the instruments, without the drums, bass and voice), its drums as a break, its bass line, a stab of its chords (one hit of the instruments and a beat of it, kept struck as a drum); and up to two more of the kinds producers sample most (breaks and bass lines) and the song's genre samples, where they are good and unlike those offered (a sparse groove and a busy one, never two cuts of one); asked for one kind, up to four of it. Each piece is scored as its kind (how alone what it is cut from plays there, how well it loops, how busy a break is, how much a bass line moves, how often a hook comes back) and says why. `kinds` asks for some only (phrase, hook, passage, break, bass, stab); a recording no voice sings in offers the rest. Each piece comes as it was cut and through a treatment (dusty tape, a washed echo, lo-fi crushing, a phaser, a telephone band, a stutter, a reversed tail). Lists each with its number (the phrases numbered as they come in the recording), its kind, where it is in the recording, its treatment, and the two files to hear (the studio's Sample window shows them side by side). Then redraw_pieces for another take, or keep_pieces to sample the chosen ones into the song, each as it was or treated. With `start` and `end` (seconds into the recording), the span the person chose instead: each kind it holds there, once, cut there. path: a file, or library:<id> from search_recordings."
     )]
     async fn sample_pieces(&self, Parameters(a): Parameters<PiecesArgs>) -> Result<String, String> {
         let (path, seed, count, bars, find, kinds) = (a.path, a.seed, a.count, a.bars, a.find, a.kinds);
-        self.pieces(Command::SamplePieces { path, seed, count, bars, find, kinds }).await
+        self.pieces(Command::SamplePieces { path, seed, count, bars, find, kinds, start: a.start, end: a.end }).await
     }
 
     #[tool(
@@ -1962,7 +1986,7 @@ impl Studio {
     }
 
     #[tool(
-        description = "Sample a recording into the song, in one of five ways (`how`). vocals: its whole voice, apart from the band (with the ears), sung through the song from its first downbeat to its end, so that its verses sing over the song's verses and its choruses over its hooks, whole: the song's sections follow the recording's bar for bar, each built from the song's own section of its kind (its drums, parts and mix stay), on the recording's chords, at its tempo or the multiple of it the genre plays, in its key (a track `vocals`; each section keeps its stretch of it); for putting a song's vocals over a beat, as a remix does. phrases (the default): the phrases of the recording that sample_pieces would offer first, those it sings whole that most sound like a voice singing (or `find`), each cut from the quiet before its first word to the quiet after its last, never inside a word or a held note, in the fewest of its bars that hold it, from its vocals apart (with the ears; else cleaned of its drums and of what plays to the sides); ludwie fits them to the song's tempo and key, places each in the sections that suit it (the drops and hooks, then the breaks ...) from the bar where its notes agree best with the song's chords, every so many bars, and mixes them as vocals (vox1, vox2 ...; a lead playing with them steps back 1.5 dB). passage: 4 to 16 bars (`bars`) of its best sung part played through as the verse or chorus of the drops and hooks (or `sections`), the song's chords there following the passage's; its voice when the ears take it apart, else the record as it plays with its lows out (`passage`): for a song built on a vocal, as trance and hip-hop producers do. chops: its best phrase cut in eighths, the slices with the voice played in a new syncopated rhythm, an instrument of the voice (`chops`). stabs: one short syllable of it struck on a few beats of every two bars, a drum lane of its own (`vox_stab`) whose steps set_drum_pattern changes. With `kinds` (as sample_pieces takes them), the best piece of each kind instead, as sample_pieces offers it first, each kept as keep_pieces keeps it (a break beside the song's drums, a bass line in place of its bass, a loop of the hook or of another passage where the song's chords play, a stab struck by a drum lane), or chopped onto pads when `how` is chops. Says what came of it in its first line (sampled 2 phrases of song.mp3 into the song: vox1, vox2), then where each piece came from and went, then listens. What it cut is kept with the song; undo takes it out."
+        description = "Sample a recording into the song, in one of five ways (`how`). vocals: its whole voice, apart from the band (with the ears), sung through the song from its first downbeat to its end, so that its verses sing over the song's verses and its choruses over its hooks, whole: the song's sections follow the recording's bar for bar, each built from the song's own section of its kind (its drums, parts and mix stay), on the recording's chords, at its tempo or the multiple of it the genre plays, in its key (a track `vocals`; each section keeps its stretch of it); for putting a song's vocals over a beat, as a remix does. phrases (the default): the phrases of the recording that sample_pieces would offer first, those it sings whole that most sound like a voice singing (or `find`), each cut from the quiet before its first word to the quiet after its last, never inside a word or a held note, in the fewest of its bars that hold it, from its vocals apart (with the ears; else cleaned of its drums and of what plays to the sides); ludwie fits them to the song's tempo and key, places each in the sections that suit it (the drops and hooks, then the breaks ...) from the bar where its notes agree best with the song's chords, every so many bars, and mixes them as vocals (vox1, vox2 ...; a lead playing with them steps back 1.5 dB). passage: 4 to 16 bars (`bars`) of its best sung part played through as the verse or chorus of the drops and hooks (or `sections`), the song's chords there following the passage's; its voice when the ears take it apart, else the record as it plays with its lows out (`passage`): for a song built on a vocal, as trance and hip-hop producers do. chops: its best phrase cut in eighths, the slices with the voice played in a new syncopated rhythm, an instrument of the voice (`chops`). stabs: one short syllable of it struck on a few beats of every two bars, a drum lane of its own (`vox_stab`) whose steps set_drum_pattern changes. With `kinds` (as sample_pieces takes them), the best piece of each kind instead, as sample_pieces offers it first, each kept as keep_pieces keeps it (a break beside the song's drums, a bass line in place of its bass, a loop of the hook or of another passage where the song's chords play, a stab struck by a drum lane), or chopped onto pads when `how` is chops. With `start` and `end` (seconds into the recording), the span the person chose is sampled, whichever way: cut there and nowhere else, on the recording's own bar lines. Says what came of it in its first line (sampled 2 phrases of song.mp3 into the song: vox1, vox2), then where each piece came from and went, then listens. What it cut is kept with the song; undo takes it out."
     )]
     async fn sample_song(&self, Parameters(a): Parameters<SampleArgs>) -> Result<String, String> {
         let c = Command::SampleSong {
@@ -1974,6 +1998,8 @@ impl Studio {
             how: a.how,
             every: a.every,
             kinds: a.kinds,
+            start: a.start,
+            end: a.end,
         };
         self.edit(c, true).await
     }

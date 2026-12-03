@@ -8,34 +8,40 @@ use std::sync::Arc;
 use ludwie::audio::{self, Stereo};
 use ludwie::{config, model, scratch, take};
 use ludwie_api::Reply;
-use ludwie_session::listen::kind;
+use ludwie_session::listen::{cut_to, kind};
 
 use super::{App, no, ok};
 
 /// the largest take the studio may send: about 13 minutes of 32-bit float stereo at 48 kHz
 pub const MAX_TAKE: usize = 300 << 20;
 
+/// A take sent as the file itself (`/api/takes`): the section it starts with, its track's name and its role, the take
+/// request (`request_take`) it answers, the name of the file it is (which says its kind when its bytes do not), and the
+/// span of it chosen by hand, which the take is cut to.
+#[derive(Default)]
+pub struct TakeSent<'a> {
+    pub from: &'a str,
+    pub name: Option<&'a str>,
+    pub role: Option<&'a str>,
+    pub request: Option<u64>,
+    pub file: Option<&'a str>,
+    pub span: Option<(f64, f64)>,
+}
+
 impl App {
-    /// a recording sent as a file's bytes (WAV, FLAC, Ogg, MP3 or AIFF), added as a take; it answers take request
-    /// `request` when it was recorded for one
-    pub fn add_take_bytes(
-        self: &Arc<Self>,
-        bytes: Vec<u8>,
-        from: &str,
-        name: Option<&str>,
-        role: Option<&str>,
-        request: Option<u64>,
-        file: Option<&str>,
-    ) -> Reply {
+    /// a recording sent as a file's bytes (WAV, FLAC, Ogg, MP3 or AIFF), added as a take, cut to the span of it chosen
+    /// by hand when one was; it answers take request `t.request` when it was recorded for one
+    pub fn add_take_bytes(self: &Arc<Self>, bytes: Vec<u8>, t: &TakeSent) -> Reply {
         // the file's own name says its kind first, as the demo reads it; its bytes, when it has none
-        let named = file.and_then(|f| f.rsplit_once('.')).map(|(_, e)| e.to_ascii_lowercase());
+        let named = t.file.and_then(|f| f.rsplit_once('.')).map(|(_, e)| e.to_ascii_lowercase());
         let Some(ext) = named.or_else(|| kind(&bytes).map(str::to_string)) else {
             return no("send the take as a WAV, FLAC, Ogg, MP3, AAC or AIFF file", self.version());
         };
         let ext = ext.as_str();
-        match audio::load_bytes(bytes, ext) {
-            Ok(x) => self.answer(request, self.add_take(x, from, name, role, &take::Sources::default())),
-            Err(e) => no(format!("cannot read the take: {e:#}"), self.version()),
+        let x = audio::load_bytes(bytes, ext).map_err(|e| format!("cannot read the take: {e:#}"));
+        match x.and_then(|x| cut_to(x, t.span)) {
+            Ok(x) => self.answer(t.request, self.add_take(x, t.from, t.name, t.role, &take::Sources::default())),
+            Err(e) => no(e, self.version()),
         }
     }
 
@@ -231,21 +237,17 @@ impl App {
         ludwie_session::listen::decode(bytes, name)
     }
 
-    /// the recording at `path` added as a take; the song keeps a copy of it
-    pub(super) fn add_take_file(
-        self: &Arc<Self>,
-        path: &Path,
-        from: &str,
-        name: Option<&str>,
-        role: Option<&str>,
-    ) -> Reply {
+    /// the recording at `path` added as a take, cut to the span of it chosen by hand when one was; the song keeps a copy
+    /// of it
+    pub(super) fn add_take_file(self: &Arc<Self>, path: &Path, t: &TakeSent) -> Reply {
         if let Err(e) = self.readable(path) {
             return no(e, self.version());
         }
         // a recording downloaded from a library credits it (the `.json` beside it)
-        match audio::load_once(path) {
-            Ok(x) => self.add_take(x, from, name, role, &take::credited(path)),
-            Err(e) => no(format!("cannot read {}: {e:#}", path.display()), self.version()),
+        let x = audio::load_once(path).map_err(|e| format!("cannot read {}: {e:#}", path.display()));
+        match x.and_then(|x| cut_to(x, t.span)) {
+            Ok(x) => self.add_take(x, t.from, t.name, t.role, &take::credited(path)),
+            Err(e) => no(e, self.version()),
         }
     }
 

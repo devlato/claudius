@@ -1771,6 +1771,7 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
             found: None,
             recording: false,
             ticket,
+            span: None,
         });
     }
 }
@@ -2011,6 +2012,7 @@ mod tests {
             found: None,
             recording: false,
             ticket: Some(43),
+            span: None,
         });
         view.new_song.open = false;
         assert!(matches!(frame(&mut view)[..], [Command::StopRemake { ticket: 43 }]), "stopped by its ticket");

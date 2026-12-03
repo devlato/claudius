@@ -35,7 +35,7 @@ pub(crate) use phone::{Running, Take};
 pub use commands::{MAX_PROJECT, analysis_text};
 pub(crate) use commands::{Remade, RemakeAsk, groove_name, sampling};
 pub use release::{MAX_ARTWORK, report_lines};
-pub use takes::MAX_TAKE;
+pub use takes::{MAX_TAKE, TakeSent};
 
 pub struct Settings {
     /// read the Apple Loops / user library for recorded sounds

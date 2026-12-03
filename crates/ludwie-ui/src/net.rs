@@ -179,7 +179,8 @@ fn listen_request(l: &crate::panels::Listen) -> (&'static str, &'static str, Str
             false => format!("&sections={}", query_value(&l.sections.join(","))),
         };
         let every = l.every.as_deref().map_or_else(String::new, |e| format!("&every={}", query_value(e)));
-        return ("sample_song", "/api/sample", format!("{name}{how}{sections}{every}"));
+        let span = span_query(l.span);
+        return ("sample_song", "/api/sample", format!("{name}{how}{sections}{every}{span}"));
     }
     if l.groove {
         return ("extract_groove", "/api/groove", name);
@@ -198,6 +199,11 @@ fn listen_request(l: &crate::panels::Listen) -> (&'static str, &'static str, Str
     }
 }
 
+/// the span of a recording chosen by hand in a request's query: `&start=..&end=..`, in seconds; nothing without one
+fn span_query(span: Option<(f64, f64)>) -> String {
+    span.map_or_else(String::new, |(from, to)| format!("&start={from:.3}&end={to:.3}"))
+}
+
 /// a recording to listen to as the demo's engine takes it, which listens to it as the app does (`listen_request`)
 fn demo_listen(l: &crate::panels::Listen) -> ludwie_api::Listen {
     use ludwie_api::Listen;
@@ -209,6 +215,7 @@ fn demo_listen(l: &crate::panels::Listen) -> ludwie_api::Listen {
             how: l.how.clone(),
             sections: l.sections.clone(),
             every: l.every.clone(),
+            span: l.span.map(|(from, to)| [from, to]),
         };
     }
     if l.groove {
@@ -758,7 +765,7 @@ impl Backend {
     /// added (`recording`). A recording a free library offered carries its record (`found`), which the demo's engine
     /// credits it by; a ludwie adds those by their id instead.
     pub fn upload_take(&mut self, t: crate::panels::record::Upload, recording: bool) {
-        let crate::panels::record::Upload { wav, from, name, role, request, file, found } = t;
+        let crate::panels::record::Upload { wav, from, name, role, request, file, found, span } = t;
         let mut query = format!("from={}&role={}", query_value(&from), query_value(&role));
         if let Some(name) = &name {
             query.push_str(&format!("&name={}", query_value(name)));
@@ -769,6 +776,7 @@ impl Backend {
         if let Some(file) = &file {
             query.push_str(&format!("&file={}", query_value(file)));
         }
+        query.push_str(&span_query(span));
         let what = if recording { "add_recording" } else { "take" };
         match self {
             Backend::Remote(r) => r.upload_take(wav, &query, what),
@@ -782,6 +790,7 @@ impl Backend {
                     role,
                     recording,
                     found,
+                    span: span.map(|(from, to)| [from, to]),
                 };
                 m.listen(take, &wav)
             }
@@ -792,16 +801,24 @@ impl Backend {
     /// when none; the answer arrives as a reply to "sample_pieces", the pieces in the state).
     /// (`found`: the library's record of it, when a free library offered it, which the demo's engine credits the
     /// pieces kept by; a ludwie samples those by their id)
-    pub fn offer_pieces(&mut self, bytes: Vec<u8>, name: &str, found: Option<serde_json::Value>, kinds: Vec<String>) {
+    /// With `span`, the pieces of the span of it the person chose, from where to where in seconds.
+    pub fn offer_pieces(
+        &mut self,
+        bytes: Vec<u8>,
+        name: &str,
+        found: Option<serde_json::Value>,
+        kinds: Vec<String>,
+        span: Option<(f64, f64)>,
+    ) {
         match self {
             Backend::Remote(r) => {
                 let kinds = if kinds.is_empty() { String::new() } else { format!("&kinds={}", kinds.join(",")) };
-                let query = format!("name={}&count=4{kinds}", query_value(name));
+                let query = format!("name={}&count=4{kinds}{}", query_value(name), span_query(span));
                 r.listen(bytes, "/api/sample/pieces", &query, "sample_pieces")
             }
             Backend::Mock(m) => {
-                let name = name.to_string();
-                let offer = ludwie_api::Listen::SamplePieces { name, seed: None, count: Some(4), found, kinds };
+                let (name, span) = (name.to_string(), span.map(|(from, to)| [from, to]));
+                let offer = ludwie_api::Listen::SamplePieces { name, seed: None, count: Some(4), found, kinds, span };
                 m.listen(offer, &bytes)
             }
         }
@@ -1247,6 +1264,7 @@ mod tests {
             found: None,
             recording: false,
             ticket: None,
+            span: None,
         };
         let name = "name=My%20Song%20%28live%29%20%232.m4a";
         assert_eq!(listen_request(&base()), ("analyze", "/api/analyze", name.into()));
@@ -1276,5 +1294,10 @@ mod tests {
             ..base()
         };
         assert_eq!(listen_request(&placed).2, format!("{name}&sections=verse%2CChorus%202&every=4"));
+        // a span chosen by hand, to the app's ludwie and to the demo's engine alike
+        let spanned = Listen { sample: true, span: Some((72.25, 80.0)), ..base() };
+        assert_eq!(listen_request(&spanned).2, format!("{name}&start=72.250&end=80.000"));
+        let demo = demo_listen(&spanned);
+        assert!(matches!(demo, ludwie_api::Listen::SampleSong { span: Some([a, b]), .. } if a == 72.25 && b == 80.0));
     }
 }

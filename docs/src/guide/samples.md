@@ -230,6 +230,31 @@ heard before anything is asked: its length, tempo and key, whether a voice sings
 waveform, and each phrase its voice sings, marked where it is. Click a phrase to hear it. A recording chosen from a
 free library is fetched and heard the same way.
 
+### Choosing the span yourself
+
+When you know the part you want, drag across the waveform: the span you choose is sampled there and nowhere else,
+whichever way it goes in. The span snaps to the recording's bar lines, and a span shorter than a bar snaps to its
+beats; hold **Alt** (**Option** on a Mac) to drag it free. Drag an edge to move it. Under the waveform, the window
+says its bars and where it is (`bars 33-36 · 4 bars · 1:12.0 to 1:20.0`). **Hear it** plays it round and round, as
+a loop of it plays, and **Clear** lets ludwie choose again. The keys do the same: press Tab until the waveform has
+the focus, then the arrow keys move a span a bar (the first bar, when none is chosen yet), Shift with them changes its
+length, Space hears it and Esc lets it go.
+
+The button at the foot then says what it does with your span:
+
+- **Its sung phrases**: the span as one phrase, in the bars it falls in, silent outside the span when it does not
+  start and end on bar lines. **Sample your span** puts it in without the Sample window.
+- **Pieces of it**: **Choose pieces of your span** opens the Sample window on each kind of piece the span holds,
+  each cut there: its voice, a loop of its instruments, its drums, its bass line and its hardest hit.
+- **A passage**: the whole bars nearest the span, however many, played through as a verse or chorus.
+- **Chops**: the voice in the span, cut in eighths and played in a new rhythm.
+- **A stab**: the sharpest hit in the span. A span of half a second or less is the stab itself.
+- **Whole**: only the span, as a take.
+
+**Its vocals** take the whole voice, whatever span is chosen. The same goes for an assistant: `sample_song`,
+`sample_pieces` and `add_take` take `start` and `end`, in seconds, and so does `ludwie sample` (`--start` and
+`--end`).
+
 ### Choosing the pieces first
 
 With **Its sung phrases** chosen, **Choose its phrases →** opens the **Sample** window instead of sampling straight
