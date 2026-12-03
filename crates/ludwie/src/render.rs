@@ -184,7 +184,15 @@ pub struct TrackReport {
     /// sound)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time: Option<KeptTime>,
+    /// how loud it plays over the range rendered, as the mix hears it (levelled, ducked and panned): its peak in each of
+    /// `ENVELOPE_POINTS` equal stretches, 0 to 1 and more; what the studio lights its lanes by while the song plays
+    #[serde(skip_serializing)]
+    pub envelope: Vec<f32>,
 }
+
+/// how many stretches a track's level over the range rendered is told in (`TrackReport::envelope`): as many as the
+/// points the studio draws the song's waveform with
+pub const ENVELOPE_POINTS: usize = 1000;
 
 /// How a track of recorded audio keeps the song's time, as its onsets say: how tightly they gather on the song's
 /// sixteenths, against how tightly they gather on those of the tempo near it they keep best, and how far from their
@@ -1368,6 +1376,8 @@ impl<'a> Song<'a> {
             // a block at a time, each sample scaled, ducked and panned in that order; a block it holds only silence in
             // adds nothing
             let mut block = Stereo::zeros(BLOCK);
+            let mut envelope = vec![0f32; ENVELOPE_POINTS.min(n)];
+            let per = n.div_ceil(envelope.len().max(1)).max(1);
             let shape = |b: &mut Stereo, from: usize, n: usize| {
                 for j in 0..n {
                     b.l[j] *= gain;
@@ -1396,6 +1406,17 @@ impl<'a> Song<'a> {
                 shape(&mut block, from, k);
                 let (bl, br) = (&block.l[..k], &block.r[..k]);
                 let at = from - a;
+                // its peak in each stretch of the envelope the block reaches
+                let mut j = 0;
+                while j < k {
+                    let point = (at + j) / per;
+                    let to = ((point + 1) * per - at).min(k);
+                    let peak = bl[j..to].iter().zip(&br[j..to]).fold(0f32, |m, (l, r)| m.max(l.abs()).max(r.abs()));
+                    if let Some(e) = envelope.get_mut(point) {
+                        *e = e.max(peak);
+                    }
+                    j = to;
+                }
                 for (o, v) in bus.l[at..at + k].iter_mut().zip(bl) {
                     *o += v;
                 }
@@ -1429,6 +1450,7 @@ impl<'a> Song<'a> {
                 gain_db: (gain_db * 10.0).round() / 10.0,
                 low_end_db: trims[k],
                 time: time.clone(),
+                envelope,
             });
         }
         let mut sum = Stereo::zeros(n);
@@ -1611,6 +1633,30 @@ mod tests {
         }
         let n = x.len() as f64;
         assert!((e.sub - s / n).abs() < 1e-9 * s / n && (e.low - b / n).abs() < 1e-9 * b / n, "{e:?}");
+    }
+
+    #[test]
+    fn each_track_tells_how_loud_it_plays_over_the_song_silent_before_it_comes_in() {
+        let g = crate::genres::get("house").unwrap();
+        let bp = crate::compose::generate(&g, 1, &Default::default(), None);
+        let (a, b) = crate::evolve::preview_window(&bp, 32);
+        let p = crate::compose::arrange(&bp).slice(a, b);
+        let r = render(&p, &Options { stems: false, tail_secs: 1.0 }).unwrap();
+        let per = r.master.len().div_ceil(ENVELOPE_POINTS) as f64;
+        let mut late = 0;
+        for (t, report) in p.tracks.iter().zip(&r.tracks) {
+            assert_eq!(report.envelope.len(), ENVELOPE_POINTS, "{}", t.name);
+            let starts = t.notes.iter().map(|n| n.t).chain(t.clips.iter().map(|c| c.t));
+            let Some(first) = starts.reduce(f64::min) else { continue };
+            let at = (first * 60.0 / p.bpm * SRF / per) as usize;
+            if at < 20 {
+                continue;
+            }
+            late += 1;
+            assert!(report.envelope[..at - 2].iter().all(|&v| v < 1e-4), "{}: silent before it comes in", t.name);
+            assert!(report.envelope[at..].iter().any(|&v| v > 1e-3), "{}: heard once it comes in", t.name);
+        }
+        assert!(late > 0, "a track comes in after the stretch's start");
     }
 
     #[test]

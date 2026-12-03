@@ -188,7 +188,9 @@ The switcher over the arrangement opens the song's other two views in its place:
   filter's curve, a compressor's or a limiter's curve with its threshold, saturation's shape, a delay's repeats, a
   reverb's tail), its level and pan to drag with its meter, its sends into the reverb and delay returns, and the bus
   its sound goes into. The buses, the returns and the master are lanes of the same kind under the tracks, the master's
-  with its loudness and ceiling to drag, ending in the finished song. Pinch, or scroll with Ctrl or Cmd held, to zoom
+  with its loudness and ceiling to drag, ending in the finished song. While the song plays, each lane glows in its
+  colour by how much of the sound it gives at that moment, its bands grow and shrink with how loud it plays there, and
+  its meter shows its own level. Pinch, or scroll with Ctrl or Cmd held, to zoom
   around the pointer; scroll or drag the background to move about; **Fit** shows all of it. Click a block to change
   its settings in the inspector beside the lanes (numbers to drag, switches, modes, and everything else as the JSON the
   song keeps it as),

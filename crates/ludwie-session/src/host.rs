@@ -734,6 +734,7 @@ impl Host {
                 })
                 .collect(),
             waveform: views::waveform(&r, 1000),
+            levels: views::levels(&r),
             stems: Vec::new(),
         };
         self.say(format!("the first {PREVIEW_BARS} bars, to play while the whole song renders"));
@@ -781,6 +782,8 @@ impl Host {
                 .map(|s| (s.name.clone(), s.start_bar as f64 * 4.0 * spb, (s.start_bar + s.bars) as f64 * 4.0 * spb))
                 .collect(),
             waveform: views::waveform_of(&master, 1000),
+            // the window's render holds only its stretch: the whole song's levels as the last whole render heard them
+            levels: self.render.as_ref().map(|r| r.levels.clone()).unwrap_or_default(),
             stems: Vec::new(),
         };
         let at = w.start as f64 / ludwie::config::SRF;
@@ -1498,6 +1501,7 @@ impl Host {
                 .map(|s| (s.name.clone(), s.start_bar as f64 * 4.0 * spb, (s.start_bar + s.bars) as f64 * 4.0 * spb))
                 .collect(),
             waveform: views::waveform(&r, 1000),
+            levels: views::levels(&r),
             stems: Vec::new(),
         };
         // each track as it sits in the master: its own level, its gain staging, then the master's gain

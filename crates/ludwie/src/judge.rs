@@ -1361,6 +1361,7 @@ mod tests {
                     gain_db: 0.0,
                     low_end_db: 0.0,
                     time: Some(k),
+                    envelope: Vec::new(),
                 })
                 .collect();
             let r = Rendered {

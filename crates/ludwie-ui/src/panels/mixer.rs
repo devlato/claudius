@@ -41,6 +41,17 @@ pub(crate) fn envelope_db(render: &RenderView, t: f64) -> Option<(f32, f32)> {
     Some((20.0 * at.log10(), avg))
 }
 
+/// track `name`'s level `t` seconds in as the render heard it (`RenderView::levels`), as an amplitude (1: full
+/// scale); none when the render has no levels (an earlier ludwie's, or none yet)
+pub(crate) fn level_at(render: &RenderView, name: &str, t: f64) -> Option<f32> {
+    let (_, v) = render.levels.iter().find(|(n, _)| n == name)?;
+    if v.is_empty() || render.seconds <= 0.0 {
+        return None;
+    }
+    let i = ((t / render.seconds) * v.len() as f64).max(0.0) as usize;
+    v.get(i.min(v.len() - 1)).copied()
+}
+
 /// the layers of the section under bar `head`, if one is
 pub(crate) fn layers_at(song: &SongView, head: f64) -> Option<Vec<String>> {
     song.sections
@@ -93,9 +104,15 @@ pub fn show(ui: &mut Ui, cx: &mut Cx) {
                             ui.spacing_mut().item_spacing.x = 6.0;
                             for (i, t) in song.tracks.iter_mut().enumerate() {
                                 let on = sounds(t, layers.contains(&t.name), section_layers.as_deref(), solo);
-                                // while playing: the track's loudness riding the render's envelope, silent where it does not play
-                                let live =
-                                    env.map(|(at, avg)| t.loudness.filter(|_| on).map(|l| l as f32 + (at - avg)));
+                                // while playing: the track's own level there as the render heard it, silent where it
+                                // does not play; from a render without levels, its loudness riding the song's envelope
+                                let own = render
+                                    .filter(|_| playing)
+                                    .and_then(|r| level_at(r, &t.name, position))
+                                    .map(|a| Some(20.0 * a.max(1e-4).log10()).filter(|_| on));
+                                let live = own.or_else(|| {
+                                    env.map(|(at, avg)| t.loudness.filter(|_| on).map(|l| l as f32 + (at - avg)))
+                                });
                                 strip(ui, t, colors[i], h, live, solo, &mut out);
                             }
                         });
@@ -345,6 +362,20 @@ fn master(ui: &mut Ui, render: Option<&RenderView>, height: f32, live: Option<f3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tracks_level_is_read_where_the_playhead_is_and_none_from_a_render_without_levels() {
+        let render = RenderView {
+            seconds: 10.0,
+            levels: vec![("bass".into(), vec![0.0, 0.25, 0.5, 1.0])],
+            ..Default::default()
+        };
+        assert_eq!(level_at(&render, "bass", 0.0), Some(0.0));
+        assert_eq!(level_at(&render, "bass", 6.0), Some(0.5), "the third of four stretches of ten seconds");
+        assert_eq!(level_at(&render, "bass", 99.0), Some(1.0), "past the end: the last");
+        assert_eq!(level_at(&render, "lead", 6.0), None, "a track it has no level for");
+        assert_eq!(level_at(&RenderView { seconds: 10.0, ..Default::default() }, "bass", 6.0), None);
+    }
 
     /// `DOCK_HEIGHT` counts the space the dock draws around a strip as the studio draws it, so that a whole strip shows
     #[test]

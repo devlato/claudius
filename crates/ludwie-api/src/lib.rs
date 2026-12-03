@@ -1812,6 +1812,10 @@ pub struct RenderView {
     pub sections: Vec<(String, f64, f64)>,
     /// peak envelope for drawing, ~1000 points 0..1
     pub waveform: Vec<f32>,
+    /// each track's level over the song, by name, as the mix hears it: its peak at the waveform's points, 0 to 1 and
+    /// more (none from an earlier ludwie, or for a preview's window)
+    #[serde(default)]
+    pub levels: Vec<(String, Vec<f32>)>,
     /// track names that have stems at /api/stems/{version}/{track}.wav
     pub stems: Vec<String>,
 }
