@@ -1128,13 +1128,21 @@ async fn a_song_renamed_takes_its_folder_and_its_history_along_and_stays_one_pro
     assert!(app.command(Command::Save { stems: false, path: None }).ok);
     let st = app.state();
     assert!(!st.unsaved && st.folder.as_deref().is_some_and(|f| f.ends_with("house-first-light-4")), "{:?}", st.folder);
+    // and it is the project worked on most recently
+    let first = st.recent.first().map(|p| (p.title.as_str(), p.folder.ends_with("house-first-light-4")));
+    assert_eq!(first, Some(("First Light", true)), "{:?}", st.recent);
     app.settled(Duration::from_secs(240)).await;
+    // the songs' folders, without the list of recent projects kept beside them (`.recent.json`)
     let folders = || {
-        let mut v: Vec<String> =
-            std::fs::read_dir(&songs).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let mut v: Vec<String> = std::fs::read_dir(&songs)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| !name.starts_with('.'))
+            .collect();
         v.sort();
         v
     };
+    assert!(songs.join(".recent.json").is_file(), "the list of recent projects is kept in the songs folder");
     assert_eq!(folders(), ["house-first-light-4"]);
     // saved, its folder moves with it, its history in it, and it is saved there under the new title
     let r = app.command(Command::RenameSong { title: "Night Drive".into() });
@@ -1151,7 +1159,12 @@ async fn a_song_renamed_takes_its_folder_and_its_history_along_and_stays_one_pro
     assert_eq!(saved.title, "Night Drive");
     let history = std::fs::read_to_string(dir.join("history.jsonl")).unwrap();
     assert!(history.contains("First Light") && history.contains("Night Drive"), "both names in its history");
-    assert!(!app.state().unsaved, "moved, and saved there");
+    let st = app.state();
+    assert!(!st.unsaved, "moved, and saved there");
+    // the recent projects follow it to its new folder, and the folder it left holds no song to list
+    let recent: Vec<(&str, bool)> =
+        st.recent.iter().map(|p| (p.title.as_str(), p.folder.ends_with("house-night-drive-4"))).collect();
+    assert_eq!(recent, [("Night Drive", true)]);
     // undone, it is still the one project: saved again into the folder it lives in
     assert!(app.command(Command::Undo).ok);
     let st = app.state();

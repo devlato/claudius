@@ -235,7 +235,10 @@ as an MP3, which also saves the song's folder on the computer ludwie runs on. In
 The song's folder is its project ([design 0026](../design/0026-projects.md)): while the song has changes the folder
 does not have yet, a dot follows its title in the top bar and comes first in the window's title (`• Glass Garden —
 ludwie`), and saving takes it away. **Save as...** (Shift+Cmd+S, in the app) asks where to keep the project and by
-what name, and saves it in the folder named, which is the song's project from then on.
+what name, and saves it in the folder named, which is the song's project from then on. The first screen, before a song
+is open, lists the projects saved or opened most recently, and so does **Open**, under **Choose a file...**: a click
+opens one. The list is `.recent.json` in the songs folder, and a project whose folder holds no song any more drops off
+it.
 The **Export** menu downloads the song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis
 ([Exporting](../guide/export.md)), and renders each track on its own as a WAV (stems): the app asks where to save the
 file, and a browser downloads it. In the demo it offers WAV,

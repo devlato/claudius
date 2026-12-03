@@ -37,9 +37,10 @@ has unsaved changes, Cmd+S saves it, work is not lost to a crash, and on a Mac e
    project from then on. Download keeps its name and does what it does now: a file of the song's audio. Saving writes
    the score at once and the audio after the render, as save does now.
 4. **Recent projects.** The first screen lists the projects most recently saved or opened, newest first, each with its
-   title, genre, length and cover when it has one; File → Open Recent lists the last ten. A project whose folder is
-   gone drops off the list. The list is a settings file ([0016](0016-settings-any-later-ludwie-reads.md)) of folder
-   paths and nothing else.
+   title, genre and length; **Open** lists the last ten. A project whose folder holds no song any more drops off the
+   list. The list is `.recent.json` in the songs folder, folder paths and when each was worked on, read as a settings
+   file is ([0016](0016-settings-any-later-ludwie-reads.md)): in the songs folder rather than the settings folder, so
+   that each songs folder (and each test's) has its own.
 5. **Nothing lost to a crash.** While a song has unsaved changes, ludwie writes it every two minutes, and when the app
    quits, into a recovery folder (`recovery` in ludwie's settings folder, `config::settings_dir`, one folder per
    project), never over the project. Saving or closing the project without its changes removes it. At start, a recovery folder that a crash left

@@ -544,6 +544,15 @@ pub fn toolbar(ui: &mut Ui, cx: &mut Cx) {
                     crate::pick::choose(ui.ctx(), crate::pick::Want::Song);
                     ui.close();
                 }
+                if !cx.state.recent.is_empty() {
+                    ui.add_space(6.0);
+                    ui.separator();
+                    ui.label(RichText::new("Recent").strong());
+                    if let Some(folder) = recent_list(ui, &cx.state.recent, 10) {
+                        cx.out.push(Command::Load { path: folder });
+                        ui.close();
+                    }
+                }
             });
         let page = cfg!(target_arch = "wasm32");
         let (save, save_tip) = if demo {
@@ -1884,6 +1893,22 @@ pub(crate) fn save_as(cx: &mut Cx) {
     }
     #[cfg(target_arch = "wasm32")]
     let _ = cx;
+}
+
+/// The projects worked on most recently (design 0026), at most `most`, each a row of its title, genre and length, its
+/// folder in its tooltip: the folder of the one clicked, to open.
+pub(crate) fn recent_list(ui: &mut Ui, recent: &[ludwie_api::RecentProject], most: usize) -> Option<String> {
+    let mut chosen = None;
+    for p in recent.iter().take(most) {
+        let words = format!("{} · {}", super::genre_words(&p.genre), super::fmt_time(p.seconds));
+        let row = ui
+            .add(egui::Button::new(RichText::new(&p.title).strong()).right_text(RichText::new(words).color(TEXT_DIM)))
+            .on_hover_text(format!("open the project in {}", p.folder));
+        if row.clicked() {
+            chosen = Some(p.folder.clone());
+        }
+    }
+    chosen
 }
 
 /// a song title as a file name: `Glass Garden` -> `glass-garden`

@@ -182,6 +182,21 @@ pub struct State {
     /// whether the open song has changes its folder does not have yet: never saved, or changed since (design 0026)
     #[serde(default)]
     pub unsaved: bool,
+    /// the projects worked on most recently, newest first (design 0026)
+    #[serde(default)]
+    pub recent: Vec<RecentProject>,
+}
+
+/// a project worked on recently: its folder, its song's title, genre and length, and when it was saved or opened
+/// (seconds since 1970)
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct RecentProject {
+    pub folder: String,
+    pub title: String,
+    pub genre: String,
+    pub seconds: f64,
+    pub at: u64,
 }
 
 /// The pieces the auto-sampler offers from a recording before any goes into the song (`sample_pieces`), each as it was
