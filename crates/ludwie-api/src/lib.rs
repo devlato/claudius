@@ -2108,6 +2108,9 @@ pub enum Command {
     Recover {
         keep: bool,
     },
+    /// the copy of the song kept against a crash taken away: its changes were let go of, as the studio's window closed
+    /// without saving them (design 0026)
+    DropCopy {},
     /// write blueprint.json + song.wav/mp3 + script into a folder (default: a fresh folder under out/)
     Save {
         #[serde(default)]

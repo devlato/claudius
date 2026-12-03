@@ -241,7 +241,9 @@ opens one. The list is `.recent.json` in the songs folder, and a project whose f
 it. While a song has changes not saved, ludwie copies it every two minutes into `.recovery` in the songs folder,
 never over its project, and takes the copy away once the song is saved. If ludwie stops before then (a crash, a
 power cut), the next time it starts it offers the copy once: **Recover** opens the song as it was, in its project and
-with its changes not saved; **Throw it away** lets it go.
+with its changes not saved; **Throw it away** lets it go. In the app, closing the window or quitting while the song has
+changes not saved asks first: **Save** saves them in the song's folder and then closes, **Don't save** closes and lets
+them go (its copy goes too, so the next start offers nothing), and **Cancel** keeps the window open.
 The **Export** menu downloads the song as WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus or Ogg Vorbis
 ([Exporting](../guide/export.md)), and renders each track on its own as a WAV (stems): the app asks where to save the
 file, and a browser downloads it. In the demo it offers WAV,

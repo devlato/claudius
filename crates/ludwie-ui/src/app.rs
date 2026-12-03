@@ -831,7 +831,14 @@ impl Studio {
                         ticket: None,
                     });
                 }
-                Step::Exit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                // a scripted run ends without asking about changes not saved
+                Step::Exit => {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        self.view.closing = panels::Closing::Done;
+                    }
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
             }
         }
         // what the Record window says, and offers for MIDI keyboards, for whoever runs the plan to read
@@ -1455,6 +1462,68 @@ fn set_title(ctx: &egui::Context, title: &str) {
 }
 
 impl Studio {
+    /// The window closed, or the app quit, while the song has changes its project's folder does not have yet (design
+    /// 0026): the close waits, and a window asks whether to save them (`closing_dialog`); saved, the window closes. A
+    /// song in the demo, which keeps nothing, has no changes to ask about.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn ask_before_closing(&mut self, ctx: &egui::Context) {
+        use panels::Closing;
+        let asked = ctx.input(|i| i.viewport().close_requested());
+        match self.view.closing {
+            Closing::No if asked && self.state.unsaved && self.server_url.is_some() => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.view.closing = Closing::Asking;
+            }
+            Closing::Asking if asked => ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose),
+            Closing::Saving if !self.state.unsaved => {
+                self.view.closing = Closing::Done;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            // the copy's command sent: closed once it has gone out to ludwie
+            Closing::Dropping if self.out.is_empty() && self.inflight == 0 => {
+                self.view.closing = Closing::Done;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Closing::Saving | Closing::Dropping if asked => ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose),
+            _ => {}
+        }
+    }
+
+    /// what the window asking about changes not saved, before it closes, was answered (`ask_before_closing`)
+    #[cfg(not(target_arch = "wasm32"))]
+    fn closing_dialog(&mut self, ctx: &egui::Context) {
+        use panels::Closing;
+        if self.view.closing != Closing::Asking {
+            return;
+        }
+        let title = self.state.song.as_ref().map_or_else(|| "The song".to_string(), |s| format!("“{}”", s.title));
+        egui::Window::new("Save the changes?")
+            .id(egui::Id::unique("closing"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.set_width(400.0);
+                ui.label(RichText::new(format!("{title} has changes that are not saved.")).strong());
+                ui.label(RichText::new("Save them in the song's folder before ludwie closes?").color(TEXT_DIM));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if widgets::primary(ui, "Save", true).clicked() {
+                        self.out.push(Command::Save { path: None, stems: false });
+                        self.view.closing = Closing::Saving;
+                    }
+                    if ui.button("Don't save").on_hover_text("close, and let the changes go").clicked() {
+                        // and the copy kept against a crash goes too, so the next start does not offer it
+                        self.out.push(Command::DropCopy {});
+                        self.view.closing = Closing::Dropping;
+                    }
+                    if ui.button("Cancel").on_hover_text("keep the window open").clicked() {
+                        self.view.closing = Closing::No;
+                    }
+                });
+            });
+    }
+
     /// The page's title, as the app's window's (`desktop::title`): the song's, with a dot first while it has changes
     /// its project's folder does not have yet, and the studio's.
     #[cfg(target_arch = "wasm32")]
@@ -1487,6 +1556,9 @@ impl eframe::App for Studio {
         // the media keys, Now Playing and the notifications, while the window is hidden too
         #[cfg(not(target_arch = "wasm32"))]
         self.desktop.tick(ctx, &self.state, &mut self.player);
+        // the window closed with changes not saved: it waits while a window asks about them
+        #[cfg(not(target_arch = "wasm32"))]
+        self.ask_before_closing(ctx);
         // in a browser, the page's title says the song as the app's window does, with its unsaved dot
         #[cfg(target_arch = "wasm32")]
         self.page_title();
@@ -1685,6 +1757,9 @@ impl eframe::App for Studio {
             }
         });
         let can_hear = self.backend.can_hear();
+        // the window closing with changes not saved, asked about (design 0026)
+        #[cfg(not(target_arch = "wasm32"))]
+        self.closing_dialog(&ctx);
         {
             let mut cx = Cx {
                 state: &mut self.state,
