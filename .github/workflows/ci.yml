@@ -58,24 +58,21 @@ jobs:
           cache-key: clippy
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-  test:
-    name: tests (${{ matrix.os }}, half ${{ matrix.half }})
+  test-build:
+    name: tests built (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     # room for a build with no cache, which only main's runs save, and only a run that finishes: the dependencies,
-    # then the tests (on Windows in November 2026 about 34 minutes of building and 12 of tests, and 55 minutes in all,
-    # against 35 with the cache). A run cut off by this limit saves no cache, and every run after it builds from
-    # nothing again.
+    # then the tests (on Windows in November 2026 about 34 minutes of building). A run cut off by this limit saves no
+    # cache, and every run after it builds from nothing again.
     timeout-minutes: 80
     # Windows has not been verified to build yet, so it reports without blocking
     continue-on-error: ${{ matrix.experimental }}
-    # Each system's tests run in two halves side by side, each building the tests and running every other one
-    # (nextest's partitions): the tests were three quarters of the Linux job (25 minutes of 37 in November 2026, about
-    # 1,100 tests on four cores), and the slowest job decides when a pull request may merge.
+    # Each system's tests are built once, here, into a nextest archive that both halves below run from: before, each
+    # half built them again (December 2026: 8.9 minutes a half on Linux, 16.2 on Windows, 12.1 on macOS).
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
-        half: [1, 2]
         include:
           - { os: ubuntu-24.04, experimental: false, features: "" }
           - { os: macos-latest, experimental: false, features: "" }
@@ -85,7 +82,6 @@ jobs:
             features: --exclude earshot --no-default-features --features ludwie-cli/studio
     env:
       FEATURES: ${{ matrix.features }}
-      HALF: ${{ matrix.half }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,6 +92,49 @@ jobs:
       - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: cargo-nextest@0.9.148
+      # the docs examples run in the docs job
+      - name: Build the tests
+        run: |
+          read -ra features <<< "$FEATURES"
+          cargo nextest archive --workspace --locked "${features[@]}" --archive-file tests.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-${{ matrix.os }}
+          path: tests.tar.zst
+          retention-days: 1
+          compression-level: 0
+      - name: Doctests
+        run: |
+          read -ra features <<< "$FEATURES"
+          cargo test --workspace --locked --doc "${features[@]}"
+
+  test:
+    name: tests (${{ matrix.os }}, half ${{ matrix.half }})
+    needs: test-build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    continue-on-error: ${{ matrix.experimental }}
+    # Each system's tests run in two halves side by side, each running every other test (nextest's partitions) from
+    # the archive the job above built: the tests were three quarters of the Linux job (25 minutes of 37 in November
+    # 2026, about 1,100 tests on four cores), and the slowest job decides when a pull request may merge.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        half: [1, 2]
+        include:
+          - { os: ubuntu-24.04, experimental: false }
+          - { os: macos-latest, experimental: false }
+          - { os: windows-latest, experimental: true }
+    env:
+      HALF: ${{ matrix.half }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+        with:
+          tool: cargo-nextest@0.9.148
       # earshot's parity tests are sample-exact with ffmpeg, which its Python reference decoded with; the other runners
       # test the decoding ludwie does without it
       - name: ffmpeg
@@ -103,17 +142,13 @@ jobs:
         uses: ./.github/actions/debs
         with:
           packages: ffmpeg
-      # the docs examples run in the docs job
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tests-${{ matrix.os }}
       - name: Tests
         run: |
-          read -ra features <<< "$FEATURES"
-          cargo nextest run --workspace --locked --no-fail-fast "${features[@]}" -E 'not binary(docs_examples)' \
-            --partition "count:$HALF/2"
-      - name: Doctests
-        if: matrix.half == 1
-        run: |
-          read -ra features <<< "$FEATURES"
-          cargo test --workspace --locked --doc "${features[@]}"
+          cargo-nextest nextest run --archive-file tests.tar.zst --workspace-remap . --no-fail-fast \
+            -E 'not binary(docs_examples)' --partition "count:$HALF/2"
 
   features:
     name: feature combinations
@@ -454,7 +489,7 @@ jobs:
   ci-ok:
     name: ci ok
     if: always()
-    needs: [fmt, clippy, test, features, intel-mac, wasm, docs, site, browser, deny, typos, msrv, benches, perf, secrets, workflows]
+    needs: [fmt, clippy, test-build, test, features, intel-mac, wasm, docs, site, browser, deny, typos, msrv, benches, perf, secrets, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
