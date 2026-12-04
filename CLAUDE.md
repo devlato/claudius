@@ -36,3 +36,6 @@ to fix. If the hook is wrong, say so instead of working around it.
   `AGENTS.md` or the contributor guide, through a pull request, when it is a rule for everyone.
 - Long work keeps its plan and its progress in a file under `target/`, which git leaves out, so that they survive
   the conversation being compacted. Read that file again after a compaction.
+- Write each decision from the conversation into the private docs' `decisions.md` in the same turn, and comment on
+  its ticket. "Keep the docs in step" in `AGENTS.md` says where those docs live. Search the decisions and the tickets
+  before you ask anything: a question about something already decided is the failure this rule prevents.

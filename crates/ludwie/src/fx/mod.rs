@@ -706,6 +706,15 @@ mod tests {
             let peak = x.l.iter().chain(&x.r).fold(0f32, |m, v| m.max(v.abs()));
             assert!(x.l.iter().all(|v| v.is_finite()) && peak <= 1.19, "peak {peak}: over 1.5 dB above full scale");
         }
+        // and so does a full-scale tone at 800 Hz, where the amp pushes 6 dB before the gain, on either half of the wave
+        for gain in [0.0, 15.0, 30.0] {
+            let mut x = sine48(800.0, 1.0);
+            let amp =
+                Effect::Amp { gain_db: gain.into(), bass: 0.0, mid: 0.0, treble: 0.0, presence: 0.0, level_db: 0.0 };
+            apply(&amp, &mut x, &CTX48);
+            let peak = x.l.iter().chain(&x.r).fold(0f32, |m, v| m.max(v.abs()));
+            assert!(peak <= 1.19, "800 Hz at {gain} dB peaks at {peak}: over 1.5 dB above full scale");
+        }
         let d: Vec<f64> = outs.iter().map(distortion).collect();
         assert!(d[0] < 0.05, "clean at no gain: {d:?}");
         assert!(d[0] < d[1] && d[1] < d[2], "more gain, more distortion: {d:?}");
