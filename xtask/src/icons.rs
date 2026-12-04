@@ -1,14 +1,15 @@
-//! `cargo xtask icons`: ludwie's logo, a C cut out of colourful ripples, and every file that shows it. It was
-//! scripts/icons.py, which needed librsvg and fontTools; here the SVGs are written as text and the PNG files drawn from
-//! the same shapes with tiny-skia, the wordmark outlined from Ubuntu Light (the studio's font, as egui carries it) with
-//! skrifa, and the .ico and .icns packed from the PNG files. It writes:
+//! `cargo xtask icons`: ludwie's logo, a lowercase l shaped like a play button and cut out of colourful ripples, and
+//! every file that shows it. It was scripts/icons.py, which needed librsvg and fontTools; here the SVGs are written as
+//! text and the PNG files drawn from the same shapes with tiny-skia, the wordmark outlined from Ubuntu Light (the
+//! studio's font, as egui carries it) with skrifa, and the .ico and .icns packed from the PNG files. It writes:
 //!
 //! - packaging/icons: ludwie.svg (Linux), ludwie-512.png (Linux, the AppImage), ludwie.ico (Windows) and
-//!   ludwie.icns (macOS, on Apple's icon grid: a smaller body with a shadow)
+//!   ludwie.icns (macOS, on Apple's icon grid: a smaller rounded body with a shadow, the only icon with rounded
+//!   corners)
 //! - crates/ludwie-ui/assets: the studio window's icon, icon.png and icon-macos.png
 //! - packaging/macos: dmg-background.png and @2x, the disk image's window (dmg-settings.py lays it out)
-//! - site and docs/theme: the favicons and the touch icon; site/assets: mark-ripples.svg, and logo-ripples.svg with the
-//!   name outlined, so the SVG needs no font
+//! - site and docs/theme: the favicons and the touch icon; site/assets: mark-l.svg, and logo-l.svg with the name
+//!   outlined, so the SVG needs no font
 //!
 //! crates/ludwie-ui/src/mark.rs draws the same mark in the studio, from the same numbers.
 
@@ -23,14 +24,15 @@ use tiny_skia::{
     Point, SpreadMode, Stroke, Transform,
 };
 
-/// Apple's icon grid: a 1024 canvas, an 824 body (x, y, size, corner radius). The other platforms get the body alone.
+/// Apple's icon grid: a 1024 canvas, an 824 body (x, y, size, corner radius). The other platforms get the whole canvas,
+/// square.
 const BODY: (f64, f64, f64, f64) = (100.0, 100.0, 824.0, 186.0);
 /// top, bottom
 const BACKGROUND: ([u8; 3], [u8; 3]) = ([0x1d, 0x1f, 0x2b], [0x0b, 0x0c, 0x12]);
-/// the C: centre, radii, and half the opening on the right in degrees
-const C: (f64, f64, f64, f64, f64) = (524.0, 512.0, 322.0, 162.0, 44.0);
-/// the ripples: centre (the body's bottom left), the first radius, the step between rings, the dark gap between them.
-/// The first radius and the step keep the rings from shaving thin slivers off the C's corners and edges.
+/// the l: an equilateral triangle's side (its left edge upright, its tip to the right), the width of its stroke, and
+/// how much of the top edge the stub at the tip takes
+const L: (f64, f64, f64) = (640.0, 120.0, 0.4);
+/// the ripples: centre (the body's bottom left), the first radius, the step between rings, the dark gap between them
 const RIPPLES: (f64, f64, f64, f64, f64) = (150.0, 900.0, 57.0, 48.0, 9.0);
 const BANDS: usize = 17;
 /// along the ripples, from the far side of the C (yellow) to the near one
@@ -67,35 +69,73 @@ fn num(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
-/// the C's outline points: (outer x, outer y, inner x, inner y) of the mouth's edge
-fn mouth() -> (f64, f64, f64, f64) {
-    let (_, _, outer, inner, m) = C;
-    let m = m.to_radians();
-    (outer * m.cos(), outer * m.sin(), inner * m.cos(), inner * m.sin())
+type Pt = (f64, f64);
+
+fn lerp(a: Pt, b: Pt, t: f64) -> Pt {
+    (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
 }
 
-fn c_path() -> String {
-    let (cx, cy, outer, inner, _) = C;
-    let (outer_x, outer_y, inner_x, inner_y) = mouth();
-    format!(
-        "M{} {}A{outer} {outer} 0 1 0 {} {}L{} {}A{inner} {inner} 0 1 1 {} {}Z",
-        num(cx + outer_x),
-        num(cy - outer_y),
-        num(cx + outer_x),
-        num(cy + outer_y),
-        num(cx + inner_x),
-        num(cy + inner_y),
-        num(cx + inner_x),
-        num(cy - inner_y)
-    )
+/// The l's three bands, on the 1024 grid: the stem (the triangle's left edge, its top cut along the top edge), the
+/// lower edge, and a stub along the top edge from the tip, cut square to it. Every outer edge lies on the one triangle,
+/// and the inner edges on the triangle the stroke leaves inside it (the outer one shrunk about its incentre). The l is
+/// centred optically: across, halfway between its box's centre and its centre of mass (the mass alone pushes it right,
+/// the box alone leaves it looking left); down, its box's centre.
+fn l_bands() -> [[Pt; 4]; 3] {
+    let (side, stroke, stub) = L;
+    let (a, b, t) = ((0.0, -side / 2.0), (0.0, side / 2.0), (side * 3f64.sqrt() / 2.0, 0.0));
+    let length = |p: Pt, q: Pt| (p.0 - q.0).hypot(p.1 - q.1);
+    let (la, lb, lt) = (length(b, t), length(t, a), length(a, b));
+    let perimeter = la + lb + lt;
+    let centre = ((la * a.0 + lb * b.0 + lt * t.0) / perimeter, (la * a.1 + lb * b.1 + lt * t.1) / perimeter);
+    let area = ((b.0 - a.0) * (t.1 - a.1) - (t.0 - a.0) * (b.1 - a.1)).abs() / 2.0;
+    let k = 1.0 - stroke / (area / (perimeter / 2.0));
+    let inner = |p: Pt| (centre.0 + (p.0 - centre.0) * k, centre.1 + (p.1 - centre.1) * k);
+    let (ai, bi, ti) = (inner(a), inner(b), inner(t));
+    let stub_out = lerp(t, a, stub);
+    let along = (ti.0 - ai.0, ti.1 - ai.1);
+    let foot = ((stub_out.0 - ai.0) * along.0 + (stub_out.1 - ai.1) * along.1) / (along.0.powi(2) + along.1.powi(2));
+    let stub_in = lerp(ai, ti, foot);
+    let stem_top = (bi.0, a.1 + bi.0 * (t.1 - a.1) / (t.0 - a.0));
+    let bands = [[a, b, bi, stem_top], [b, t, ti, bi], [t, stub_out, stub_in, ti]];
+    let (mut twice_area, mut mass_x) = (0.0, 0.0);
+    for band in &bands {
+        for i in 0..4 {
+            let ((x0, y0), (x1, y1)) = (band[i], band[(i + 1) % 4]);
+            let cross = x0 * y1 - x1 * y0;
+            twice_area += cross;
+            mass_x += (x0 + x1) * cross;
+        }
+    }
+    let mass_x = mass_x / (3.0 * twice_area);
+    let (x0, y0, x1, y1) = bounds(&bands);
+    let (dx, dy) = (512.0 - ((x0 + x1) / 2.0 + mass_x) / 2.0, 512.0 - (y0 + y1) / 2.0);
+    bands.map(|band| band.map(|(x, y)| (x + dx, y + dy)))
 }
 
-fn c_box() -> (f64, f64, f64, f64) {
-    let (cx, cy, outer, _, m) = C;
-    (cx - outer, cy - outer, outer + outer * m.to_radians().cos(), 2.0 * outer)
+/// the least and greatest x and y of the bands' corners
+fn bounds(bands: &[[Pt; 4]; 3]) -> (f64, f64, f64, f64) {
+    bands.iter().flatten().fold((f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY), |b, &(x, y)| {
+        (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y))
+    })
 }
 
-/// the ripples, each band a circle stroked between the gaps, seen through the C
+fn l_path() -> String {
+    l_bands()
+        .iter()
+        .map(|band| {
+            let corners: Vec<String> = band.iter().map(|&(x, y)| format!("{} {}", num(x), num(y))).collect();
+            format!("M{}Z", corners.join("L"))
+        })
+        .collect()
+}
+
+/// the l's box (x, y, width, height)
+fn l_box() -> (f64, f64, f64, f64) {
+    let (x0, y0, x1, y1) = bounds(&l_bands());
+    (x0, y0, x1 - x0, y1 - y0)
+}
+
+/// the ripples, each band a circle stroked between the gaps, seen through the l
 fn mark(clip_id: &str) -> String {
     let (x, y, first, step, gap) = RIPPLES;
     let rings: String = (1..=BANDS)
@@ -110,33 +150,35 @@ fn mark(clip_id: &str) -> String {
         .collect();
     format!(
         r#"<clipPath id="{clip_id}"><path d="{}"/></clipPath><g clip-path="url(#{clip_id})" fill="none" stroke-width="{}">{rings}</g>"#,
-        c_path(),
+        l_path(),
         step - gap
     )
 }
 
-/// the three kinds of icon: `Macos` on Apple's grid, `Full` the rounded body alone, `Square` the body without its
-/// corners (iOS rounds them)
+/// the two kinds of icon: `Macos` on Apple's grid, a rounded body with a shadow, as the Mac expects; `Square` the
+/// whole canvas, for every other platform, the favicons and the touch icon (iOS rounds its corners itself)
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Macos,
-    Full,
     Square,
 }
 
-/// the icon's view box (x, y, width, height) and its corner radius
-fn view(kind: Kind) -> ((f64, f64, f64, f64), f64) {
-    let (x, y, size, radius) = BODY;
+/// the icon's body (x, y, size, corner radius) on the 1024 canvas
+fn body(kind: Kind) -> (f64, f64, f64, f64) {
     match kind {
-        Kind::Macos => ((0.0, 0.0, 1024.0, 1024.0), radius),
-        Kind::Full => ((x - 16.0, y - 16.0, size + 32.0, size + 32.0), radius),
-        Kind::Square => ((x, y, size, size), 0.0),
+        Kind::Macos => BODY,
+        Kind::Square => (0.0, 0.0, 1024.0, 0.0),
     }
 }
 
+/// how much the mark shrinks about the canvas's centre on the icon's body, so that it fills the Mac's smaller body
+/// as it fills the square one
+fn mark_scale(kind: Kind) -> f64 {
+    body(kind).2 / 1024.0
+}
+
 fn icon_svg(kind: Kind) -> String {
-    let (x, y, size, _) = BODY;
-    let ((vx, vy, vw, vh), rx) = view(kind);
+    let (x, y, size, rx) = body(kind);
     let shadow = if kind == Kind::Macos {
         r##"<filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.35"/></filter>"##
     } else {
@@ -159,16 +201,21 @@ fn icon_svg(kind: Kind) -> String {
         String::new()
     };
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vx} {vy} {vw} {vh}" width="1024" height="1024"><defs>{shadow}<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient></defs><rect {body}/>{}{edge}</svg>
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs>{shadow}<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient></defs><rect {body}/>{}{edge}</svg>
 "#,
         hex(BACKGROUND.0),
         hex(BACKGROUND.1),
-        mark("c")
+        if kind == Kind::Macos {
+            let k = num(mark_scale(kind));
+            format!(r#"<g transform="translate(512 512) scale({k}) translate(-512 -512)">{}</g>"#, mark("l"))
+        } else {
+            mark("l")
+        }
     )
 }
 
 fn mark_svg() -> String {
-    let (bx, by, bw, bh) = c_box();
+    let (bx, by, bw, bh) = l_box();
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}" width="{}" height="52">{}</svg>
 "#,
@@ -177,7 +224,7 @@ fn mark_svg() -> String {
         num(bw),
         num(bh),
         num(bw / bh * 52.0),
-        mark("c")
+        mark("l")
     )
 }
 
@@ -249,7 +296,7 @@ fn text_path(text: &str, size: f64, x: f64, baseline: f64) -> Result<(String, [f
 
 /// the mark 44 high, then the name, its ink centred on the mark, 52 high in all
 fn logo_svg() -> Result<String> {
-    let (bx, by, bw, bh) = c_box();
+    let (bx, by, bw, bh) = l_box();
     let s = 44.0 / bh;
     let (text, fill) = WORDMARK;
     let (_, box_) = text_path(text, 38.0, 0.0, 0.0)?;
@@ -260,7 +307,7 @@ fn logo_svg() -> Result<String> {
 "#,
         num(4.0 - bx * s),
         num(4.0 - by * s),
-        mark("c")
+        mark("l")
     ))
 }
 
@@ -290,17 +337,15 @@ fn arc(pb: &mut PathBuilder, (cx, cy, r): (f64, f64, f64), a0: f64, a1: f64) {
     }
 }
 
-/// the C: the outer arc the long way round from the top of its mouth to the bottom, the inner one back
-fn c_shape() -> Option<SkPath> {
-    let (cx, cy, outer, inner, m) = C;
-    let m = m.to_radians();
-    let tau = std::f64::consts::TAU;
+fn l_shape() -> Option<SkPath> {
     let mut pb = PathBuilder::new();
-    pb.move_to((cx + outer * m.cos()) as f32, (cy - outer * m.sin()) as f32);
-    arc(&mut pb, (cx, cy, outer), -m, m - tau);
-    pb.line_to((cx + inner * m.cos()) as f32, (cy + inner * m.sin()) as f32);
-    arc(&mut pb, (cx, cy, inner), m, tau - m);
-    pb.close();
+    for band in l_bands() {
+        pb.move_to(band[0].0 as f32, band[0].1 as f32);
+        for &(x, y) in &band[1..] {
+            pb.line_to(x as f32, y as f32);
+        }
+        pb.close();
+    }
     pb.finish()
 }
 
@@ -365,11 +410,10 @@ fn blur(p: &mut Pixmap, sigma: f64) {
 
 /// the icon of `kind`, `size` pixels square
 fn icon_png(kind: Kind, size: u32) -> Result<Vec<u8>> {
-    let ((vx, vy, vw, _), rx) = view(kind);
-    let s = f64::from(size) / vw;
-    let t = Transform::from_row(s as f32, 0.0, 0.0, s as f32, (-vx * s) as f32, (-vy * s) as f32);
+    let s = f64::from(size) / 1024.0;
+    let t = Transform::from_scale(s as f32, s as f32);
     let mut p = Pixmap::new(size, size).context("no pixmap")?;
-    let (x, y, body, _) = BODY;
+    let (x, y, body, rx) = body(kind);
     let shape = rounded(x, y, body, body, rx).context("no body")?;
     if kind == Kind::Macos {
         // a drop shadow 14 down, blurred 18, black at 35%, under the body
@@ -395,16 +439,19 @@ fn icon_png(kind: Kind, size: u32) -> Result<Vec<u8>> {
     .context("no gradient")?;
     let paint = Paint { shader: gradient, anti_alias: true, ..Paint::default() };
     p.fill_path(&shape, &paint, FillRule::Winding, t, None);
-    // the ripples, seen through the C
+    // the ripples, seen through the l
+    let shrink = mark_scale(kind) as f32;
+    let m =
+        t.pre_concat(Transform::from_translate(512.0, 512.0).pre_scale(shrink, shrink).pre_translate(-512.0, -512.0));
     let mut clip = Mask::new(size, size).context("no mask")?;
-    clip.fill_path(&c_shape().context("no C")?, FillRule::Winding, true, t);
+    clip.fill_path(&l_shape().context("no l")?, FillRule::Winding, true, m);
     let (rx0, ry0, first, step, gap) = RIPPLES;
     let stroke = Stroke { width: (step - gap) as f32, ..Stroke::default() };
     for k in 1..=BANDS {
         let r = first + step * (k as f64 - 0.5);
         let ring = PathBuilder::from_circle(rx0 as f32, ry0 as f32, r as f32).context("no ring")?;
         let c = colour(1.0 - k as f64 / BANDS as f64);
-        p.stroke_path(&ring, &solid(color(c, 1.0)), &stroke, t, Some(&clip));
+        p.stroke_path(&ring, &solid(color(c, 1.0)), &stroke, m, Some(&clip));
     }
     if rx > 0.0 {
         let edge = rounded(x + 1.5, y + 1.5, body - 3.0, body - 3.0, rx - 1.5).context("no edge")?;
@@ -641,28 +688,30 @@ fn write(root: &Path, file: &str, bytes: impl AsRef<[u8]>) -> Result<()> {
 
 /// Every file that shows the logo, written into `root` (the repository's, unless given another to compare).
 pub fn icons(root: &Path) -> Result<()> {
-    write(root, "packaging/icons/ludwie.svg", icon_svg(Kind::Full))?;
-    write(root, "packaging/icons/ludwie-512.png", icon_png(Kind::Full, 512)?)?;
-    let ico_pngs: Vec<(u32, Vec<u8>)> =
-        [16, 24, 32, 48, 64, 128, 256].into_iter().map(|s| Ok((s, icon_png(Kind::Full, s)?))).collect::<Result<_>>()?;
+    write(root, "packaging/icons/ludwie.svg", icon_svg(Kind::Square))?;
+    write(root, "packaging/icons/ludwie-512.png", icon_png(Kind::Square, 512)?)?;
+    let ico_pngs: Vec<(u32, Vec<u8>)> = [16, 24, 32, 48, 64, 128, 256]
+        .into_iter()
+        .map(|s| Ok((s, icon_png(Kind::Square, s)?)))
+        .collect::<Result<_>>()?;
     write(root, "packaging/icons/ludwie.ico", ico(&ico_pngs))?;
     let icns_pngs: Vec<(&[u8; 4], Vec<u8>)> =
         ICNS.iter().map(|&(k, s)| Ok((k, icon_png(Kind::Macos, s)?))).collect::<Result<_>>()?;
     write(root, "packaging/icons/ludwie.icns", icns(&icns_pngs))?;
-    write(root, "crates/ludwie-ui/assets/icon.png", icon_png(Kind::Full, 256)?)?;
+    write(root, "crates/ludwie-ui/assets/icon.png", icon_png(Kind::Square, 256)?)?;
     write(root, "crates/ludwie-ui/assets/icon-macos.png", icon_png(Kind::Macos, 512)?)?;
     write(root, "packaging/macos/dmg-background.png", dmg_background(1)?)?;
     write(root, "packaging/macos/dmg-background@2x.png", dmg_background(2)?)?;
     for folder in ["site", "docs/theme"] {
-        write(root, &format!("{folder}/favicon.svg"), icon_svg(Kind::Full))?;
+        write(root, &format!("{folder}/favicon.svg"), icon_svg(Kind::Square))?;
     }
-    write(root, "site/favicon-32.png", icon_png(Kind::Full, 32)?)?;
-    write(root, "site/icon-512.png", icon_png(Kind::Full, 512)?)?;
+    write(root, "site/favicon-32.png", icon_png(Kind::Square, 32)?)?;
+    write(root, "site/icon-512.png", icon_png(Kind::Square, 512)?)?;
     write(root, "site/apple-touch-icon.png", icon_png(Kind::Square, 180)?)?;
     write(root, "docs/theme/favicon.png", icon_png(Kind::Square, 180)?)?;
     // the site caches these for a week: a new design is a new name
-    write(root, "site/assets/mark-ripples.svg", mark_svg())?;
-    write(root, "site/assets/logo-ripples.svg", logo_svg()?)?;
+    write(root, "site/assets/mark-l.svg", mark_svg())?;
+    write(root, "site/assets/logo-l.svg", logo_svg()?)?;
     Ok(())
 }
 
@@ -676,30 +725,45 @@ mod tests {
             (num(162.0), num(2.5), num(1.005), num(-0.0)),
             ("162".into(), "2.5".into(), "1".into(), "-0".into())
         );
-        // the colours and the C as scripts/icons.py wrote them
+        // the colours as scripts/icons.py wrote them
         assert_eq!((hex(colour(0.0)), hex(colour(1.0))), ("#ffd640".into(), "#28d2e6".into()));
         assert_eq!((hex(colour(0.1)), hex(colour(1.0 - 3.0 / 17.0))), ("#ffb43c".into(), "#4d7afc".into()));
-        let c = "M755.63 288.32A322 322 0 1 0 755.63 735.68L640.53 624.53A162 162 0 1 1 640.53 399.47Z";
-        assert_eq!(c_path(), c);
+        // the l of the logo accepted on 4 December
+        let l = "M283.71 192L283.71 832L403.71 624.15L403.71 261.28Z\
+                 M283.71 832L837.97 512L597.97 512L403.71 624.15Z\
+                 M837.97 512L616.27 384L556.27 487.92L597.97 512Z";
+        assert_eq!(l_path(), l);
         assert!(mark_svg().starts_with(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="202 190 553.63 644" width="44.7" height="52">"#
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="283.71 192 554.26 640" width="45.03" height="52">"#
         ));
-        let full = icon_svg(Kind::Full);
-        assert!(full.starts_with(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="84 84 856 856" width="1024" height="1024">"#
-        ));
+        let square = icon_svg(Kind::Square);
         assert!(
-            full.contains(r#"<rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>"#),
-            "{full}"
+            square.contains(r#"<rect x="0" y="0" width="1024" height="1024" rx="0" fill="url(#bg)"/>"#),
+            "{square}"
         );
+        let mac = icon_svg(Kind::Macos);
+        assert!(mac.contains(r#"<rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)""#), "{mac}");
+    }
+
+    #[test]
+    fn every_outer_edge_of_the_l_lies_on_one_equilateral_triangle() {
+        let [stem, lower, stub] = l_bands();
+        let (a, b, t) = (stem[0], stem[1], lower[1]);
+        let side = |p: Pt, q: Pt| (p.0 - q.0).hypot(p.1 - q.1);
+        for s in [side(a, b), side(b, t), side(t, a)] {
+            assert!((s - L.0).abs() < 1e-9, "{s}");
+        }
+        assert_eq!((stub[0], a.0), (t, b.0), "the stub starts at the tip, the stem's edge is upright");
+        let on_top = |p: Pt| ((t.0 - a.0) * (p.1 - a.1) - (t.1 - a.1) * (p.0 - a.0)).abs() < 1e-6;
+        assert!(on_top(stem[3]) && on_top(stub[1]), "the stem's top and the stub's outer edge lie on the top edge");
     }
 
     #[test]
     fn every_kind_of_file_comes_out_whole() {
-        let png = icon_png(Kind::Full, 64).unwrap();
+        let png = icon_png(Kind::Macos, 64).unwrap();
         assert_eq!(&png[1..4], b"PNG");
-        // its colour type (IHDR's tenth byte, after the signature and the chunk's length and name): the icon with its
-        // corners clear has an alpha, and the touch icon, opaque all over, has none, as the Python script wrote them
+        // its colour type (IHDR's tenth byte, after the signature and the chunk's length and name): the Mac's icon,
+        // clear round its rounded body, has an alpha, and the square one, opaque all over, has none
         assert_eq!(png[25], 6, "RGBA");
         assert_eq!(icon_png(Kind::Square, 180).unwrap()[25], 2, "RGB");
         let ico = ico(&[(16, vec![1, 2, 3]), (32, vec![4])]);
