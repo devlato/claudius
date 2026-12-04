@@ -2253,7 +2253,7 @@ async fn drums_played_on_pads_and_a_scratch_join_the_song() {
     // a scratch on the clap: forward, back, a cut, forward again
     let moves =
         [(0.0, 0.0, 1.0), (0.2, 0.3, 1.0), (0.4, 0.05, 1.0), (0.4, 0.05, 0.0), (0.6, 0.2, 0.0), (0.8, 0.5, 1.0)]
-            .map(|(t, at, fader)| ScratchMove { t, at, fader })
+            .map(|(t, at, fader)| ScratchMove { t, at, fader, press: 0.0 })
             .to_vec();
     // the record is cut from a section the clap plays in
     let song = app.state().song.unwrap();

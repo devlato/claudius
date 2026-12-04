@@ -132,7 +132,7 @@ fn scratch_record(setup_only: bool) {
     let moves: Vec<scratch::Move> = (0..=200)
         .map(|i| {
             let t = i as f64 / 100.0;
-            scratch::Move { t, at: 0.5 + 0.15 * (std::f64::consts::TAU * 2.0 * t).sin(), fader: 1.0 }
+            scratch::Move { t, at: 0.5 + 0.15 * (std::f64::consts::TAU * 2.0 * t).sin(), fader: 1.0, press: 0.0 }
         })
         .collect();
     timed(setup_only, || scratch::render(&record, &moves).expect("scratch"));
