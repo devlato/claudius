@@ -71,8 +71,12 @@ pub struct Mock {
     /// pictures sent to the engine to say what each is, until it answers: the version each is asked as, the file, and
     /// whether the answer is the person's to hear (a picture given in Publish) or not (one a project opened brought)
     asked_artwork: Vec<(u64, Vec<u8>, bool)>,
-    /// the page's own lines, after the engine's in the log
-    said: Vec<String>,
+    /// the log the studio sees: the engine's lines and the page's own, in the order they came, and how many it has
+    /// had in all (`State::logged`), so that a notice reads a job's lines as the app's log has them
+    log: Vec<String>,
+    logged: u64,
+    /// how many lines the engine's log had had at its last state, so that only its new lines join `log`
+    engine_logged: u64,
     events: Vec<Event>,
     audio: Option<(u64, Arc<Pcm>)>,
     /// commands sent to the engine and not answered yet
@@ -210,6 +214,17 @@ impl Mock {
     /// starts the engine, which makes the demo's first song; `ctx` is woken when the engine or the sampler says
     /// something
     pub fn new(ctx: Option<egui::Context>) -> Mock {
+        Mock::start(ctx, true)
+    }
+
+    /// the engine without the demo's first song, for a test that opens a song of its own and has no use for that
+    /// render, which takes minutes in a debug build
+    #[cfg(test)]
+    pub(crate) fn without_opening(ctx: Option<egui::Context>) -> Mock {
+        Mock::start(ctx, false)
+    }
+
+    fn start(ctx: Option<egui::Context>, open: bool) -> Mock {
         let (first, given) = opening();
         let mut mock = Mock {
             engine: Link::new(ctx.clone()),
@@ -218,7 +233,9 @@ impl Mock {
             artwork: None,
             preview: None,
             asked_artwork: Vec::new(),
-            said: vec!["ludwie demo: the engine runs in this page, and nothing is kept".into()],
+            log: vec!["ludwie demo: the engine runs in this page, and nothing is kept".into()],
+            logged: 1,
+            engine_logged: 0,
             events: Vec::new(),
             audio: None,
             waiting: 0,
@@ -239,6 +256,7 @@ impl Mock {
         };
         // a song the radio played, handed over with the recordings it sampled: those are cut again before it is made
         match &first {
+            _ if !open => {}
             Command::NewSong { genre, .. } if !given.is_empty() && mock.sampler.on() => {
                 let genre = genre.clone();
                 mock.gather_given(&genre, given, first);
@@ -249,12 +267,6 @@ impl Mock {
             }
         }
         mock
-    }
-
-    /// the engine has rendered the song it holds (not only the preview that stands in while it renders)
-    #[cfg(test)]
-    pub(crate) fn song_rendered(&self) -> bool {
-        self.state.render.as_ref().is_some_and(|r| r.url != ludwie_api::PREVIEW_URL)
     }
 
     /// waiting for the engine or the sampler
@@ -542,11 +554,16 @@ impl Mock {
     }
 
     fn say(&mut self, line: String) {
-        self.said.push(line);
-        let n = self.said.len();
-        if n > 50 {
-            self.said.drain(..n - 50);
-        }
+        logged(&mut self.log, &mut self.logged, std::iter::once(line), 1);
+    }
+
+    /// the engine's state as it is now, its new log lines after what the log already holds
+    fn heard(&mut self, state: State) {
+        let new = state.logged.saturating_sub(self.engine_logged);
+        let kept = usize::try_from(new).unwrap_or(usize::MAX).min(state.log.len());
+        logged(&mut self.log, &mut self.logged, state.log[state.log.len() - kept..].iter().cloned(), new);
+        self.engine_logged = state.logged;
+        self.state = state;
     }
 
     /// the state as the studio sees it: the engine's, with what the page keeps
@@ -557,7 +574,8 @@ impl Mock {
         }
         s.release = Some(self.release.clone());
         s.phone = self.phone_view();
-        s.log.extend(self.said.iter().cloned());
+        s.log.clone_from(&self.log);
+        s.logged = self.logged;
         // the gathering is the page's own job, which `Cancel` stops
         if let Some(g) = &self.sampling {
             s.busy = Some(g.gathering.doing());
@@ -588,7 +606,7 @@ impl Mock {
                             s.superseded = None;
                         }
                     }
-                    self.state = *state;
+                    self.heard(*state);
                     self.publish();
                     // a take from a phone answers the phone, and is news to the person rather than an answer
                     if what != OPENING && !self.took(&what, &reply) {
@@ -596,19 +614,19 @@ impl Mock {
                     }
                 }
                 Heard::Bred { what, reply, state } => {
-                    self.state = *state;
+                    self.heard(*state);
                     self.publish();
                     self.events.push(Event::Reply { what, result: Ok(reply) });
                 }
                 Heard::State(state) => {
-                    self.state = *state;
+                    self.heard(*state);
                     self.publish();
                 }
                 Heard::Rendered { state, samples } => {
                     if let Some(r) = &state.render {
                         self.audio = Some((r.version, Arc::new(Pcm { rate: 48_000, channels: 2, samples })));
                     }
-                    self.state = *state;
+                    self.heard(*state);
                     self.publish();
                 }
                 Heard::Sounds(list) => {
@@ -710,11 +728,41 @@ pub fn fmt_time(secs: f64) -> String {
     format!("{}:{:02}", (s / 60.0) as u64, (s % 60.0) as u64)
 }
 
+/// the lines a log keeps, as the app's does
+const LOG: usize = 200;
+
+/// `lines` after the end of `log`, and `count` more lines had in all (more than `lines` holds when some of them had
+/// rolled out of the engine's log already), the oldest let go past `LOG`
+fn logged(log: &mut Vec<String>, had: &mut u64, lines: impl Iterator<Item = String>, count: u64) {
+    log.extend(lines);
+    *had += count;
+    if log.len() > LOG {
+        log.drain(..log.len() - LOG);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
+
+    #[test]
+    fn the_demo_s_log_counts_its_own_lines_and_the_engine_s_in_the_order_they_came() {
+        let (mut log, mut had) = (vec!["ludwie demo".to_string()], 1);
+        let engine = |lines: &[&str]| lines.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+        logged(&mut log, &mut had, engine(&["rendered"]).into_iter(), 1);
+        logged(&mut log, &mut had, std::iter::once("stopped gathering the samples".to_string()), 1);
+        // a job that began here sees only what came after it: the engine's failure, not the page's line before it
+        let began = had;
+        logged(&mut log, &mut had, engine(&["render failed: no sound"]).into_iter(), 1);
+        let new = usize::try_from(had - began).unwrap();
+        assert_eq!(&log[log.len() - new..], ["render failed: no sound"]);
+        assert_eq!((had, log.len()), (4, 4));
+        // lines that rolled out of the engine's log still count, and the log keeps its last `LOG`
+        logged(&mut log, &mut had, (0..LOG + 10).map(|i| i.to_string()), LOG as u64 + 30);
+        assert_eq!((had, log.len(), log.last().map(String::as_str)), (LOG as u64 + 34, LOG, Some("209")));
+    }
 
     /// the seconds between the keys' notes, as the engine lays them out and as the demo tells the phone
     const SLOT: f64 = ludwie::pads::SLOT_SECS;
@@ -1154,7 +1202,7 @@ mod tests {
         feed_samples(&mut mock, &mut now);
         until(&mut mock, &mut now, |m| m.waiting == 0);
         assert_eq!(mock.state.song.as_ref().unwrap().genre, "dnb", "and its song never replaces the one asked for");
-        assert!(mock.said.iter().any(|l| l.starts_with("stopped gathering the samples of a trip_hop song")));
+        assert!(mock.log.iter().any(|l| l.starts_with("stopped gathering the samples of a trip_hop song")));
     }
 
     #[test]

@@ -164,7 +164,9 @@ test.describe("the radio", () => {
       // the engine's first start fails, as on a dropped connection; the next is let through
       let asked = 0;
       await page.route("**/studio/ludwie-engine_loader.js", (r) => (asked++ === 0 ? r.abort() : r.continue()));
-      await page.goto("/radio/?soon");
+      // a station of house alone: its first song is written whole before it plays (`soon`), and house samples nothing,
+      // so it takes about as long on every run, where a station of every genre draws one of ten, some built on samples
+      await page.goto("/radio/?soon&genres=house");
       await page.locator("#genres summary").click();
       await expect(page.locator("#status")).toContainText("could not be had", { timeout: 60_000 });
       // Tune in starts an engine of its own rather than waiting on the one that failed
