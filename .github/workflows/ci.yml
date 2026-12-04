@@ -128,6 +128,8 @@ jobs:
           - { os: windows-latest, experimental: true }
     env:
       HALF: ${{ matrix.half }}
+      # insta finds the workspace with `cargo metadata` unless told, and these jobs have no toolchain for it to run
+      INSTA_WORKSPACE_ROOT: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
