@@ -46,12 +46,13 @@ lossless FLAC as they install; each conversion is read back and compared with th
 (the piano keeps 5 of its 16 velocity layers, VSCO leaves out the tremolo and muted brass), the pack's description in
 `ludwie-packs list` says what was left out.
 
-Two more packs install only when you name them:
+Three more packs install only when you name them:
 
 | pack | what | licence |
 |---|---|---|
 | `splendid` | Steinway grand released into the public domain by AKAI, 4 layers (77 MB) | public domain |
 | `piano-lite` | Strudel's default piano: Salamander, one layer, MP3 (10 MB) | CC BY 3.0 |
+| `emilyguitar` | an electric guitar recorded direct (`di_guitar`), clean, for the `amp` and `cab` effects to play, 4 layers (49 MB) | CC0 |
 
 Three are **opt-in**: their licences are unclear or carry conditions, and they install only with `--accept-licence`.
 
