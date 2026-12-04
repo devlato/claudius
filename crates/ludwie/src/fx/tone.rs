@@ -117,14 +117,17 @@ pub fn saturate(x: &mut Stereo, kind: SatKind, drive_db: &Param, mix: f32, ctx: 
 /// nothing; the coupling between them takes off what is under 30 Hz and over 9 kHz, and the power stage what is over 7
 /// kHz. Then the tone stack (`tone`: bass at 120 Hz, middle at 650 Hz, treble at 2.8 kHz and presence at 5 kHz, each a
 /// boost or a cut in dB) and `level_db`. The gain is spread over the two stages, three fifths in the first, and full
-/// scale comes out at full scale whatever the gain, as `saturate`'s does: more gain is more distortion, quieter playing
+/// scale at 800 Hz, pushed the most, comes out at full scale whatever the gain, on the half of the wave the uneven
+/// first stage lets through louder: no tone comes out over full scale, more gain is more distortion, quieter playing
 /// driven denser, and not a louder guitar.
 pub fn amp(x: &mut Stereo, gain_db: &Param, tone: [f32; 4], level_db: f32, ctx: &Ctx) {
     let (sr, os) = (ctx.sr, 4.0 * ctx.sr);
     let gains = ctx.values(gain_db, x.len(), false);
-    // each stage's gain, and what full scale comes out as through both, again only when the gain moves
+    // each stage's gain, and what full scale pushed by the 6 dB peak comes out as through both on its louder half,
+    // again only when the gain moves
     let (mut last, mut g1, mut g2, mut norm) = (f32::NAN, 1.0f64, 1.0f64, 1.0f64);
     let stage1 = |v: f64, g: f64| (v * g + 0.2).tanh() - 0.2f64.tanh();
+    let pushed = db_to_gain(6.0) as f64;
     let level = db_to_gain(level_db);
     for ch in x.channels_mut() {
         let mut tight = Biquad::new(BiquadKind::Highpass, 90.0, sr, 0.707, 0.0);
@@ -139,7 +142,7 @@ pub fn amp(x: &mut Stereo, gain_db: &Param, tone: [f32; 4], level_db: f32, ctx: 
             if g != last {
                 last = g;
                 (g1, g2) = (db_to_gain(0.6 * g) as f64, db_to_gain(0.4 * g) as f64);
-                norm = (stage1(1.0, g1) * g2).tanh().abs().max(1e-6);
+                norm = [pushed, -pushed].map(|v| (stage1(v, g1) * g2).tanh().abs()).into_iter().fold(1e-6, f64::max);
             }
             let input = push.tick(tight.tick(*v));
             // a sample and three zeros after it, lowpassed, through both stages, lowpassed and the first kept
