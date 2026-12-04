@@ -991,6 +991,10 @@ const touch = {
   seed: 0x9e3779b9,
   j: [0, 0],
   was: 0,
+  // the press as the finger brings it: the phone gives one value a block, and a step in it would move the record tens of
+  // times faster for one sample (a thump through the cartridge and the equalizer), so it glides there in about 5 ms, as
+  // the take's press does between the hand's moves
+  p: 0,
   band: null,
   rate: 0,
   noise() {
@@ -1003,6 +1007,8 @@ const touch = {
     return (this.seed / 4294967296) * 2 - 1;
   },
   judder(press, speed, rate) {
+    this.p += (press - this.p) * (1 - Math.exp(-1 / (0.005 * rate)));
+    press = this.p;
     const g = 1 - Math.exp((-2 * Math.PI * 35) / rate);
     const n = this.noise();
     this.j[0] += (n - this.j[0]) * g;
@@ -1013,7 +1019,9 @@ const touch = {
     this.was = off;
     return [off, moved];
   },
-  scrape(press, speed, rate) {
+  scrape(_press, speed, rate) {
+    // the press as `judder` has just brought it this sample
+    const press = this.p;
     if (!this.band || this.rate !== rate) {
       // a band-pass round 2.8 kHz (RBJ's, Q 0.7), as `dsp::filter::Biquad`'s
       const w = (2 * Math.PI * 2800) / rate;
