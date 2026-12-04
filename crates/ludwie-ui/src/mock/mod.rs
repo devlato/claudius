@@ -210,6 +210,17 @@ impl Mock {
     /// starts the engine, which makes the demo's first song; `ctx` is woken when the engine or the sampler says
     /// something
     pub fn new(ctx: Option<egui::Context>) -> Mock {
+        Mock::start(ctx, true)
+    }
+
+    /// the engine without the demo's first song, for a test that opens a song of its own and has no use for that
+    /// render, which takes minutes in a debug build
+    #[cfg(test)]
+    pub(crate) fn without_opening(ctx: Option<egui::Context>) -> Mock {
+        Mock::start(ctx, false)
+    }
+
+    fn start(ctx: Option<egui::Context>, open: bool) -> Mock {
         let (first, given) = opening();
         let mut mock = Mock {
             engine: Link::new(ctx.clone()),
@@ -239,6 +250,7 @@ impl Mock {
         };
         // a song the radio played, handed over with the recordings it sampled: those are cut again before it is made
         match &first {
+            _ if !open => {}
             Command::NewSong { genre, .. } if !given.is_empty() && mock.sampler.on() => {
                 let genre = genre.clone();
                 mock.gather_given(&genre, given, first);
@@ -249,12 +261,6 @@ impl Mock {
             }
         }
         mock
-    }
-
-    /// the engine has rendered the song it holds (not only the preview that stands in while it renders)
-    #[cfg(test)]
-    pub(crate) fn song_rendered(&self) -> bool {
-        self.state.render.as_ref().is_some_and(|r| r.url != ludwie_api::PREVIEW_URL)
     }
 
     /// waiting for the engine or the sampler
