@@ -99,6 +99,7 @@ The MCP tools wait the same way after every edit.
   "log": ["sample library: Apple Loops and your folders",
           "new song: Crimson Tide — house at 126 BPM in G dorian (seed 9)",
           "rendered in 6.3 s: -9.9 LUFS, verdict 92.6 — 93/100 (arc 0.86, mix 0.92, theory 1.00). Fix first: nearly mono (correlation 0.96): widen pads, chords and effects; the drop is only 2.8 LU louder than the breakdown (aim for 3-7): thin the break or push the drop"],
+  "logged": 3,
   "genres": [{ "name": "deep_house", "family": "house", "aliases": ["deep", "soulful house", "lounge house"],
                "description": "Deep house: softer four-on-the-floor, ...", "bpm": [118.0, 124.0] }],
   "song": {
@@ -159,6 +160,7 @@ The MCP tools wait the same way after every edit.
 | `undo_label`, `redo_label` | string or null | what undo would take back, what redo would bring back |
 | `history` | `Done` list | the last 200 changes made to the song, the latest first, as its [history](../engineering/server.md#the-history) keeps them: each change's `id` (what `go_back` takes), its `kind` (`edit`, `undo`, `redo`, `back` for a going back, or `moved` when a save copied the song's takes into its folder), its `label` (what undo calls it), what it changed in words (`said`: "added the whistle track (lead), playing the synth whistle; tempo 124 to 128"), when (`at`, milliseconds since 1970), and whether `go_back` can still take the song back to before it (`can_go_back`) |
 | `log` | strings | the last 200 lines of the session log, oldest first |
+| `logged` | integer | how many lines the log has had since the session started. The lines written since an earlier answer are the last (`logged` minus that answer's `logged`) lines of `log`, also when one of them reads the same as an earlier line |
 | `genres` | `GenreInfo` list | every genre: `name`, `description`, `bpm` range |
 | `release` | `ReleaseView` or null | the release in the making for the song: its `details` (as `set_release` takes them), `song_title`, what the `artwork` is and its `artwork_version`, the `checks` (each a `level`, `problem`, `warning` or `note`, what it is `about` and its `message`) of the render `checked`, whether it is `ready`, where the last `kit` went, and the `made_options` |
 | `pitch_check` | `PitchCheck` or null | the last [pitch check](voice.md#checking-your-pitch) asked of the person: its `id`, `bpm`, the `notes` to play (`t` and `d` in beats, `p` MIDI), where each phrase's answer goes (`answers`, beats), how long it lasts (`beats`), the asker's `note`, its `status` (`waiting`, `taken` or `cancelled`), and, once sung, ludwie's `answer` |

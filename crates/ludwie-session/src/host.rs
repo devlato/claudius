@@ -83,6 +83,8 @@ pub struct Host {
     version: u64,
     song_version: u64,
     log: Vec<String>,
+    /// the lines the log has had in all (`State::logged`)
+    logged: u64,
     loudness: BTreeMap<String, f64>,
     render: Option<RenderView>,
     verdict: Option<VerdictView>,
@@ -158,6 +160,7 @@ impl Host {
             version: 0,
             song_version: 0,
             log: Vec::new(),
+            logged: 0,
             loudness: BTreeMap::new(),
             render: None,
             verdict: None,
@@ -670,6 +673,7 @@ impl Host {
             redo_label: self.history.redo_label(),
             history: self.history.done(),
             log: self.log.clone(),
+            logged: self.logged,
             genres: views::genre_infos(),
             exports: views::export_formats(),
             pitch_check: self.pitch_check.as_ref().map(|(_, view)| view.clone()),
@@ -1631,6 +1635,7 @@ impl Host {
 
     fn say(&mut self, line: String) {
         self.log.push(line);
+        self.logged += 1;
         if self.log.len() > LOG {
             self.log.remove(0);
         }
@@ -1779,6 +1784,18 @@ mod tests {
 
     fn command(h: &mut Host, v: serde_json::Value) -> Reply {
         h.command(serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{v}: {e}")))
+    }
+
+    #[test]
+    fn the_state_counts_every_line_its_log_has_had_though_the_log_keeps_its_last() {
+        let mut host = Host::new(1);
+        let before = host.state().logged;
+        for i in 0..LOG + 5 {
+            host.say(format!("line {i}"));
+        }
+        let st = host.state();
+        assert_eq!((st.logged, st.log.len()), (before + LOG as u64 + 5, LOG));
+        assert_eq!(st.log.last().map(String::as_str), Some(format!("line {}", LOG + 4).as_str()));
     }
 
     #[test]

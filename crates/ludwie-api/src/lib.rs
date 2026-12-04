@@ -151,6 +151,11 @@ pub struct State {
     pub history: Vec<Done>,
     /// recent messages, oldest first (at most ~200)
     pub log: Vec<String>,
+    /// how many lines the log has had in all since the studio started, the last of `log` being the `logged`th: what a
+    /// job wrote is told by the count, never by finding a line again, which the job itself can write once more (0 from
+    /// a studio too old to count them)
+    #[serde(default)]
+    pub logged: u64,
     pub genres: Vec<GenreInfo>,
     /// the formats a render can be exported to (`/api/export`, `Command::Export`)
     #[serde(default)]

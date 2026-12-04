@@ -66,10 +66,15 @@ impl Told {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Job {
     name: String,
+    /// the step it is at: its name but for the critic's listening to a render, which the job stays named for
+    step: String,
     since: f64,
     away: bool,
     score: Option<f64>,
     version: u64,
+    /// how many lines the log had had as it began (`State::logged`), and its last line, for a studio that does not
+    /// count them
+    logged: u64,
     mark: Option<String>,
     ended: Option<f64>,
 }
@@ -82,13 +87,15 @@ impl Job {
 }
 
 /// What the studio is at in a frame, as a job's end is told from it: what it is busy with, whether the window is
-/// away, the time on the studio's clock, the log, and the song's title, score and version.
+/// away, the time on the studio's clock, the log and how many lines it has had in all, and the song's title, score and
+/// version.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct At<'a> {
     pub busy: Option<&'a str>,
     pub away: bool,
     pub now: f64,
     pub log: &'a [String],
+    pub logged: u64,
     pub title: Option<&'a str>,
     pub score: Option<f64>,
     pub version: u64,
@@ -178,6 +185,7 @@ impl Desktop {
             away,
             now,
             log: &state.log,
+            logged: state.logged,
             title: state.song.as_ref().map(|s| s.title.as_str()),
             score: state.verdict.as_ref().map(|v| v.total),
             version: state.song_version,
@@ -248,19 +256,19 @@ pub fn title(song: Option<&str>, unsaved: bool) -> String {
 /// go on with it (`goes_on`): a render and the critic's listening to it, the packs one after another, one recording
 /// taken apart and then listened to. A job's end settles for `SETTLE` before it is told, so that a step that goes on
 /// with it after the studio was idle a moment is the same job, and its last lines reach the log; another job after it
-/// is one of its own, and ends the one before at once.
+/// is one of its own, and ends the one before at once. So is the step a job was at begun again once it ended or went on
+/// to another step: a render after the critic listened to the last one, as an edit then asks for.
 pub fn step(was: Option<Job>, at: &At) -> (Option<Job>, Option<(String, String)>) {
     let name = at.busy.map(|b| b.split(':').next().unwrap_or(b).trim().to_string());
     match (was, name) {
-        (Some(mut job), Some(name))
-            if (job.name == name || goes_on(&job.name, &name)) && job.ended.is_none_or(|end| at.now - end < SETTLE) =>
-        {
+        (Some(mut job), Some(name)) if continues(&job, &name, at.now) => {
             job.away |= at.away;
             job.ended = None;
             // the critic's listening to a render is the render's last step: the job stays the render it is
             if !(job.name == "rendering" && name == "listening") {
-                job.name = name;
+                job.name = name.clone();
             }
+            job.step = name;
             (Some(job), None)
         }
         (Some(mut job), None) => match job.ended {
@@ -274,11 +282,13 @@ pub fn step(was: Option<Job>, at: &At) -> (Option<Job>, Option<(String, String)>
         (was, name) => {
             let ended = was.and_then(|j| told(&j, j.ended.unwrap_or(at.now), at));
             let job = name.map(|name| Job {
+                step: name.clone(),
                 name,
                 since: at.now,
                 away: at.away,
                 score: at.score,
                 version: at.version,
+                logged: at.logged,
                 mark: at.log.last().cloned(),
                 ended: None,
             });
@@ -296,6 +306,16 @@ fn told(job: &Job, end: f64, at: &At) -> Option<(String, String)> {
     ((job.away || at.away) && end - job.since >= LONG).then(|| notice(job, at))
 }
 
+/// whether the studio busy with the step `name` at `now` is still at `job`: at the step the job is at, or at one that
+/// goes on with it; once the job's end began to settle, only at another step that goes on with it, as the same step
+/// again is the job done again
+fn continues(job: &Job, name: &str, now: f64) -> bool {
+    match job.ended {
+        None => job.step == name || goes_on(&job.step, name),
+        Some(end) => now - end < SETTLE && job.step != name && goes_on(&job.step, name),
+    }
+}
+
 /// whether the step `next` goes on with the job `was`: the critic's listening to a render, a pack's download after
 /// another's, and the recording `was` was at taken apart, then listened to
 fn goes_on(was: &str, next: &str) -> bool {
@@ -304,9 +324,14 @@ fn goes_on(was: &str, next: &str) -> bool {
         || matches!((recording(was), recording(next)), (Some(a), Some(b)) if a == b)
 }
 
-/// the log's lines written since `job` began: those after the line that was last as it began, or all of them once
-/// that line has rolled out of the log
+/// the log's lines written since `job` began, of those it still holds: told by how many lines it has had in all, as a
+/// line the job writes can be the same as one written before it began; from a studio that does not count them, those
+/// after the line that was last as it began, or all of them once that line has rolled out of the log
 fn written<'a>(job: &Job, at: &At<'a>) -> &'a [String] {
+    if at.logged > 0 {
+        let new = usize::try_from(at.logged.saturating_sub(job.logged)).unwrap_or(usize::MAX);
+        return &at.log[at.log.len().saturating_sub(new)..];
+    }
     match job.mark.as_ref().and_then(|m| at.log.iter().rposition(|l| l == m)) {
         Some(i) => &at.log[i + 1..],
         None => at.log,
@@ -559,6 +584,54 @@ mod tests {
         let (job, said) = step(job, &at(Some("downloading Virtuosity Drums"), true, 10.0));
         assert_eq!(said, None, "the packs one after another are one download");
         assert_eq!(ends(job, at(None, true, 60.0)).map(|s| s.0), Some("The sample packs are downloaded".into()));
+    }
+
+    #[test]
+    fn a_render_after_the_critic_listened_to_the_last_one_is_a_job_of_its_own() {
+        // an edit while the critic listens asks for another render at once: the first is told as it gives way
+        let ready = Some("\u{201c}Glass Garden\u{201d} is ready to play".to_string());
+        let (job, _) = step(None, &at(Some("rendering"), true, 0.0));
+        let (job, _) = step(job, &at(Some("listening"), true, 30.0));
+        let lines = log(&["rendered in 30.0 s: -9.4 LUFS, verdict 77.0"]);
+        let again = At { log: &lines, logged: 1, score: Some(77.0), ..at(Some("rendering"), true, 45.0) };
+        let (job, said) = step(job, &again);
+        assert_eq!(said.map(|s| s.0), ready, "the first render, told as the next began");
+        assert_eq!(ends(job, At { log: &lines, logged: 1, ..at(None, true, 50.0) }), None, "the next took seconds");
+        // a render begun while the last one's end settles is one of its own too
+        let (job, _) = step(None, &at(Some("rendering"), true, 0.0));
+        let (job, said) = step(job, &at(None, true, 40.0));
+        assert_eq!(said, None, "not told while its end settles");
+        let (job, said) = step(job, &at(Some("rendering"), true, 41.0));
+        assert_eq!(said.map(|s| s.0), ready, "told at once: another render began");
+        assert!(job.is_some_and(|j| !j.settling() && j.since == 41.0), "the new render, from when it began");
+    }
+
+    #[test]
+    fn a_job_s_own_lines_are_told_by_their_count_though_one_is_the_same_as_a_line_before_it() {
+        let failed = Some("ludwie could not finish rendering the song".to_string());
+        let before = log(&["render failed: out of memory"]);
+        let (job, _) = step(None, &At { log: &before, logged: 1, ..at(Some("rendering"), true, 0.0) });
+        let after = log(&["render failed: out of memory", "render failed: out of memory"]);
+        assert_eq!(
+            ends(job, At { log: &after, logged: 2, ..at(None, true, 40.0) }).map(|s| s.0),
+            failed,
+            "a render that fails as the one before it did"
+        );
+        // the log keeps its last lines only: the count still says which are the job's
+        let full: Vec<String> = (0..200)
+            .map(|i| if i == 150 { "render failed: out of memory".into() } else { format!("line {i}") })
+            .collect();
+        let (job, _) = step(None, &At { log: &full, logged: 900, ..at(Some("rendering"), true, 0.0) });
+        let rolled: Vec<String> =
+            full[2..].iter().cloned().chain(["line 199".to_string(), "render failed: no sound".to_string()]).collect();
+        assert_eq!(ends(job, At { log: &rolled, logged: 902, ..at(None, true, 40.0) }).map(|s| s.0), failed);
+        let (job, _) = step(None, &At { log: &full, logged: 900, ..at(Some("rendering"), true, 0.0) });
+        let fine: Vec<String> = full[1..].iter().cloned().chain(["rendered in 20.5 s".to_string()]).collect();
+        assert_eq!(
+            ends(job, At { log: &fine, logged: 901, ..at(None, true, 40.0) }).map(|s| s.0),
+            Some("\u{201c}Glass Garden\u{201d} is ready to play".into()),
+            "a failure before it began is not its own"
+        );
     }
 
     #[test]
