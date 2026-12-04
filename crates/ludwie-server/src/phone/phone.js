@@ -744,6 +744,9 @@ const deck = {
   start: 0,
   gain: 1,
   dc: [0, 0, 0, 0],
+  /** the playback equalizer of each side, at the rate it was made for */
+  eq: null,
+  eqRate: 0,
   node: null,
 };
 
@@ -904,10 +907,11 @@ function opening(f) {
   return x * x * (3 - 2 * x);
 }
 
-/** `x` through a low-pass at `hz`: two biquads, as a fourth-order Butterworth filter is (`dsp::filter::butter`) */
+/** `x` through a low-pass at `hz`: four biquads, as an eighth-order Butterworth filter is (`dsp::filter::butter`; a
+ * record as cut carries its treble some 30 dB up, which a gentler slope would let fold back) */
 function lowpass(x, hz, rate) {
   let y = x;
-  for (const q of [0.5412, 1.3066]) {
+  for (const q of [0.5098, 0.6013, 0.9, 2.5629]) {
     const w = (2 * Math.PI * hz) / rate;
     const alpha = Math.sin(w) / (2 * q);
     const cos = Math.cos(w);
@@ -929,12 +933,114 @@ function lowpass(x, hz, rate) {
  * (`ludwie::scratch::LEAD_IN`) */
 const LEAD_IN = 0.002;
 
-/** The record at the bandwidths a needle reads it at (`scratch::levels`): the whole of it, and low-passed under a
- * quarter, an eighth and a sixteenth of its rate, so that a record moved fast whistles no highs folded back. Its first
- * `LEAD_IN` comes in out of silence. */
+/** The RIAA curve records are cut and played back with (`ludwie::scratch::RIAA`): its time constants (3180, 318 and
+ * 75 µs), and the 3.18 µs one a cutting lathe adds, which keeps the cut's treble boost finite. */
+const RIAA = [3180e-6, 318e-6, 75e-6, 3.18e-6];
+
+/** The RIAA playback equalizer at `rate`, or with `cutting` the one a record is cut with, its inverse
+ * (`scratch::riaa`): `{b, a, z}`, run a sample at a time by `eq` */
+function riaa(cutting, rate) {
+  const k = 2 * rate;
+  const [t1, t2, t3, t4] = RIAA;
+  const term = (t) => [1 + k * t, 1 - k * t];
+  const [[n0, n1], [m0, m1], [d0, d1], [e0, e1]] = [term(t2), term(t4), term(t1), term(t3)];
+  let num = [n0 * m0, n0 * m1 + n1 * m0, n1 * m1];
+  let den = [d0 * e0, d0 * e1 + d1 * e0, d1 * e1];
+  if (cutting) [num, den] = [den, num];
+  return { b: num.map((c) => c / den[0]), a: [den[1] / den[0], den[2] / den[0]], z: [0, 0] };
+}
+
+/** `x` through the equalizer `f` (transposed direct form II) */
+function eq(f, x) {
+  const y = f.b[0] * x + f.z[0];
+  f.z[0] = f.b[1] * x - f.a[0] * y + f.z[1];
+  f.z[1] = f.b[2] * x - f.a[1] * y;
+  return y;
+}
+
+/** a channel as its groove holds it: through the cutting equalizer, which playback undoes, the equalizer first hearing
+ * the record's last tenth of a second, as the needle comes round to its start (`scratch::cut`) */
+function cut(x, rate) {
+  const f = riaa(true, rate);
+  const warm = Math.min(x.length, Math.round(0.1 * rate));
+  for (let i = x.length - warm; i < x.length; i++) eq(f, x[i]);
+  const y = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) y[i] = eq(f, x[i]);
+  return y;
+}
+
+/** past `MISTRACK_FROM` times the record's speed the needle mistracks, more and more squashed up to `MISTRACK_FULL`
+ * (`scratch::mistrack`) */
+const MISTRACK_FROM = 1.5;
+const MISTRACK_FULL = 4.5;
+function mistrack(y, speed) {
+  const e = Math.min(1, Math.max(0, (Math.abs(speed) - MISTRACK_FROM) / (MISTRACK_FULL - MISTRACK_FROM)));
+  return e === 0 ? y : y + e * (Math.tanh(1.5 * y) / 1.5 - y);
+}
+
+/** the deepest judder of a record dragged slowly under a firm finger, in seconds of it, none at `JUDDER_UNDER` of its
+ * speed or faster; and how loud the needle scrapes under a full press at the record's speed (`scratch::JUDDER`, ...) */
+const JUDDER = 0.0006;
+const JUDDER_UNDER = 0.6;
+const SCRAPE = 0.05;
+
+/** What a hand on the record adds to what the needle reads (`scratch::Hand`): a slow drag under a pressing finger
+ * judders (the finger sticks and slips), and the needle forced along the groove scrapes, louder the harder the press and
+ * the faster the record. `judder` gives how far it moves the record (seconds of it) and how fast; `scrape`, the sound. */
+const touch = {
+  seed: 0x9e3779b9,
+  j: [0, 0],
+  was: 0,
+  // the press as the finger brings it: the phone gives one value a block, and a step in it would move the record tens of
+  // times faster for one sample (a thump through the cartridge and the equalizer), so it glides there in about 5 ms, as
+  // the take's press does between the hand's moves
+  p: 0,
+  band: null,
+  rate: 0,
+  noise() {
+    // xorshift32, -1 to 1
+    let x = this.seed;
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    this.seed = x >>> 0;
+    return (this.seed / 4294967296) * 2 - 1;
+  },
+  judder(press, speed, rate) {
+    this.p += (press - this.p) * (1 - Math.exp(-1 / (0.005 * rate)));
+    press = this.p;
+    const g = 1 - Math.exp((-2 * Math.PI * 35) / rate);
+    const n = this.noise();
+    this.j[0] += (n - this.j[0]) * g;
+    this.j[1] += (this.j[0] - this.j[1]) * g;
+    const depth = JUDDER * press * Math.max(0, 1 - Math.abs(speed) / JUDDER_UNDER);
+    const off = depth * this.j[1] / Math.sqrt(g / 12);
+    const moved = (off - this.was) * rate;
+    this.was = off;
+    return [off, moved];
+  },
+  scrape(_press, speed, rate) {
+    // the press as `judder` has just brought it this sample
+    const press = this.p;
+    if (!this.band || this.rate !== rate) {
+      // a band-pass round 2.8 kHz (RBJ's, Q 0.7), as `dsp::filter::Biquad`'s
+      const w = (2 * Math.PI * 2800) / rate;
+      const alpha = Math.sin(w) / (2 * 0.7);
+      const a0 = 1 + alpha;
+      this.band = { b: [alpha / a0, 0, -alpha / a0], a: [(-2 * Math.cos(w)) / a0, (1 - alpha) / a0], z: [0, 0] };
+      this.rate = rate;
+    }
+    const level = SCRAPE * Math.pow(press, 1.3) * Math.pow(Math.min(Math.abs(speed), 4), 0.7);
+    return level * eq(this.band, this.noise());
+  },
+};
+
+/** The record at the bandwidths a needle reads it at (`scratch::levels`): the whole of it as its groove holds it
+ * (`cut`), and that low-passed under a quarter, an eighth and a sixteenth of its rate, so that a record moved fast
+ * whistles no highs folded back. Its first `LEAD_IN` comes in out of silence. */
 function levels(b) {
   const sides = [b.getChannelData(0), b.getChannelData(b.numberOfChannels > 1 ? 1 : 0)].map((x) => {
-    const y = Float32Array.from(x);
+    const y = cut(x, b.sampleRate);
     const fade = Math.min(y.length, Math.round(LEAD_IN * b.sampleRate));
     for (let i = 0; i < fade; i++) y[i] *= i / fade;
     return y;
@@ -1122,9 +1228,10 @@ async function loadRecord() {
 /** An audio block of the turntable, a sample at a time: a grabbing finger moves the record as a hand moves one (a
  * spring, about 4 ms behind it), a resting one drags it toward a stop as hard as it presses, and let go, the slipmat
  * brings it to the platter's speed (`hold`), which the motor brings up to its own, and the brake to rest, in a third of
- * a second; the needle reads the record where it is, from the bandwidth its speed
- * leaves unaliased; and the crossfader opens within a hair of its travel, in about 2 ms. `ludwie::scratch::render`
- * reads a take again as this plays it. */
+ * a second; the needle reads the groove where it is, from the bandwidth its speed leaves unaliased, and its cartridge
+ * sends as much as it moves, through the playback equalizer (so a slow record is quiet and dull, a still one silent);
+ * a pressing finger judders a slow drag and scrapes the groove, a fast record mistracks; and the crossfader opens
+ * within a hair of its travel, in about 2 ms. `ludwie::scratch::render` reads a take again as this plays it. */
 function spin(e) {
   const L = e.outputBuffer.getChannelData(0);
   const R = e.outputBuffer.getChannelData(1);
@@ -1158,6 +1265,13 @@ function spin(e) {
   const want = blockMs + hand.gap * 1000;
   const late = (deck.late = deck.late == null ? want : toward(deck.late, want, blockMs * 0.2));
   const k = { i: 0 };
+  // how hard a finger presses on the record: as it grips when it rests, the screen's press (else firm) when it grabs,
+  // none when no finger is on it
+  const press = !deck.touching ? 0 : hold.grab ? (hold.measured ? hold.grip : 0.7) : grip;
+  if (!deck.eq || deck.eqRate !== ctx.sampleRate) {
+    deck.eq = [riaa(false, ctx.sampleRate), riaa(false, ctx.sampleRate)];
+    deck.eqRate = ctx.sampleRate;
+  }
   for (let i = 0; i < n; i++) {
     const speed = (deck.platter = toward(deck.platter, motor, (motor > 0 ? TORQUE : BRAKE) * dt));
     if (deck.touching && hold.grab && hand.path.length) {
@@ -1167,7 +1281,14 @@ function spin(e) {
     } else if (deck.touching) deck.vel += (speed * (1 - grip) - deck.vel) * Math.min(1, dt / 0.04);
     else deck.vel = toward(deck.vel, speed, (deck.vel >= 0 && deck.vel < speed ? CATCH_UP : SLOW_DOWN) * dt);
     deck.pos += deck.vel * dt;
-    needle(lv, deck.rate, deck.pos, Math.abs(deck.vel), s);
+    // the needle's cartridge sends as much as it moves: the groove read at the record's speed times that speed, then
+    // the playback equalizer; a pressing finger judders a slow drag and scrapes the groove; a fast record mistracks
+    const [off, moved] = touch.judder(press, deck.vel, ctx.sampleRate);
+    const v = Math.abs(deck.vel + moved);
+    needle(lv, deck.rate, deck.pos + off, v, s);
+    const scrape = touch.scrape(press, deck.vel, ctx.sampleRate);
+    s[0] = mistrack(eq(deck.eq[0], s[0] * v), v) + scrape;
+    s[1] = mistrack(eq(deck.eq[1], s[1] * v), v) + scrape;
     deck.gain += (opening(fader) - deck.gain) * slew;
     const [x, y] = [s[0] * deck.gain, s[1] * deck.gain];
     // a still record is silent: no direct current from a sample held
@@ -1175,7 +1296,7 @@ function spin(e) {
     dc[0] = x;
     R[i] = dc[3] = y - dc[2] + 0.9987 * dc[3];
     dc[2] = y;
-    if (songStart !== null && i % MOVE_EVERY === 0) keepMove(songStart + i * dt, deck.pos, fader);
+    if (songStart !== null && i % MOVE_EVERY === 0) keepMove(songStart + i * dt, deck.pos, fader, press);
   }
 }
 
@@ -1190,16 +1311,17 @@ const MOVE_SLACK = 0.0002;
 
 /** A take's move: the newest stands for those since the last one kept as long as they lie on the line to it (within
  * `MOVE_SLACK`), its fader has not moved, and a tenth of a second has not gone by; else the one before it is kept. */
-function keepMove(at, pos, fader) {
+function keepMove(at, pos, fader, press = 0) {
   const m = take.moves;
   const last = m[m.length - 1];
   if (last && at <= last.at) return;
-  const move = { at, pos, fader };
+  const move = { at, pos, fader, press };
   // the last move kept, and the moves since it that the newest stands for
   const kept = last && last.thin ? m[m.length - 2] : last;
   const left = take.left || (take.left = []);
   const onLine = (p) => Math.abs(p.pos - (kept.pos + ((pos - kept.pos) * (p.at - kept.at)) / (at - kept.at))) < MOVE_SLACK;
-  if (kept && fader === kept.fader && at - kept.at < 0.1 && (!last.thin || onLine(last)) && left.every(onLine)) {
+  const pressed = Math.abs(press - (kept?.press ?? 0)) < 0.05;
+  if (kept && fader === kept.fader && pressed && at - kept.at < 0.1 && (!last.thin || onLine(last)) && left.every(onLine)) {
     if (last.thin) left.push(m.pop());
     m.push({ ...move, thin: true });
     return;
@@ -1446,9 +1568,9 @@ async function send() {
   } else {
     const moves = t.moves
       .filter((m) => m.at >= start)
-      .map((m) => ({ t: round(m.at - start), at: round(m.pos), fader: round(m.fader, 1000) }));
+      .map((m) => ({ t: round(m.at - start), at: round(m.pos), fader: round(m.fader, 1000), press: round(m.press ?? 0, 100) }));
     if (moves.length < 2) return say("the record did not move", "no");
-    if (moves[0].t > 0) moves.unshift({ t: 0, at: moves[0].at, fader: 0 });
+    if (moves[0].t > 0) moves.unshift({ t: 0, at: moves[0].at, fader: 0, press: 0 });
     cmd = { cmd: "add_scratch", from: sec.name, track: t.track, bar: t.bar, bars: t.bars, moves };
     // a recording is the phone's own, so the take carries it
     if (t.recording) cmd.recording = t.recording;

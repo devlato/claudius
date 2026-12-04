@@ -658,7 +658,8 @@ pub fn scratch(
         .map(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()))
         .transpose()
         .map_err(|_| "the recording is no WAV file in base64".to_string())?;
-    let moves = moves.iter().map(|m| ludwie::scratch::Move { t: m.t, at: m.at, fader: m.fader }).collect();
+    let moves =
+        moves.iter().map(|m| ludwie::scratch::Move { t: m.t, at: m.at, fader: m.fader, press: m.press }).collect();
     Ok(ludwie::scratch::Take { track, bar, bars: bars.unwrap_or(1), moves, recording })
 }
 
@@ -920,7 +921,7 @@ mod tests {
 
     #[test]
     fn a_scratch_carries_the_recording_it_was_sent_as_its_bytes() {
-        let moves = [ScratchMove { t: 0.0, at: 0.0, fader: 1.0 }];
+        let moves = [ScratchMove { t: 0.0, at: 0.0, fader: 1.0, press: 0.0 }];
         let s = scratch("mic".into(), 0, None, &moves, Some("UklGRg==")).unwrap();
         assert_eq!((s.recording.as_deref(), s.bars), (Some(&b"RIFF"[..]), 1));
         assert_eq!(scratch("kick".into(), 2, Some(2), &moves, None).unwrap().recording, None);
