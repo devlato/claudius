@@ -1168,16 +1168,9 @@ mod tests {
         let (_, files) = ludwie::song::read_project(&plain, "plain.ludwie").unwrap();
         assert!(!files.contains_key("release.json") && !files.contains_key("artwork.png"), "{:?}", files.keys());
 
-        // the demo renders its opening song on its engine's thread, and a project opened meanwhile waits behind that
-        // render: the release is looked for once it is done (the FLAC test above allows a render as long)
-        let t0 = std::time::Instant::now();
-        while !matches!(&fresh, Backend::Mock(m) if m.song_rendered()) && t0.elapsed() < Duration::from_secs(180) {
-            now += 0.05;
-            let _ = fresh.update(now);
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        assert!(matches!(&fresh, Backend::Mock(m) if m.song_rendered()), "the demo renders its opening song");
-        // opened in the demo again, the release is the song's: its details, and the artwork Publish shows
+        // opened in a demo again, the release is the song's: its details, and the artwork Publish shows (a demo
+        // without its own first song, whose render a project opened would wait behind)
+        let mut fresh = Backend::Mock(Box::new(Mock::without_opening(None)));
         fresh.open_project(&name, bytes);
         let (t0, mut release) = (std::time::Instant::now(), None);
         while release.is_none() && t0.elapsed() < Duration::from_secs(60) {
