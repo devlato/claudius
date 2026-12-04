@@ -23,6 +23,12 @@ what you need to act.
   examples run with the docs examples.
 - **Keep the credits in step.** A model, a port, a font, a source of sounds or a paper ludwie newly draws on goes
   into `docs/src/credits.md` in the same pull request. The list of libraries writes itself from Cargo.lock.
+- **Keep the docs in step.** A change to how ludwie works updates its public docs (`docs/src`) in the same pull
+  request. Notes that are not for publication go into the maintainers' private docs: decisions, internal design, CI,
+  infrastructure. They live in `docs/` of the private plan repository (devlato/claudius-plan). When this repository
+  becomes private, they move to `docs/private/` here, which the site does not publish. Record each decision there on
+  the day the person you work for makes it, with their words and the date, and update its ticket. Read those docs
+  before you ask that person a question. Never write a secret in any doc.
 - **Keep the two features apart.** Code that needs earshot goes behind `#[cfg(feature = "ears")]`, code that needs
   the native window behind `studio`. The Intel Mac and Windows builds have no ears, and the headless Linux build
   has no window, so both have to keep compiling.
