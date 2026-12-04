@@ -413,7 +413,7 @@
       "licence_note": "LICENSE of sfzinstruments/karoryfer.emilyguitar: CC0 1.0 Universal; its readme: 'Royalty-free for all commercial and non-commercial use. Copyright 2014 Karoryfer Lecolds.'",
       "source": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
       "default": false,
-      "size_mb": 49,
+      "size_mb": 121,
       "version": "b4920dc",
       "flac": true,
       "fetch": {"github": "sfzinstruments/karoryfer.emilyguitar", "rev": "b4920dc662fd9cad6dcaccdeecffdd91c8725d8c"},
