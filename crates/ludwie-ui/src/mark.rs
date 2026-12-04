@@ -1,15 +1,21 @@
-//! ludwie's mark, a C cut out of colourful ripples, drawn into a texture at the size it's shown. The numbers are the
-//! ones `cargo xtask icons` draws the app's icons from, on its 1024 grid; change them in both.
+//! ludwie's mark, a lowercase l shaped like a play button and cut out of colourful ripples, drawn into a texture at
+//! the size it's shown. The numbers are the ones `cargo xtask icons` draws the app's icons from, on its 1024 grid;
+//! change them in both.
 
 use eframe::egui::emath::GuiRounding as _;
 use eframe::egui::{Color32, ColorImage, Id, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2};
 
-/// the C: centre, outer and inner radius, half the opening on the right in degrees
-const C: (f32, f32, f32, f32, f32) = (524.0, 512.0, 322.0, 162.0, 44.0);
+/// the l's three bands, each a quadrilateral: the stem, the lower edge, and the stub at the tip, as `cargo xtask icons`
+/// works them out from the triangle
+const BANDS_OF_L: [[(f32, f32); 4]; 3] = [
+    [(283.71, 192.0), (283.71, 832.0), (403.71, 624.15), (403.71, 261.28)],
+    [(283.71, 832.0), (837.97, 512.0), (597.97, 512.0), (403.71, 624.15)],
+    [(837.97, 512.0), (616.27, 384.0), (556.27, 487.92), (597.97, 512.0)],
+];
 /// the ripples: centre, the first radius, the step between rings, the gap between them
 const RIPPLES: (f32, f32, f32, f32, f32) = (150.0, 900.0, 57.0, 48.0, 9.0);
 const BANDS: f32 = 17.0;
-/// along the ripples, from the far side of the C (yellow) to the near one
+/// along the ripples, from the far side of the l (yellow) to the near one
 const SPECTRUM: [(f32, [f32; 3]); 6] = [
     (0.0, [255.0, 214.0, 64.0]),
     (0.2, [255.0, 146.0, 56.0]),
@@ -21,10 +27,19 @@ const SPECTRUM: [(f32, [f32; 3]); 6] = [
 /// samples a pixel, across and down
 const SAMPLES: usize = 4;
 
-/// the C's box on the grid
+/// the l's box on the grid
 fn bounds() -> Rect {
-    let (cx, cy, outer, _, mouth) = C;
-    Rect::from_min_size(pos2(cx - outer, cy - outer), vec2(outer + outer * mouth.to_radians().cos(), 2.0 * outer))
+    Rect::from_points(&BANDS_OF_L.iter().flatten().map(|&(x, y)| pos2(x, y)).collect::<Vec<_>>())
+}
+
+/// whether (x, y) is inside the convex quadrilateral `q`: on the same side of each of its edges
+fn inside(q: &[(f32, f32); 4], x: f32, y: f32) -> bool {
+    let side = |i: usize| {
+        let ((x0, y0), (x1, y1)) = (q[i], q[(i + 1) % 4]);
+        (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)
+    };
+    let sides = [side(0), side(1), side(2), side(3)];
+    sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
 }
 
 /// the mark `height` points high, at its own width
@@ -60,12 +75,9 @@ fn colour(t: f32) -> [f32; 3] {
     SPECTRUM[SPECTRUM.len() - 1].1
 }
 
-/// the colour at a point of the grid, or `None` outside the C and in the gaps between the rings
+/// the colour at a point of the grid, or `None` outside the l and in the gaps between the rings
 fn sample(x: f32, y: f32, gap: f32) -> Option<[f32; 3]> {
-    let (cx, cy, outer, inner, mouth) = C;
-    let (dx, dy) = (x - cx, y - cy);
-    let d = dx.hypot(dy);
-    if d > outer || d < inner || dy.atan2(dx).abs() < mouth.to_radians() {
+    if !BANDS_OF_L.iter().any(|q| inside(q, x, y)) {
         return None;
     }
     let (rx, ry, first, step, _) = RIPPLES;
@@ -110,13 +122,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_c_is_open_on_the_right_and_coloured_along_the_ripples() {
-        let (cx, cy, outer, inner, _) = C;
-        let mid = (outer + inner) / 2.0;
-        assert!(sample(cx + mid, cy, 9.0).is_none(), "the opening");
-        assert!(sample(cx, cy, 9.0).is_none(), "the counter");
-        let near = sample(cx - mid * 0.7, cy + mid * 0.7, 0.0).unwrap();
-        let far = sample(cx + mid * 0.6, cy - mid * 0.8, 0.0).unwrap();
+    fn the_l_is_open_inside_and_at_the_top_right_and_coloured_along_the_ripples() {
+        assert!(sample(480.0, 512.0, 9.0).is_none(), "inside the triangle");
+        assert!(sample(480.0, 340.0, 9.0).is_none(), "the gap between the stem and the stub");
+        let near = sample(300.0, 800.0, 0.0).unwrap();
+        let far = sample(780.0, 490.0, 0.0).unwrap();
         assert!(near[2] > far[2], "blue-violet near the ripples' centre, yellow far from it: {near:?} {far:?}");
     }
 
