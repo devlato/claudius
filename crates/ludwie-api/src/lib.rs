@@ -2030,7 +2030,8 @@ pub struct HitView {
 }
 
 /// where a scratched record was `t` seconds into the scratch: `at` seconds into the record, with the crossfader `fader`
-/// open (0 shut, 1 open, the default)
+/// open (0 shut, 1 open, the default), and a finger pressing on the record `press` hard (0, the default, when none was
+/// on it, as a record running on by itself, to 1)
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ScratchMove {
@@ -2038,6 +2039,8 @@ pub struct ScratchMove {
     pub at: f64,
     #[serde(default = "open_fader")]
     pub fader: f32,
+    #[serde(default)]
+    pub press: f32,
 }
 
 fn open_fader() -> f32 {
