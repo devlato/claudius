@@ -254,7 +254,7 @@ body {
   flex: none;
   width: 18px;
   height: 21px;
-  background: url("/assets/mark-ripples.svg") center / contain no-repeat;
+  background: url("/assets/mark-l.svg") center / contain no-repeat;
 }
 
 .menu-title a.ludwie-home {
