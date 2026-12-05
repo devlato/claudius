@@ -44,7 +44,7 @@ jobs:
       - uses: ./.github/actions/rust
         with:
           cache-key: updates-linux
-      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: trunk@0.21.14
       - run: cargo xtask web
@@ -113,7 +113,7 @@ jobs:
       - uses: ./.github/actions/rust
         with:
           cache-key: updates-windows
-      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: trunk@0.21.14
       - run: cargo xtask web
