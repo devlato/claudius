@@ -470,8 +470,19 @@ impl App {
                 })
                 .collect()
         };
-        // encode the browser's copy now, so the first request for it does not wait
-        let _ = self.audio_path(version, "mp3");
+        // the browser's copy, now, so the first request for it does not wait: a save's song.mp3 is the same encoding of
+        // the same master (only its title tag differs), so it is copied rather than encoded again. The copy is renamed
+        // into place, since a request finds the copy by its name alone.
+        let browser = self.cache.join(format!("{version}.mp3"));
+        let partial = self.cache.join(format!("{version}.mp3.part"));
+        let copied = saved
+            .iter()
+            .filter_map(|(_, w)| w.as_ref().ok())
+            .any(|w| std::fs::copy(&w.mp3, &partial).is_ok() && std::fs::rename(&partial, &browser).is_ok());
+        if !copied {
+            let _ = std::fs::remove_file(&partial);
+            let _ = self.audio_path(version, "mp3");
+        }
         let vv = views::verdict(&verdict, &bp);
         let secs = t.elapsed().as_secs_f64();
         self.update(|s| {

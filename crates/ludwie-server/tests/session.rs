@@ -1140,7 +1140,11 @@ async fn a_song_renamed_takes_its_folder_and_its_history_along_and_stays_one_pro
     // and it is the project worked on most recently
     let first = st.recent.first().map(|p| (p.title.as_str(), p.folder.ends_with("house-first-light-4")));
     assert_eq!(first, Some(("First Light", true)), "{:?}", st.recent);
-    app.settled(Duration::from_secs(240)).await;
+    let st = app.settled(Duration::from_secs(240)).await;
+    // what the studio plays of a save is the save's own song.mp3
+    let played = app.audio_path(st.render.expect("a render").version, "mp3").unwrap();
+    let kept = std::fs::read(songs.join("house-first-light-4").join("song.mp3")).unwrap();
+    assert!(std::fs::read(&played).unwrap() == kept, "{}", played.display());
     // the songs' folders, without the list of recent projects kept beside them (`.recent.json`)
     let folders = || {
         let mut v: Vec<String> = std::fs::read_dir(&songs)
