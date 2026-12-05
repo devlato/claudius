@@ -37,6 +37,15 @@ pub(crate) use commands::{Remade, RemakeAsk, groove_name, sampling};
 pub use release::{MAX_ARTWORK, report_lines};
 pub use takes::{MAX_TAKE, TakeSent};
 
+/// How a session renders its songs: for real, or with `render::stand_in` (silence of the song's length after a delay)
+/// for a test whose assertions are about files, folders, history and the session rather than the sound
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Render {
+    #[default]
+    Real,
+    StandIn(std::time::Duration),
+}
+
 pub struct Settings {
     /// read the Apple Loops / user library for recorded sounds
     pub library: bool,
@@ -55,6 +64,8 @@ pub struct Settings {
     pub gather: bool,
     /// where songs are kept: a song saved without a folder of its own, and a project opened (None: ~/Music/ludwie)
     pub songs: Option<PathBuf>,
+    /// how songs are rendered (`Render::Real` but in tests that do not listen)
+    pub render: Render,
 }
 
 impl Default for Settings {
@@ -68,6 +79,7 @@ impl Default for Settings {
             samples: true,
             gather: true,
             songs: None,
+            render: Render::Real,
         }
     }
 }
@@ -189,6 +201,8 @@ pub struct App {
     /// the remakes stopped by their tickets (`Command::StopRemake`), the latest few: a stop may come before its remake
     stopped_remakes: Mutex<std::collections::VecDeque<u64>>,
     auto_render: AtomicBool,
+    /// how songs are rendered (Settings::render)
+    render: Render,
     cache: PathBuf,
     /// the lock on `cache` that tells other sessions this one is running; the OS lets go of it when the process ends
     _in_use: Option<std::fs::File>,
@@ -343,6 +357,7 @@ impl App {
             cancel: Arc::new(AtomicBool::new(false)),
             stopped_remakes: Mutex::new(std::collections::VecDeque::new()),
             auto_render: AtomicBool::new(settings.auto_render),
+            render: settings.render,
             cache,
             _in_use: in_use,
             genres: views::genre_infos(),
@@ -761,6 +776,7 @@ mod tests {
             samples: true,
             gather: true,
             songs: None,
+            render: Default::default(),
         });
         Arc::get_mut(&mut app).expect("no one else holds it yet").samples_lib =
             samples.map(|p| Arc::new(Library::with_prepared(p)));
@@ -780,6 +796,7 @@ mod tests {
             samples: false,
             gather: false,
             songs: Some(songs.clone()),
+            render: Default::default(),
         };
         let new_song = |seed| Command::NewSong {
             genre: "house".into(),
@@ -832,6 +849,7 @@ mod tests {
             samples: false,
             gather: false,
             songs: Some(songs.clone()),
+            render: Default::default(),
         };
         let new_song = |seed| Command::NewSong {
             genre: "house".into(),

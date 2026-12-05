@@ -1,7 +1,7 @@
 {
   "name": "ludwie",
   "short_name": "ludwie",
-  "description": "A music producer that listens to its own songs.",
+  "description": "Your own music producer, working with you and your AI agents.",
   "start_url": "/",
   "scope": "/",
   "display": "browser",

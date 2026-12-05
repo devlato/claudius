@@ -988,6 +988,21 @@ pub fn render_kept(p: &Project, opts: &Options, kept: &mut Kept) -> Result<Rende
     })
 }
 
+/// What a test that does not listen gets in place of `render`: silence as long as the song and its tail, and a silent
+/// stem for each track where `opts` asks for stems, after `delay`, without making a sound. The jobs it is part of
+/// (saves, exports, a session's history) still take a moment and still write every file. The tests that listen render
+/// for real.
+pub fn stand_in(p: &Project, opts: &Options, delay: std::time::Duration) -> Rendered {
+    std::thread::sleep(delay);
+    let len = ((p.secs() + opts.tail_secs) * SRF) as usize;
+    let stems =
+        if opts.stems { p.tracks.iter().map(|t| (t.name.clone(), Stereo::zeros(len))).collect() } else { vec![] };
+    let master = Stereo::zeros(len);
+    let lufs = loudness::integrated(&master);
+    let true_peak_db = fx::true_peak_db(&master);
+    Rendered { master, stems, tracks: vec![], lufs, true_peak_db, premaster_lufs: lufs, settled: None }
+}
+
 /// What the last whole render settled for the whole song, which a window of it holds to (`render_window`): the gain
 /// the master's loudness search found and the trim that kept its true peak under the ceiling (both measured over the
 /// whole song), where it ends, and how long it rendered.

@@ -377,7 +377,12 @@ impl App {
         self.progress("rendering", 0.05);
         let project = compose::arrange(&bp);
         let opts = render::Options { stems: stems || saves.iter().any(|(_, s)| *s), ..Default::default() };
-        let rendered = render::render_kept(&project, &opts, &mut self.kept.lock().unwrap_or_else(|e| e.into_inner()));
+        let rendered = match self.render {
+            super::Render::Real => {
+                render::render_kept(&project, &opts, &mut self.kept.lock().unwrap_or_else(|e| e.into_inner()))
+            }
+            super::Render::StandIn(delay) => Ok(render::stand_in(&project, &opts, delay)),
+        };
         let r = match rendered {
             Ok(r) => r,
             Err(e) => {
