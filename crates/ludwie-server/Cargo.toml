@@ -17,7 +17,7 @@ ludwie = { path = "../ludwie", default-features = false, features = ["native"] }
 ludwie-api = { path = "../ludwie-api", features = ["schema"] }
 ludwie-intent = { path = "../ludwie-intent" }
 ludwie-session = { path = "../ludwie-session" }
-ludwie-packs = { version = "0.17.0", path = "../ludwie-packs" }
+ludwie-packs = { version = "0.18.0", path = "../ludwie-packs" }
 dirs = "7"
 getrandom = "0.4"
 # the agents ludwie starts itself and talks to in the studio's chat (Claude Code, Gemini CLI, Codex)
@@ -34,7 +34,7 @@ tracing = "0.1.44"
 ureq = { version = "3", features = ["json"] }
 
 [dev-dependencies]
-ludwie-decode = { version = "0.17.0", path = "../ludwie-decode" }
+ludwie-decode = { version = "0.18.0", path = "../ludwie-decode" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros"] }
 tower = { version = "0.5", features = ["util"] }
