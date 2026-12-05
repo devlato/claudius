@@ -6,6 +6,16 @@ language or the API, and the changelog says how.
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-05
+
+### Changed
+
+- server: A save's song.mp3 is the studio's copy of the render, not encoded a second time ([#564](https://github.com/devlato/claudius/pull/564))
+
+### Documentation
+
+- The tagline, short and long descriptions on the site, the README, the docs and the Claude extension ([#561](https://github.com/devlato/claudius/pull/561))
+
 ## [0.18.0] - 2026-12-04
 
 ### Added
@@ -1574,7 +1584,8 @@ The first public release.
   theory checks), Linux on x86_64 and ARM64 with a headless build for machines without sound or a display, and
   Windows as a preview. One-line installers for each, which come with every release and are in its checksums.
 
-[unreleased]: https://github.com/devlato/claudius/compare/v0.18.0...HEAD
+[unreleased]: https://github.com/devlato/claudius/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/devlato/claudius/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/devlato/claudius/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/devlato/claudius/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/devlato/claudius/compare/v0.15.0...v0.16.0
