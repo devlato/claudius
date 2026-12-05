@@ -1,8 +1,14 @@
 # ludwie
 
-ludwie makes music the way a producer does in a DAW. It picks sounds, writes drums, bass, chords and melodies
-with music theory, arranges them into a song with builds and drops, mixes and masters it, listens to the result,
-and changes what it does not like.
+ludwie is a music producer of your own.
+
+Start from a style you love, or a record you can't stop playing. ludwie lays down the beat, the bass, the chords and the
+melody, or remakes the record in another genre.
+
+Change anything you like. When it's ready, ludwie mixes and masters it.
+
+Make music in the app, in your browser, or through your AI agent. Or just listen: Infinite Radio plays new songs by
+ludwie, nonstop.
 
 Every sound is real audio: synthesized in code, or recorded (a grand piano, a Rhodes, string sections, real TR-808
 and TR-909 drum machines, Apple Loops, your own files). There is no neural audio generation and no General MIDI.
