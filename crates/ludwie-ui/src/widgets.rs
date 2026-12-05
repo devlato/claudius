@@ -656,7 +656,7 @@ pub fn primary(ui: &mut Ui, label: &str, enabled: bool) -> Response {
 
 /// A dialog shown as a modal, framed as a window is (its margins, corners, fill and shadow) rather than as egui frames a
 /// modal, a popup's, so that a dialog and a window look alike; its first line is its `head`. It is never taller than the
-/// window it opens in (`Dialog::show`).
+/// window it opens in, nor than `DIALOG_MOST` (`Dialog::show`).
 pub fn dialog(ctx: &egui::Context, id: &str) -> Dialog {
     Dialog(egui::Modal::new(egui::Id::unique(id)).frame(egui::Frame::window(&ctx.global_style())))
 }
@@ -664,22 +664,96 @@ pub fn dialog(ctx: &egui::Context, id: &str) -> Dialog {
 /// The room a dialog leaves above and below it, in points, within the window it opens in
 pub const FIT_MARGIN: f32 = 16.0;
 
+/// The tallest a dialog grows, in points, however tall the window it opens in: what it holds beyond that scrolls in
+/// its body (`dialog_body`)
+pub const DIALOG_MOST: f32 = 660.0;
+
 /// A dialog (`dialog`), shown with `show`.
 pub struct Dialog(egui::Modal);
 
 impl Dialog {
-    /// The dialog, with what `add` puts in it. It is never taller than the window less `FIT_MARGIN` above and below:
-    /// what does not fit scrolls within it, so that in a small window its head and its buttons stay in reach.
+    /// The dialog, with what `add` puts in it: its head and what stays under it, its body (`dialog_body`), the one part
+    /// that scrolls, and its foot (`foot`). It is never taller than the window less `FIT_MARGIN` above and below, nor
+    /// than `DIALOG_MOST`; the body takes what the rest leaves, so that the head and the buttons stay where they are.
+    /// What a dialog with no body holds scrolls as a whole when the window is too small for it.
     pub fn show<R>(self, ctx: &egui::Context, add: impl FnOnce(&mut Ui) -> R) -> egui::ModalResponse<R> {
         self.0.show(ctx, |ui| {
             let m = ui.spacing().window_margin;
-            let tall = (ctx.content_rect().height() - 2.0 * FIT_MARGIN - m.topf() - m.bottomf()).max(120.0);
+            let tall =
+                (ctx.content_rect().height() - 2.0 * FIT_MARGIN - m.topf() - m.bottomf()).clamp(120.0, DIALOG_MOST);
             // a scroll bar of its own beside what it scrolls, not floating over its right edge, where the head's close
             // button is
             ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-            egui::ScrollArea::vertical().max_height(tall).auto_shrink([true, true]).show(ui, add).inner
+            // a dialog with a body is `tall`, its body taking what the rest leaves, and nothing else of it scrolls: a
+            // scroll area around it would be offered no more height than the dialog took in its first frame
+            let layer = ui.layer_id();
+            if ui.data(|d| d.get_temp::<bool>(dialog_has_body(layer))).unwrap_or(false) {
+                let bottom = ui.cursor().min.y + tall;
+                ui.data_mut(|d| d.insert_temp(dialog_bottom(layer), bottom));
+                return add(ui);
+            }
+            egui::ScrollArea::vertical()
+                .id_salt("dialog")
+                .max_height(tall)
+                .auto_shrink([true, true])
+                .show(ui, |ui| {
+                    let bottom = ui.cursor().min.y + tall;
+                    ui.data_mut(|d| d.insert_temp(dialog_bottom(layer), bottom));
+                    add(ui)
+                })
+                .inner
         })
     }
+}
+
+/// where the dialog on `layer` ends, in points: as low as its body may reach with its foot under it
+fn dialog_bottom(layer: egui::LayerId) -> egui::Id {
+    egui::Id::unique(("dialog_bottom", layer))
+}
+
+/// how tall the foot of the dialog on `layer` was the frame before
+fn dialog_foot(layer: egui::LayerId) -> egui::Id {
+    egui::Id::unique(("dialog_foot", layer))
+}
+
+/// whether the dialog on `layer` had a body (`dialog_body`) the frame before
+fn dialog_has_body(layer: egui::LayerId) -> egui::Id {
+    egui::Id::unique(("dialog_has_body", layer))
+}
+
+/// the least room a dialog's body scrolls in, in points: a few lines
+const BODY_LEAST: f32 = 96.0;
+
+/// A dialog's body (`Dialog::show`): what `add` puts in it, scrolling in the room between what is above it and the
+/// dialog's foot, so that the head, the choices above the body and the buttons stay in place and a dialog shows one
+/// scroll bar. `steady` keeps the body that height whatever it holds, so that the dialog does not grow and shrink as a
+/// search's results do; else it is as tall as what it holds, up to that room.
+pub fn dialog_body<R>(ui: &mut Ui, id_salt: &str, steady: bool, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let layer = ui.layer_id();
+    let bottom = ui.data(|d| d.get_temp::<f32>(dialog_bottom(layer))).unwrap_or(f32::INFINITY);
+    // before a foot has been laid out once, about a foot's height: a rule and a row of buttons
+    let foot = ui.data(|d| d.get_temp::<f32>(dialog_foot(layer))).unwrap_or(56.0);
+    let room = (bottom - ui.cursor().min.y - foot - ui.spacing().item_spacing.y - 2.0).min(DIALOG_MOST);
+    // in a window too short for the head, the foot and a body of a few lines, the whole dialog scrolls (`Dialog::show`)
+    // and the body does not scroll in it
+    let fits = room >= BODY_LEAST;
+    ui.data_mut(|d| d.insert_temp(dialog_has_body(layer), fits));
+    if !fits {
+        return add(ui);
+    }
+    let area = egui::ScrollArea::vertical().id_salt(id_salt).max_height(room);
+    let area = if steady {
+        area.min_scrolled_height(room).auto_shrink([false, false])
+    } else {
+        area.auto_shrink([false, true])
+    };
+    let shown = area.show(ui, add);
+    // a modal grows toward what it holds a frame at a time, and a page draws a frame only when something happens: until
+    // the body has its room, another frame
+    if steady && shown.inner_rect.height() + 0.5 < room {
+        ui.ctx().request_repaint();
+    }
+    shown.inner
 }
 
 /// the room a window's title bar takes above what it holds, in points: its title, its close button and the line under
@@ -743,11 +817,16 @@ pub fn head(ui: &mut Ui, title: &str) -> bool {
 /// A window's foot: a rule under what it holds, then its buttons from the right, the primary first (`primary`, then
 /// Cancel), and whatever `add` puts after them on the left.
 pub fn foot<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let top = ui.cursor().min.y;
     ui.add_space(10.0);
     let rule = ui.available_rect_before_wrap();
     ui.painter().hline(rule.x_range(), rule.top(), Stroke::new(1.0, theme::LINE_SOFT));
     ui.add_space(10.0);
-    ui.horizontal(|ui| ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add).inner).inner
+    let row = ui.horizontal(|ui| ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add).inner);
+    // its height, for a dialog's body to leave room for it (`dialog_body`)
+    let tall = row.response.rect.bottom() - top;
+    ui.data_mut(|d| d.insert_temp(dialog_foot(ui.layer_id()), tall));
+    row.inner
 }
 
 /// A choice of one of a few (New song's From a genre, From a recording, From an example), as a segmented control: a
@@ -1427,6 +1506,38 @@ mod tests {
             }
         }
         assert!(seen >= 10, "the studio's help marks link into the docs: {seen} links");
+    }
+
+    #[test]
+    fn a_dialog_s_body_scrolls_between_its_head_and_its_foot_which_stay_in_the_window() {
+        let ctx = egui::Context::default();
+        for (w, h) in [(819.0, 437.0), (1440.0, 900.0), (819.0, 300.0)] {
+            let screen = Rect::from_min_size(Pos2::ZERO, vec2(w, h));
+            let (mut frame, mut button) = (Rect::NOTHING, Rect::NOTHING);
+            for _ in 0..6 {
+                ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+                    let r = dialog(ui.ctx(), "test").show(ui.ctx(), |ui| {
+                        ui.set_width(640.0);
+                        head(ui, "New song");
+                        ui.add_space(150.0);
+                        dialog_body(ui, "body", true, |ui| {
+                            for i in 0..80 {
+                                ui.label(format!("row {i}"));
+                            }
+                        });
+                        foot(ui, |ui| ui.button("Create song").rect)
+                    });
+                    frame = r.response.rect;
+                    button = r.inner;
+                })
+                .drop_without_applying_deltas();
+            }
+            assert!(frame.bottom() <= h - FIT_MARGIN + 1.5 && frame.top() >= FIT_MARGIN - 1.5, "{w}x{h}: {frame:?}");
+            if h > 400.0 {
+                assert!(button.bottom() <= frame.bottom(), "{w}x{h}: the foot's button {button:?} is in {frame:?}");
+            }
+            assert!(frame.height() <= DIALOG_MOST + 40.0, "{w}x{h}: {frame:?}");
+        }
     }
 
     fn window(width: f32) -> egui::RawInput {
