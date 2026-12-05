@@ -4,7 +4,7 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use ludwie_api::{Command, State};
-use ludwie_server::{App, Options, Settings, http};
+use ludwie_server::{App, Options, Render, Settings, http};
 use tower::ServiceExt;
 
 fn app() -> Arc<App> {
@@ -17,6 +17,7 @@ fn app() -> Arc<App> {
         samples: false,
         gather: false,
         songs: None,
+        render: Default::default(),
     })
 }
 
@@ -31,6 +32,7 @@ fn quiet() -> Arc<App> {
         samples: false,
         gather: false,
         songs: None,
+        render: Default::default(),
     })
 }
 
@@ -137,6 +139,7 @@ fn tracks_are_added_and_removed() {
         samples: false,
         gather: false,
         songs: None,
+        render: Default::default(),
     });
     let new = Command::NewSong {
         genre: "house".into(),
@@ -196,6 +199,7 @@ fn a_parts_notes_are_written_out_and_given_back() {
         samples: false,
         gather: false,
         songs: None,
+        render: Default::default(),
     });
     let new = Command::NewSong {
         genre: "house".into(),
@@ -246,6 +250,7 @@ async fn a_shared_session_keeps_to_its_folders() {
         samples: false,
         gather: false,
         songs: None,
+        render: Default::default(),
     });
     assert!(
         app.command(Command::NewSong {
@@ -298,6 +303,7 @@ fn packs_install_only_on_the_computer_ludwie_runs_on() {
         samples: false,
         gather: false,
         songs: None,
+        render: Default::default(),
     });
     let r = shared.command(Command::InstallPacks { names: Vec::new() });
     assert!(!r.ok && r.message.contains("shared ludwie"), "{}", r.message);
@@ -1107,6 +1113,9 @@ async fn a_song_renamed_takes_its_folder_and_its_history_along_and_stays_one_pro
         samples: false,
         gather: false,
         songs: Some(songs.clone()),
+        // what this test checks is the folder, the history and the saves, not the sound; the delay keeps a save in
+        // flight while the song is renamed below
+        render: Render::StandIn(Duration::from_secs(1)),
     });
     let new = Command::NewSong {
         genre: "house".into(),
@@ -1487,6 +1496,7 @@ async fn a_recording_is_reworked_all_through_or_flipped_on_its_hook_and_kept_wit
         samples: false,
         gather: false,
         songs: Some(songs.clone()),
+        render: Default::default(),
     });
     let file = std::env::temp_dir().join(format!("ludwie-remix-{}.wav", std::process::id()));
     ludwie::audio::save_wav(&file, &a_recording(), true).unwrap();
@@ -1544,6 +1554,7 @@ async fn a_remake_stops_between_its_steps_and_the_song_stays_as_it_was() {
         samples: false,
         gather: false,
         songs: Some(songs.clone()),
+        render: Default::default(),
     });
     let file = std::env::temp_dir().join(format!("ludwie-remake-stop-{}.wav", std::process::id()));
     ludwie::audio::save_wav(&file, &a_recording(), true).unwrap();
@@ -1889,6 +1900,7 @@ async fn a_pitch_check_sung_back_becomes_the_voice_tune_sings_as() {
         samples: false,
         gather: false,
         songs: None,
+        render: Default::default(),
     };
     let app = App::new(settings);
     assert!(app.state().voice.is_some_and(|v| v.starts_with("range C3-C5")), "the kept voice");
@@ -2580,6 +2592,7 @@ async fn a_project_the_demo_saved_opens_as_a_song_folder_of_its_own() {
         samples: false,
         gather: false,
         songs: Some(songs.clone()),
+        render: Default::default(),
     });
     // a song whose first drum plays a sample the project holds, as the demo saves one
     let genre = ludwie::genres::get("house").unwrap();
