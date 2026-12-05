@@ -561,6 +561,7 @@ impl AppArgs {
             samples: !self.sound.synth_only,
             gather: self.sound.gathers(),
             songs: None,
+            render: Default::default(),
         });
         // a copy of the song against a crash, and one a crash left offered (design 0026)
         app.start_recovery();
