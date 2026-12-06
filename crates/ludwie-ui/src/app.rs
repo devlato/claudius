@@ -2214,7 +2214,6 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    #[cfg(target_os = "macos")]
     fn a_double_click_on_the_volume_s_slider_leaves_the_window_as_it_is() {
         // what a double-click at `at` asks of the window: zoom or minimise, as the system's settings say
         let zooms = |at: Pos2| {
@@ -2260,6 +2259,7 @@ mod tests {
         assert!(!zooms(pos2(350.0, 29.0)));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_title_bar_never_takes_the_keyboard_and_moves_the_window_only_from_its_background() {
         // a click on its background: nothing takes the keyboard, and the window stays
