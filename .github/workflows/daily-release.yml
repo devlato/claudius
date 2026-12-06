@@ -151,6 +151,7 @@ jobs:
           state=OPEN
           tried=
           reruns=0
+          refused=0
           for _ in $(seq 540); do
             sleep 20
             # the runs the PR starts wait for approval, and a waiting run of CI hides the `ci ok` of the one dispatched;
@@ -193,12 +194,17 @@ jobs:
                 unran=$(gh run view "$run" --json jobs --jq '[.jobs[] | select(.name != "ci ok" and .conclusion != "success"
                   and .conclusion != "skipped" and .conclusion != "neutral")]
                   | if length > 0 and all(.conclusion == "cancelled" and (.steps | length) == 0) then "yes" else "" end') \
-                  || unran=
+                  || continue
               fi
-              if [ "$unran" = yes ] && gh run rerun "$run" --failed; then
-                reruns=$((reruns + 1))
-                echo "::warning title=daily release::a job of $url never got a runner: CI run $run runs its jobs that did not pass again ($reruns of 2)."
-                continue
+              if [ "$unran" = yes ]; then
+                if gh run rerun "$run" --failed; then
+                  reruns=$((reruns + 1))
+                  echo "::warning title=daily release::a job of $url never got a runner: CI run $run runs its jobs that did not pass again ($reruns of 2)."
+                  continue
+                fi
+                # a rerun GitHub turns down is asked for again 20 s later, five times at most
+                refused=$((refused + 1))
+                [ "$refused" -lt 5 ] && continue
               fi
               echo "::error title=daily release::ci ok did not pass on $url, so ludwie $VERSION is not released."
               exit 1
