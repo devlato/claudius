@@ -1627,6 +1627,10 @@ pub(crate) fn mic_told(v: &View) -> String {
 
 /// What a rebuild is in a browser, which can neither take a recording apart nor hear the notes its parts play
 /// (`rebuild::rebuild` without stems or ears): the genre's parts on its chords, and its drums' habits where its kick is.
+const REMAKE_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recording apart yet, so a remake here plays all \
+     of it, its own drums and chords too, with the genre's drums and bass under it: remakes of one song sound alike. \
+     Rebuild plays the song on ludwie's own instruments, and the desktop app remakes it without its drums and bass.";
+
 const REBUILD_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recording apart or hear its notes yet. A \
      rebuild here is a song on its chords: the genre's parts play them, drums fall where its kick is, and its voice \
      stays out. The desktop app rebuilds each part from the notes it plays.";
@@ -1647,8 +1651,12 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
             (
                 WithRecording::Remake,
                 format!("Remake it as {shown}"),
-                "a rework that stays the song it is: all of it plays through, its voice and its chords without its \
-                     drums and its bass, in its own sections, with the genre's drums and bass under it",
+                if demo {
+                    REMAKE_IN_A_BROWSER
+                } else {
+                    "a rework that stays the song it is: all of it plays through, its voice and its chords without its \
+                     drums and its bass, in its own sections, with the genre's drums and bass under it"
+                },
                 None,
             ),
             (
@@ -1704,6 +1712,18 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
                 if demo && *choice == WithRecording::Rebuild && f.with_recording == *choice {
                     ui.horizontal(|ui| {
                         ui.add_space(24.0);
+                        ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), super::import::GET_THE_APP);
+                    });
+                }
+                // in a browser a remake keeps the recording's own drums and chords, so Rebuild, which plays the song on
+                // ludwie's instruments, is offered beside it
+                if demo && *choice == WithRecording::Remake && f.with_recording == *choice {
+                    ui.horizontal(|ui| {
+                        ui.add_space(24.0);
+                        if ui.link(RichText::new("Rebuild it instead").color(ACCENT)).clicked() {
+                            f.with_recording = WithRecording::Rebuild;
+                        }
+                        ui.label(small("·"));
                         ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), super::import::GET_THE_APP);
                     });
                 }
