@@ -126,6 +126,46 @@ fn room_for_buttons(mac: bool, full_screen: bool) -> f32 {
     if mac && !full_screen { BUTTONS_LEFT + BUTTONS_SPAN } else { 0.0 }
 }
 
+/// The song's volume beside the player's buttons: the speaker that mutes it, and the level, narrower where the bar
+/// is, and in the narrowest bar in the speaker's right-click menu. Muted, the level shows where the sound comes back
+/// to, dimmed; moving it brings the sound back.
+fn volume(ui: &mut Ui, cx: &mut Cx, level: usize) {
+    let muted = cx.view.muted;
+    let (icon, tip) = match (muted, level >= 7) {
+        (true, false) => (Icon::Muted, "unmute"),
+        (false, false) => (Icon::Speaker, "mute"),
+        (true, true) => (Icon::Muted, "unmute; right-click: the volume"),
+        (false, true) => (Icon::Speaker, "mute; right-click: the volume"),
+    };
+    let speaker = widgets::icon_button(ui, icon, 30.0, muted, true, tip);
+    if speaker.clicked() {
+        cx.view.muted = !muted;
+        cx.player.set_volume(if cx.view.muted { 0.0 } else { cx.view.volume });
+    }
+    let mut level_slider = |ui: &mut Ui, width: f32| {
+        let mut v = cx.view.volume;
+        let slider = ui.scope(|ui| {
+            if muted {
+                ui.set_opacity(0.45);
+            }
+            ui.spacing_mut().slider_width = width;
+            ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false).trailing_fill(true)).on_hover_text("volume")
+        });
+        if slider.inner.changed() {
+            cx.view.volume = v;
+            cx.view.muted = false;
+            cx.player.set_volume(v);
+        }
+    };
+    match level {
+        0..=3 => level_slider(ui, 72.0),
+        4..=6 => level_slider(ui, 44.0),
+        _ => {
+            speaker.context_menu(|ui| level_slider(ui, 120.0));
+        }
+    }
+}
+
 /// the top bar at a level of detail (`TOP_LEVELS`), and the width it needed
 fn top_row_at(ui: &mut Ui, cx: &mut Cx, level: usize) -> f32 {
     ui.horizontal_centered(|ui| {
@@ -183,6 +223,7 @@ fn top_row_at(ui: &mut Ui, cx: &mut Cx, level: usize) -> f32 {
                 ui.close();
             }
         });
+        volume(ui, cx, level);
         let recording = cx.view.record.recording();
         let tip = if recording { "stop recording" } else { "record a take: a voice or an instrument" };
         let r = widgets::icon_button(ui, Icon::Record, 30.0, recording, cx.state.song.is_some(), tip);

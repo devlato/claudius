@@ -221,7 +221,7 @@ The status bar at the bottom of the window shows audio problems after `audio:`:
 
 If there is no error, there may be nothing to play yet. The first render of a new song takes a few seconds (the
 toolbar shows the job in progress), and with `--no-auto-render` nothing renders until you press Render. Check the
-volume slider at the bottom right too.
+volume beside the play button too: a crossed-out speaker means the song is muted.
 
 In the browser, the first playback has to start from a click (browsers block sound a page starts on its own), and
 the page plays the MP3.

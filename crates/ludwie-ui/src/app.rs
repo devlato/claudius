@@ -1299,12 +1299,6 @@ impl Studio {
                 .response
                 .on_hover_text("help: the tour, connecting an assistant, the documentation, reporting a problem");
                 ui.add_space(6.0);
-                let r =
-                    ui.add(egui::Slider::new(&mut self.view.volume, 0.0..=1.0).show_value(false).trailing_fill(true));
-                if r.changed() {
-                    self.player.set_volume(self.view.volume);
-                }
-                ui.label(RichText::new("volume").size(11.0).color(TEXT_FAINT));
                 let cmd = widgets::cmd_key(ui.ctx());
                 let all = egui::Button::new(RichText::new(format!("{cmd}+K all actions")).size(11.0).color(ACCENT));
                 let r = ui
@@ -2000,7 +1994,8 @@ impl eframe::App for Studio {
 /// and a double-click on it does what the system's settings say a title bar's does (zoom, unless they say minimize or
 /// nothing). AppKit sends the clicks there to the studio, its own buttons' aside, so the studio does both; the bar's
 /// controls, laid over its background after, take their own clicks. The bar never takes the keyboard, and a drag moves
-/// the window only from its background: one begun on a control, which senses clicks alone, is the control's.
+/// the window only from its background: one begun on a control is the control's, whether it senses clicks (a button)
+/// or drags alone (the volume's slider, whose drag egui gives it as it lies over the bar).
 #[cfg(all(target_os = "macos", not(target_arch = "wasm32")))]
 fn title_bar(ui: &mut Ui) {
     let id = ui.scope_id().with("title_bar");
@@ -2176,11 +2171,16 @@ mod tests {
         let ctx = egui::Context::default();
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 58.0));
         let mut asked_to_move = false;
+        let mut volume = 0.5f32;
         let mut frame = |events: Vec<egui::Event>| {
             let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
             let mut out = ctx.run_ui(input, |ui| {
                 title_bar(ui);
                 ui.put(Rect::from_min_size(pos2(200.0, 14.0), vec2(40.0, 30.0)), egui::Button::new("Play"));
+                ui.put(
+                    Rect::from_min_size(pos2(300.0, 14.0), vec2(100.0, 30.0)),
+                    egui::Slider::new(&mut volume, 0.0..=1.0),
+                );
             });
             // the fonts' textures, which nothing draws here
             out.textures_delta.clear();
@@ -2219,6 +2219,8 @@ mod tests {
         assert!(on_the_title_bar(pos2(500.0, 29.0), Some(pos2(560.0, 29.0))).0);
         // a drag begun on the button is the button's: the window stays
         assert!(!on_the_title_bar(pos2(220.0, 29.0), Some(pos2(280.0, 29.0))).0);
+        // and one begun on the volume's slider, which senses drags alone, is the slider's
+        assert!(!on_the_title_bar(pos2(330.0, 29.0), Some(pos2(380.0, 29.0))).0);
     }
     use serde_json::json;
 
