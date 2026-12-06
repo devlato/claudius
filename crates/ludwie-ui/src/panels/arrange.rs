@@ -472,7 +472,9 @@ pub fn add_track_dialog(ctx: &egui::Context, cx: &mut Cx) {
             }
         });
         ui.add_space(12.0);
-        added = add_track_options(ui, &mut f, &mut search, song, genres, sounds, demo);
+        added = widgets::dialog_body(ui, "add_track_body", false, |ui| {
+            add_track_options(ui, &mut f, &mut search, song, genres, sounds, demo)
+        });
         widgets::foot(ui, |ui| cancel |= ui.button("Cancel").clicked());
     });
     if modal.should_close() || cancel || added.is_some() {

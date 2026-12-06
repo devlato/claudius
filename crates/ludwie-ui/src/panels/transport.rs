@@ -802,19 +802,23 @@ pub fn change_genre_dialog(ctx: &egui::Context, cx: &mut Cx) {
         let f = &mut cx.view.change_genre;
         let genres = &cx.state.genres;
         let by = &mut cx.view.search;
-        if let Some(g) = genre_cards(ui, "change_genre", genres, &f.genre, &mut f.search, &mut f.focus, by) {
-            f.lead(g);
-        }
-        ui.add_space(6.0);
-        ui.horizontal_top(|ui| {
-            ui.label("Fused with");
-            ui.vertical(|ui| fused_with(ui, "cg_with", genres, &f.genre, &mut f.with));
-        });
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.label("Seed");
-            ui.add(egui::TextEdit::singleline(&mut f.seed).desired_width(90.0).hint_text("random"))
-                .on_hover_text("another take of it in that genre; the same seed gives the same take");
+        genre_search(ui, &mut f.search, &mut f.focus);
+        // the cards and the choices under them scroll, the search above them and the buttons below stay
+        widgets::dialog_body(ui, "change_genre_body", true, |ui| {
+            if let Some(g) = genre_cards(ui, "change_genre", genres, &f.genre, &f.search, by) {
+                f.lead(g);
+            }
+            ui.add_space(6.0);
+            ui.horizontal_top(|ui| {
+                ui.label("Fused with");
+                ui.vertical(|ui| fused_with(ui, "cg_with", genres, &f.genre, &mut f.with));
+            });
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("Seed");
+                ui.add(egui::TextEdit::singleline(&mut f.seed).desired_width(90.0).hint_text("random"))
+                    .on_hover_text("another take of it in that genre; the same seed gives the same take");
+            });
         });
         widgets::foot(ui, |ui| {
             let fused = f.fused();
@@ -1066,7 +1070,7 @@ fn from_example(ui: &mut Ui, cx: &mut Cx) {
     ));
     ui.add_space(6.0);
     let f = &mut cx.view.new_song;
-    egui::ScrollArea::vertical().id_salt("example_cards").max_height(380.0).show(ui, |ui| {
+    widgets::dialog_body(ui, "example_cards", true, |ui| {
         for era in ludwie_api::examples::ERAS {
             ui.add_space(4.0);
             ui.label(RichText::new(era).strong());
@@ -1130,23 +1134,9 @@ fn from_example(ui: &mut Ui, cx: &mut Cx) {
     }
 }
 
-/// the New song dialog from a genre: the cards to choose it from, what else to ask of the song, and Create song
-/// The genres as cards to choose from, the one called `genre` lit: all of them by family (a genre of one's own, with
-/// none, last), or what `search`, the field over them, finds, best first, then those the engine finds near what it
-/// means (`by`). The genre a card was clicked for, when one was.
-fn genre_cards(
-    ui: &mut Ui,
-    id: &str,
-    genres: &[GenreInfo],
-    genre: &str,
-    search: &mut String,
-    focus: &mut bool,
-    by: &mut super::Search,
-) -> Option<String> {
-    let desc = |g: &GenreInfo| g.description.split_once(": ").map_or(g.description.clone(), |(_, d)| d.to_string());
-    // every card as tall as the longest description
-    let text_height =
-        genres.iter().map(|g| two_lines(ui.painter(), desc(g), 300.0 - 22.0).size().y).fold(0.0, f32::max);
+/// The field that searches the genre cards (`genre_cards`), over them, where it stays as the cards scroll; `focus`
+/// asks for the keyboard until it has it.
+fn genre_search(ui: &mut Ui, search: &mut String, focus: &mut bool) {
     let field = ui.add(
         egui::TextEdit::singleline(search)
             .hint_text("Search genres: rap, 90s, west coast, r&b, dusty …")
@@ -1160,6 +1150,24 @@ fn genre_cards(
         }
     }
     ui.add_space(4.0);
+}
+
+/// The genres as cards to choose from, the one called `genre` lit: all of them by family (a genre of one's own, with
+/// none, last), or what `search` (`genre_search`) finds, best first, then those the engine finds near what it means
+/// (`by`). Laid out where they go, a dialog's body (`widgets::dialog_body`) when they are in one. The genre a card was
+/// clicked for, when one was.
+fn genre_cards(
+    ui: &mut Ui,
+    id: &str,
+    genres: &[GenreInfo],
+    genre: &str,
+    search: &str,
+    by: &mut super::Search,
+) -> Option<String> {
+    let desc = |g: &GenreInfo| g.description.split_once(": ").map_or(g.description.clone(), |(_, d)| d.to_string());
+    // every card as tall as the longest description
+    let text_height =
+        genres.iter().map(|g| two_lines(ui.painter(), desc(g), 300.0 - 22.0).size().y).fold(0.0, f32::max);
     let query = search.trim().to_string();
     let groups: Vec<(&str, Vec<&GenreInfo>)> = if query.is_empty() {
         let mut families: Vec<&str> = genres.iter().map(|g| g.family.as_str()).collect();
@@ -1177,68 +1185,62 @@ fn genre_cards(
         vec![("", found), (super::NEAR_MEANING, near)]
     };
     let mut chosen = None;
-    // as tall whatever the search finds, so that the window keeps its height as the list grows and shrinks
-    egui::ScrollArea::vertical().id_salt((id, "genre_cards")).max_height(330.0).auto_shrink([true, false]).show(
-        ui,
-        |ui| {
-            if groups.iter().all(|(_, of)| of.is_empty()) {
-                ui.label(small(format!("No genre answers “{query}”.")));
-            }
-            for (family, of) in &groups {
-                if query.is_empty() || (*family == super::NEAR_MEANING && !of.is_empty()) {
-                    ui.add_space(4.0);
-                    ui.label(RichText::new(if family.is_empty() { "your own" } else { family }).strong());
+    if groups.iter().all(|(_, of)| of.is_empty()) {
+        ui.label(small(format!("No genre answers “{query}”.")));
+    }
+    for (family, of) in &groups {
+        if query.is_empty() || (*family == super::NEAR_MEANING && !of.is_empty()) {
+            ui.add_space(4.0);
+            ui.label(RichText::new(if family.is_empty() { "your own" } else { family }).strong());
+        }
+        egui::Grid::new((id, "genres", *family)).num_columns(2).spacing(vec2(8.0, 8.0)).show(ui, |ui| {
+            for (i, g) in of.iter().enumerate() {
+                let selected = genre == g.name;
+                let at = genres.iter().position(|o| o.name == g.name).unwrap_or(i);
+                let color = theme::section_color(
+                    ["drop", "groove", "break", "build", "intro", "hook", "verse", "outro"][at % 8],
+                );
+                let (rect, r) = ui.allocate_exact_size(vec2(300.0, 32.0 + text_height), Sense::click());
+                let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
+                let fill = if selected {
+                    theme::alpha(color, 0.22)
+                } else if r.hovered() {
+                    theme::RAISED_HI.into()
+                } else {
+                    theme::RAISED.into()
+                };
+                let stroke = if selected { Stroke::new(1.5, color) } else { Stroke::new(1.0, LINE) };
+                ui.painter().rect(rect, 6.0, fill, stroke, StrokeKind::Inside);
+                ui.painter().rect_filled(
+                    Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)),
+                    1.0,
+                    color,
+                );
+                ui.painter().text(
+                    rect.min + vec2(12.0, 14.0),
+                    Align2::LEFT_CENTER,
+                    super::genre_words(&g.name),
+                    theme::prop(14.0),
+                    TEXT.into(),
+                );
+                ui.painter().text(
+                    rect.right_top() + vec2(-10.0, 14.0),
+                    Align2::RIGHT_CENTER,
+                    format!("{:.0}-{:.0} BPM", g.bpm.0, g.bpm.1),
+                    theme::prop(11.0),
+                    TEXT_DIM.into(),
+                );
+                let text = two_lines(ui.painter(), desc(g), rect.width() - 22.0);
+                ui.painter().galley(rect.min + vec2(12.0, 26.0), text, TEXT_DIM.into());
+                if r.on_hover_text(&g.description).clicked() {
+                    chosen = Some(g.name.clone());
                 }
-                egui::Grid::new((id, "genres", *family)).num_columns(2).spacing(vec2(8.0, 8.0)).show(ui, |ui| {
-                    for (i, g) in of.iter().enumerate() {
-                        let selected = genre == g.name;
-                        let at = genres.iter().position(|o| o.name == g.name).unwrap_or(i);
-                        let color = theme::section_color(
-                            ["drop", "groove", "break", "build", "intro", "hook", "verse", "outro"][at % 8],
-                        );
-                        let (rect, r) = ui.allocate_exact_size(vec2(300.0, 32.0 + text_height), Sense::click());
-                        let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
-                        let fill = if selected {
-                            theme::alpha(color, 0.22)
-                        } else if r.hovered() {
-                            theme::RAISED_HI.into()
-                        } else {
-                            theme::RAISED.into()
-                        };
-                        let stroke = if selected { Stroke::new(1.5, color) } else { Stroke::new(1.0, LINE) };
-                        ui.painter().rect(rect, 6.0, fill, stroke, StrokeKind::Inside);
-                        ui.painter().rect_filled(
-                            Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)),
-                            1.0,
-                            color,
-                        );
-                        ui.painter().text(
-                            rect.min + vec2(12.0, 14.0),
-                            Align2::LEFT_CENTER,
-                            super::genre_words(&g.name),
-                            theme::prop(14.0),
-                            TEXT.into(),
-                        );
-                        ui.painter().text(
-                            rect.right_top() + vec2(-10.0, 14.0),
-                            Align2::RIGHT_CENTER,
-                            format!("{:.0}-{:.0} BPM", g.bpm.0, g.bpm.1),
-                            theme::prop(11.0),
-                            TEXT_DIM.into(),
-                        );
-                        let text = two_lines(ui.painter(), desc(g), rect.width() - 22.0);
-                        ui.painter().galley(rect.min + vec2(12.0, 26.0), text, TEXT_DIM.into());
-                        if r.on_hover_text(&g.description).clicked() {
-                            chosen = Some(g.name.clone());
-                        }
-                        if i % 2 == 1 {
-                            ui.end_row();
-                        }
-                    }
-                });
+                if i % 2 == 1 {
+                    ui.end_row();
+                }
             }
-        },
-    );
+        });
+    }
     chosen
 }
 
@@ -1247,109 +1249,115 @@ fn from_genre(ui: &mut Ui, cx: &mut Cx) {
         "ludwie writes a whole song from the genre's production knowledge: form, drums, parts, sounds and mix.",
     ));
     ui.add_space(6.0);
-    let f = &mut cx.view.new_song;
-    let genres = &cx.state.genres;
-    if genres.is_empty() {
-        ui.horizontal(|ui| {
-            ui.label("Genre");
-            ui.text_edit_singleline(&mut f.genre);
-        });
-    } else if let Some(g) =
-        genre_cards(ui, "new_song", genres, &f.genre, &mut f.genre_search, &mut false, &mut cx.view.search)
-        && f.genre != g
-    {
-        // the card's genre leads the song, and is no longer among those fused with it if it was
-        f.lead(g);
+    if !cx.state.genres.is_empty() {
+        genre_search(ui, &mut cx.view.new_song.genre_search, &mut false);
     }
-    ui.add_space(6.0);
-    let more = match options_set(f) {
-        set if set.is_empty() => "More options".to_string(),
-        set => format!("More options: {set}"),
-    };
-    egui::CollapsingHeader::new(RichText::new(more).strong())
-        .id_salt("new_song_more")
-        .default_open(false)
-        .open(f.more.take())
-        .show(ui, |ui| {
-            egui::Grid::new("new_song_opts").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
-                if !genres.is_empty() {
-                    ui.label("Fused with");
-                    ui.vertical(|ui| fused_with(ui, "ns_with", genres, &f.genre, &mut f.with));
-                    ui.end_row();
-                }
-                ui.label("Seed");
-                ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut f.seed).desired_width(110.0).hint_text("random"));
-                    if widgets::icon_button(ui, Icon::Dice, 24.0, false, true, "a random seed").clicked() {
-                        let t = (cx.now * 1000.0) as u64;
-                        f.seed = ((t.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) >> 33)
-                            % 10_000)
-                            .to_string();
-                    }
-                    ui.label(small("the same genre + seed makes the same song"));
-                });
-                ui.end_row();
-                ui.label("Tempo");
-                ui.horizontal(|ui| {
-                    let mut auto = f.bpm.is_none();
-                    if ui.checkbox(&mut auto, "from the genre").changed() {
-                        f.bpm = if auto {
-                            None
-                        } else {
-                            Some(
-                                genres
-                                    .iter()
-                                    .find(|g| g.name == f.genre)
-                                    .map_or(124.0, |g| ((g.bpm.0 + g.bpm.1) / 2.0).round()),
-                            )
-                        };
-                    }
-                    if let Some(bpm) = &mut f.bpm {
-                        ui.add(egui::DragValue::new(bpm).range(40.0..=240.0).speed(0.5).suffix(" BPM"));
-                    }
-                });
-                ui.end_row();
-                ui.label("Key");
-                ui.horizontal(|ui| {
-                    let mut auto = f.key.is_none();
-                    if ui.checkbox(&mut auto, "from the genre").changed() {
-                        f.key = if auto { None } else { Some("A minor".into()) };
-                    }
-                    if let Some(key) = &mut f.key {
-                        let k = Key::parse(key).unwrap_or(Key { tonic: 9, mode: 1 });
-                        let (mut tonic, mut mode) = (k.tonic, k.mode);
-                        egui::ComboBox::from_id_salt("ns_tonic").width(46.0).selected_text(k.pc_name(k.tonic)).show_ui(
-                            ui,
-                            |ui| {
-                                for name in music::TONICS {
-                                    ui.selectable_value(&mut tonic, music::parse_pc(name).unwrap_or(0), name);
-                                }
-                            },
-                        );
-                        egui::ComboBox::from_id_salt("ns_mode")
-                            .width(110.0)
-                            .selected_text(k.mode_name().replace('_', " "))
-                            .show_ui(ui, |ui| {
-                                for (i, (name, _)) in music::MODES.iter().enumerate() {
-                                    ui.selectable_value(&mut mode, i, name.replace('_', " "));
-                                }
-                            });
-                        *key = Key { tonic, mode }.name();
-                    }
-                });
-                ui.end_row();
-                ui.label("Layers");
-                ui.horizontal(|ui| layer_options(ui, f, genres));
-                ui.end_row();
-                ui.label("Loops");
-                ui.checkbox(&mut f.loops, "build it around an Apple Loops family (GarageBand style)");
-                ui.end_row();
-                let sampling = genres.iter().find(|g| g.name == f.genre).and_then(|g| g.sampling.clone());
-                ui.label("Samples");
-                ui.vertical(|ui| sample_options(ui, f, sampling.as_ref(), cx.server.is_none(), cx.now));
-                ui.end_row();
+    // the cards and the options under them scroll, the search above them and the buttons below stay
+    widgets::dialog_body(ui, "new_song_genre", true, |ui| {
+        let f = &mut cx.view.new_song;
+        let genres = &cx.state.genres;
+        if genres.is_empty() {
+            ui.horizontal(|ui| {
+                ui.label("Genre");
+                ui.text_edit_singleline(&mut f.genre);
             });
-        });
+        } else if let Some(g) = genre_cards(ui, "new_song", genres, &f.genre, &f.genre_search, &mut cx.view.search)
+            && f.genre != g
+        {
+            // the card's genre leads the song, and is no longer among those fused with it if it was
+            f.lead(g);
+        }
+        ui.add_space(6.0);
+        let more = match options_set(f) {
+            set if set.is_empty() => "More options".to_string(),
+            set => format!("More options: {set}"),
+        };
+        egui::CollapsingHeader::new(RichText::new(more).strong())
+            .id_salt("new_song_more")
+            .default_open(false)
+            .open(f.more.take())
+            .show(ui, |ui| {
+                egui::Grid::new("new_song_opts").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
+                    if !genres.is_empty() {
+                        ui.label("Fused with");
+                        ui.vertical(|ui| fused_with(ui, "ns_with", genres, &f.genre, &mut f.with));
+                        ui.end_row();
+                    }
+                    ui.label("Seed");
+                    ui.horizontal(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut f.seed).desired_width(110.0).hint_text("random"));
+                        if widgets::icon_button(ui, Icon::Dice, 24.0, false, true, "a random seed").clicked() {
+                            let t = (cx.now * 1000.0) as u64;
+                            f.seed = ((t.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) >> 33)
+                                % 10_000)
+                                .to_string();
+                        }
+                        ui.label(small("the same genre + seed makes the same song"));
+                    });
+                    ui.end_row();
+                    ui.label("Tempo");
+                    ui.horizontal(|ui| {
+                        let mut auto = f.bpm.is_none();
+                        if ui.checkbox(&mut auto, "from the genre").changed() {
+                            f.bpm = if auto {
+                                None
+                            } else {
+                                Some(
+                                    genres
+                                        .iter()
+                                        .find(|g| g.name == f.genre)
+                                        .map_or(124.0, |g| ((g.bpm.0 + g.bpm.1) / 2.0).round()),
+                                )
+                            };
+                        }
+                        if let Some(bpm) = &mut f.bpm {
+                            ui.add(egui::DragValue::new(bpm).range(40.0..=240.0).speed(0.5).suffix(" BPM"));
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("Key");
+                    ui.horizontal(|ui| {
+                        let mut auto = f.key.is_none();
+                        if ui.checkbox(&mut auto, "from the genre").changed() {
+                            f.key = if auto { None } else { Some("A minor".into()) };
+                        }
+                        if let Some(key) = &mut f.key {
+                            let k = Key::parse(key).unwrap_or(Key { tonic: 9, mode: 1 });
+                            let (mut tonic, mut mode) = (k.tonic, k.mode);
+                            egui::ComboBox::from_id_salt("ns_tonic")
+                                .width(46.0)
+                                .selected_text(k.pc_name(k.tonic))
+                                .show_ui(ui, |ui| {
+                                    for name in music::TONICS {
+                                        ui.selectable_value(&mut tonic, music::parse_pc(name).unwrap_or(0), name);
+                                    }
+                                });
+                            egui::ComboBox::from_id_salt("ns_mode")
+                                .width(110.0)
+                                .selected_text(k.mode_name().replace('_', " "))
+                                .show_ui(ui, |ui| {
+                                    for (i, (name, _)) in music::MODES.iter().enumerate() {
+                                        ui.selectable_value(&mut mode, i, name.replace('_', " "));
+                                    }
+                                });
+                            *key = Key { tonic, mode }.name();
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("Layers");
+                    ui.horizontal(|ui| layer_options(ui, f, genres));
+                    ui.end_row();
+                    ui.label("Loops");
+                    ui.checkbox(&mut f.loops, "build it around an Apple Loops family (GarageBand style)");
+                    ui.end_row();
+                    let sampling = genres.iter().find(|g| g.name == f.genre).and_then(|g| g.sampling.clone());
+                    ui.label("Samples");
+                    ui.vertical(|ui| sample_options(ui, f, sampling.as_ref(), cx.server.is_none(), cx.now));
+                    ui.end_row();
+                });
+            });
+    });
+    let f = &mut cx.view.new_song;
     let mut create = false;
     widgets::foot(ui, |ui| {
         let enter = ui.input(|i| i.key_pressed(egui::Key::Enter)) && !ui.ctx().text_edit_focused();
@@ -1565,164 +1573,168 @@ const REBUILD_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recordin
 /// What to do with a recording, chosen or recorded (`file`, None until there is one: the main button says
 /// `none_yet`), in which genre, and the button that does it.
 fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::pick::Picked>>, none_yet: &str) {
-    ui.add_space(8.0);
-    ui.label(RichText::new("What to do with it").strong());
-    let demo = cx.server.is_none();
-    let f = &mut cx.view.new_song;
-    let shown = super::genre_words(&f.genre_name());
-    let song = cx.state.song.is_some();
-    let drums = cx.state.song.as_ref().is_some_and(|s| !s.drums.is_empty());
-    let choices = [
-        (
-            WithRecording::Remake,
-            format!("Remake it as {shown}"),
-            "a rework that stays the song it is: all of it plays through, its voice and its chords without its \
-                 drums and its bass, in its own sections, with the genre's drums and bass under it",
-            None,
-        ),
-        (
-            WithRecording::Flip,
-            format!("Flip it into a {shown} song"),
-            "a new song of the genre built on its sound: its hook and passage after passage of it, its voice in \
-                 them, its drums and a flip cut from all over it",
-            None,
-        ),
-        (
-            WithRecording::Rebuild,
-            format!("Rebuild it on {shown} sounds"),
-            if demo {
-                REBUILD_IN_A_BROWSER
-            } else {
-                "the song itself, every note of it yours to change: its drums struck as it strikes them, its bass and \
-                 the rest as the notes ludwie hears them play, in its own sections, its voice kept on a track of \
-                 its own and its melody written out"
-            },
-            None,
-        ),
-        (
-            WithRecording::Sample,
-            "Sample it into the song".to_string(),
-            "its sung phrases, a passage of it, its voice chopped or a stab of it, fitted to the open song's tempo and \
-             key",
-            (!song).then_some("make or open a song first"),
-        ),
-        (
-            WithRecording::Groove,
-            "Put the song's drums in its groove".to_string(),
-            "where each sixteenth of its drums lands and how hard, given to the open song's drum lanes",
-            (!drums).then_some("make a song with drums first"),
-        ),
-        (
-            WithRecording::Analyze,
-            "See what is in it, as it plays".to_string(),
-            "its tempo, key and feel, its form with the chord of each bar as it plays, its beat, and its voice, \
-             drums and bass to hear apart; then a song like it, or its tempo, key and chords for the open song",
-            None,
-        ),
-    ];
-    let mut why_not = None;
-    for (choice, label, what, unavailable) in &choices {
-        ui.add_enabled_ui(unavailable.is_none(), |ui| {
-            if ui.radio(f.with_recording == *choice, label.as_str()).clicked() {
-                f.with_recording = *choice;
-            }
-            ui.horizontal(|ui| {
-                ui.add_space(24.0);
-                ui.add(egui::Label::new(small(unavailable.unwrap_or(what))).wrap());
-            });
-            if demo && *choice == WithRecording::Rebuild && f.with_recording == *choice {
+    // the choices and what ludwie heard scroll, the file above them and the buttons below stay
+    let why_not = widgets::dialog_body(ui, "new_song_recording", true, |ui| {
+        ui.add_space(8.0);
+        ui.label(RichText::new("What to do with it").strong());
+        let demo = cx.server.is_none();
+        let f = &mut cx.view.new_song;
+        let shown = super::genre_words(&f.genre_name());
+        let song = cx.state.song.is_some();
+        let drums = cx.state.song.as_ref().is_some_and(|s| !s.drums.is_empty());
+        let choices = [
+            (
+                WithRecording::Remake,
+                format!("Remake it as {shown}"),
+                "a rework that stays the song it is: all of it plays through, its voice and its chords without its \
+                     drums and its bass, in its own sections, with the genre's drums and bass under it",
+                None,
+            ),
+            (
+                WithRecording::Flip,
+                format!("Flip it into a {shown} song"),
+                "a new song of the genre built on its sound: its hook and passage after passage of it, its voice in \
+                     them, its drums and a flip cut from all over it",
+                None,
+            ),
+            (
+                WithRecording::Rebuild,
+                format!("Rebuild it on {shown} sounds"),
+                if demo {
+                    REBUILD_IN_A_BROWSER
+                } else {
+                    "the song itself, every note of it yours to change: its drums struck as it strikes them, its bass and \
+                     the rest as the notes ludwie hears them play, in its own sections, its voice kept on a track of \
+                     its own and its melody written out"
+                },
+                None,
+            ),
+            (
+                WithRecording::Sample,
+                "Sample it into the song".to_string(),
+                "its sung phrases, a passage of it, its voice chopped or a stab of it, fitted to the open song's tempo and \
+                 key",
+                (!song).then_some("make or open a song first"),
+            ),
+            (
+                WithRecording::Groove,
+                "Put the song's drums in its groove".to_string(),
+                "where each sixteenth of its drums lands and how hard, given to the open song's drum lanes",
+                (!drums).then_some("make a song with drums first"),
+            ),
+            (
+                WithRecording::Analyze,
+                "See what is in it, as it plays".to_string(),
+                "its tempo, key and feel, its form with the chord of each bar as it plays, its beat, and its voice, \
+                 drums and bass to hear apart; then a song like it, or its tempo, key and chords for the open song",
+                None,
+            ),
+        ];
+        let mut why_not = None;
+        for (choice, label, what, unavailable) in &choices {
+            ui.add_enabled_ui(unavailable.is_none(), |ui| {
+                if ui.radio(f.with_recording == *choice, label.as_str()).clicked() {
+                    f.with_recording = *choice;
+                }
                 ui.horizontal(|ui| {
                     ui.add_space(24.0);
-                    ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), super::import::GET_THE_APP);
+                    ui.add(egui::Label::new(small(unavailable.unwrap_or(what))).wrap());
                 });
-            }
-        });
-        if f.with_recording == *choice {
-            why_not = *unavailable;
-        }
-        if *choice == WithRecording::Sample && f.with_recording == WithRecording::Sample && song {
-            ui.horizontal(|ui| {
-                ui.add_space(24.0);
-                ui.label("as");
-                super::import::way_menu(ui, "ns_sample_how", &mut f.sample_how, &ludwie_api::SAMPLING_WAYS);
-                widgets::help(
-                    ui,
-                    "How the recording goes in. Its sung phrases come round as loops where they fit your chords. A \
-                     passage plays a whole verse or chorus of it, and your chords follow it. Chops play slices of its \
-                     voice in a new rhythm. A stab strikes one syllable on a few beats, like a drum.",
-                    "guide/samples.html#other-ways-to-sample",
-                );
+                if demo && *choice == WithRecording::Rebuild && f.with_recording == *choice {
+                    ui.horizontal(|ui| {
+                        ui.add_space(24.0);
+                        ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), super::import::GET_THE_APP);
+                    });
+                }
             });
-        }
-    }
-    let genres = &cx.state.genres;
-    if matches!(f.with_recording, WithRecording::Remake | WithRecording::Flip | WithRecording::Rebuild)
-        && !genres.is_empty()
-    {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.label("In the genre");
-            egui::ComboBox::from_id_salt("ns_recording_genre")
-                .width(180.0)
-                .height(320.0)
-                .selected_text(super::genre_words(&f.genre))
-                .show_ui(ui, |ui| {
-                    for g in genres {
-                        if ui.selectable_label(f.genre == g.name, super::genre_words(&g.name)).clicked()
-                            && f.genre != g.name
-                        {
-                            // the genre the remake is in leads it, and is no longer among those fused with it
-                            f.lead(g.name.clone());
-                        }
-                    }
-                });
-            if !f.seed.trim().is_empty() {
-                ui.label(small(format!("seed {}", f.seed.trim())));
+            if f.with_recording == *choice {
+                why_not = *unavailable;
             }
-        });
-        ui.horizontal_top(|ui| {
-            ui.label("Fused with");
-            ui.vertical(|ui| fused_with(ui, "ns_recording_with", genres, &f.genre, &mut f.with));
-        });
-    }
-    if cx.view.analyzing {
-        ui.horizontal(|ui| {
-            ui.add(egui::Spinner::new().color(ACCENT));
-            // what ludwie says it is doing with the file: taking it apart, listening to it, sampling it ...
-            let doing = cx.state.busy.clone().unwrap_or_else(|| "listening to the file".into());
-            ui.label(small(format!("{doing}...")).color(theme::mix(ACCENT, TEXT, 0.4)));
-            if let Some(p) = cx.state.progress.filter(|_| cx.state.busy.is_some()) {
-                ui.add(
-                    egui::ProgressBar::new(p.clamp(0.0, 1.0))
-                        .desired_width(120.0)
-                        .desired_height(8.0)
-                        .fill(ACCENT.into())
-                        .text(RichText::new(format!("{:.0}%", p * 100.0)).size(9.0)),
-                );
-            }
-        });
-    }
-    if let Some((ok, text)) = &cx.view.analysis {
-        let c = if *ok { theme::GOOD } else { theme::BAD };
-        egui::Frame::new()
-            .fill(theme::WELL.into())
-            .stroke(Stroke::new(1.0, theme::alpha(c, 0.5)))
-            .corner_radius(4)
-            .inner_margin(egui::Margin::symmetric(8, 6))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical().id_salt("analysis").max_height(190.0).show(ui, |ui| {
-                    ui.add(
-                        egui::Label::new(RichText::new(text).monospace().size(11.5).color(if *ok {
-                            TEXT.into()
-                        } else {
-                            theme::mix(c, TEXT, 0.4)
-                        }))
-                        .wrap(),
+            if *choice == WithRecording::Sample && f.with_recording == WithRecording::Sample && song {
+                ui.horizontal(|ui| {
+                    ui.add_space(24.0);
+                    ui.label("as");
+                    super::import::way_menu(ui, "ns_sample_how", &mut f.sample_how, &ludwie_api::SAMPLING_WAYS);
+                    widgets::help(
+                        ui,
+                        "How the recording goes in. Its sung phrases come round as loops where they fit your chords. A \
+                         passage plays a whole verse or chorus of it, and your chords follow it. Chops play slices of its \
+                         voice in a new rhythm. A stab strikes one syllable on a few beats, like a drum.",
+                        "guide/samples.html#other-ways-to-sample",
                     );
                 });
+            }
+        }
+        let genres = &cx.state.genres;
+        if matches!(f.with_recording, WithRecording::Remake | WithRecording::Flip | WithRecording::Rebuild)
+            && !genres.is_empty()
+        {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("In the genre");
+                egui::ComboBox::from_id_salt("ns_recording_genre")
+                    .width(180.0)
+                    .height(320.0)
+                    .selected_text(super::genre_words(&f.genre))
+                    .show_ui(ui, |ui| {
+                        for g in genres {
+                            if ui.selectable_label(f.genre == g.name, super::genre_words(&g.name)).clicked()
+                                && f.genre != g.name
+                            {
+                                // the genre the remake is in leads it, and is no longer among those fused with it
+                                f.lead(g.name.clone());
+                            }
+                        }
+                    });
+                if !f.seed.trim().is_empty() {
+                    ui.label(small(format!("seed {}", f.seed.trim())));
+                }
             });
-    }
+            ui.horizontal_top(|ui| {
+                ui.label("Fused with");
+                ui.vertical(|ui| fused_with(ui, "ns_recording_with", genres, &f.genre, &mut f.with));
+            });
+        }
+        if cx.view.analyzing {
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().color(ACCENT));
+                // what ludwie says it is doing with the file: taking it apart, listening to it, sampling it ...
+                let doing = cx.state.busy.clone().unwrap_or_else(|| "listening to the file".into());
+                ui.label(small(format!("{doing}...")).color(theme::mix(ACCENT, TEXT, 0.4)));
+                if let Some(p) = cx.state.progress.filter(|_| cx.state.busy.is_some()) {
+                    ui.add(
+                        egui::ProgressBar::new(p.clamp(0.0, 1.0))
+                            .desired_width(120.0)
+                            .desired_height(8.0)
+                            .fill(ACCENT.into())
+                            .text(RichText::new(format!("{:.0}%", p * 100.0)).size(9.0)),
+                    );
+                }
+            });
+        }
+        if let Some((ok, text)) = &cx.view.analysis {
+            let c = if *ok { theme::GOOD } else { theme::BAD };
+            egui::Frame::new()
+                .fill(theme::WELL.into())
+                .stroke(Stroke::new(1.0, theme::alpha(c, 0.5)))
+                .corner_radius(4)
+                .inner_margin(egui::Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.scope(|ui| {
+                        ui.add(
+                            egui::Label::new(RichText::new(text).monospace().size(11.5).color(if *ok {
+                                TEXT.into()
+                            } else {
+                                theme::mix(c, TEXT, 0.4)
+                            }))
+                            .wrap(),
+                        );
+                    });
+                });
+        }
+        why_not
+    });
     ui.add_space(12.0);
     let file = file.filter(|_| !cx.view.analyzing);
     let f = &mut cx.view.new_song;
