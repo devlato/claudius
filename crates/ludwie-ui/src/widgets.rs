@@ -687,7 +687,9 @@ impl Dialog {
             // a dialog with a body is `tall`, its body taking what the rest leaves, and nothing else of it scrolls: a
             // scroll area around it would be offered no more height than the dialog took in its first frame
             let layer = ui.layer_id();
-            if ui.data(|d| d.get_temp::<bool>(dialog_has_body(layer))).unwrap_or(false) {
+            let body = ui.data(|d| d.get_temp::<bool>(dialog_has_body(layer))).unwrap_or(false);
+            ui.data_mut(|d| d.insert_temp(dialog_outer(layer), !body));
+            if body {
                 let bottom = ui.cursor().min.y + tall;
                 ui.data_mut(|d| d.insert_temp(dialog_bottom(layer), bottom));
                 return add(ui);
@@ -721,6 +723,11 @@ fn dialog_has_body(layer: egui::LayerId) -> egui::Id {
     egui::Id::unique(("dialog_has_body", layer))
 }
 
+/// whether the dialog on `layer` scrolls as a whole this frame (`Dialog::show`)
+fn dialog_outer(layer: egui::LayerId) -> egui::Id {
+    egui::Id::unique(("dialog_outer", layer))
+}
+
 /// the least room a dialog's body scrolls in, in points: a few lines
 const BODY_LEAST: f32 = 96.0;
 
@@ -739,7 +746,14 @@ pub fn dialog_body<R>(ui: &mut Ui, id_salt: &str, steady: bool, add: impl FnOnce
     let fits = room >= BODY_LEAST;
     ui.data_mut(|d| d.insert_temp(dialog_has_body(layer), fits));
     if !fits {
-        return add(ui);
+        if ui.data(|d| d.get_temp::<bool>(dialog_outer(layer))).unwrap_or(true) {
+            return add(ui);
+        }
+        // the window has just become too short, and nothing scrolls the dialog as a whole until the next frame: the
+        // body scrolls in what room there is meanwhile, so that the dialog never runs past the window
+        ui.ctx().request_repaint();
+        let area = egui::ScrollArea::vertical().id_salt(id_salt).max_height(room.max(0.0)).auto_shrink([false, true]);
+        return area.show(ui, add).inner;
     }
     let area = egui::ScrollArea::vertical().id_salt(id_salt).max_height(room);
     let area = if steady {
@@ -1538,6 +1552,31 @@ mod tests {
             }
             assert!(frame.height() <= DIALOG_MOST + 40.0, "{w}x{h}: {frame:?}");
         }
+    }
+
+    #[test]
+    fn a_dialog_stays_in_a_window_that_shrinks_under_it_in_the_first_frame_after() {
+        let ctx = egui::Context::default();
+        let mut frame = Rect::NOTHING;
+        for h in [437.0, 437.0, 437.0, 437.0, 300.0] {
+            let screen = Rect::from_min_size(Pos2::ZERO, vec2(819.0, h));
+            ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+                let r = dialog(ui.ctx(), "shrink").show(ui.ctx(), |ui| {
+                    ui.set_width(640.0);
+                    head(ui, "New song");
+                    ui.add_space(150.0);
+                    dialog_body(ui, "body", true, |ui| {
+                        for i in 0..80 {
+                            ui.label(format!("row {i}"));
+                        }
+                    });
+                    foot(ui, |ui| ui.button("Create song").rect)
+                });
+                frame = r.response.rect;
+            })
+            .drop_without_applying_deltas();
+        }
+        assert!(frame.bottom() <= 300.0 - FIT_MARGIN + 1.5, "the first frame at 300 points: {frame:?}");
     }
 
     fn window(width: f32) -> egui::RawInput {
