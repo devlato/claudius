@@ -101,7 +101,20 @@ pub fn eval_pattern(code: &str) -> Result<Pattern, String> {
     let mut engine = Engine::new();
     limits(&mut engine);
     patterns::register_patterns(&mut engine);
-    engine.eval::<Pattern>(code).map_err(|e| e.to_string())
+    engine.eval::<Pattern>(code).map_err(said)
+}
+
+/// A script's error in words. A script that the time limit stopped (`limits`) says so: Rhai itself says only "Script
+/// terminated", and keeps the reason as the error's token.
+fn said(e: Box<EvalAltResult>) -> String {
+    let mut inner = &*e;
+    while let EvalAltResult::ErrorInFunctionCall(_, _, next, _) = inner {
+        inner = next;
+    }
+    match inner {
+        EvalAltResult::ErrorTerminated(token, _) => token.clone().into_string().unwrap_or_else(|_| e.to_string()),
+        _ => e.to_string(),
+    }
 }
 
 /// what a script may do: no files, no eval, bounded work, memory and time
@@ -158,11 +171,29 @@ pub fn run_with(
     engine.on_debug(move |s, _, _| pr.borrow_mut().push(s.to_string()));
     let result = engine.run(code);
     drop(engine);
-    result.map_err(|e| e.to_string())?;
+    result.map_err(said)?;
     let mut cx = Rc::try_unwrap(ctx).map_err(|_| "script context still borrowed".to_string())?.into_inner();
     if let Some(bp) = &cx.bp {
         bp.check_size()?;
     }
     cx.log.extend(printed.borrow().iter().cloned());
     Ok(Outcome { bp: cx.bp, log: cx.log })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_script_stopped_by_the_time_limit_says_so() {
+        let why = format!("the script ran for more than {MAX_SCRIPT_SECONDS} seconds");
+        let stopped = || Box::new(EvalAltResult::ErrorTerminated(Dynamic::from(why.clone()), rhai::Position::NONE));
+        assert_eq!(said(stopped()), why);
+        // inside a function the script calls, too
+        let deeper = EvalAltResult::ErrorInFunctionCall("f".into(), String::new(), stopped(), rhai::Position::NONE);
+        assert_eq!(said(Box::new(deeper)), why);
+        // any other error as Rhai words it
+        let other = Box::new(EvalAltResult::ErrorTooManyOperations(rhai::Position::NONE));
+        assert!(said(other).contains("operations"));
+    }
 }

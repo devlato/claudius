@@ -271,15 +271,16 @@ fn spanned(a: &Analysis, (from, to): (f64, f64)) -> (i64, u32, bool) {
     (first, bars, on)
 }
 
-/// the whole bars nearest a span chosen by hand (`Options::span`), a bar at least: what a loop or a passage of it is cut
-/// in, which plays its bars whole
+/// the whole bars nearest a span chosen by hand (`Options::span`), a bar at least and within the recording's own: what a
+/// loop or a passage of it is cut in, which plays its bars whole
 fn nearest_bars(a: &Analysis, (from, to): (f64, f64)) -> (i64, u32) {
     let line = |t: f64| {
         let k = bar_of(a, t);
         if t - bar_time(a, k) > bar_time(a, k + 1) - t { k + 1 } else { k }
     };
-    let first = line(from);
-    (first, (line(to) - first).max(1) as u32)
+    let last = a.bars.saturating_sub(1) as i64;
+    let first = line(from).clamp(0, last);
+    (first, (line(to) - first).clamp(1, (last + 1 - first).max(1)) as u32)
 }
 
 /// How much of `src` from `from` to `to` seconds holds a pitch in a voice's range, in what its vocals sing (all of it,
@@ -1212,6 +1213,12 @@ impl Piece {
         let at = self.phrase.within.map_or(self.phrase.start, |(from, _)| from).max(0.0) as u64;
         format!("{}, {}:{:02}", bars_text(self.phrase.first + 1, self.phrase.bars), at / 60, at % 60)
     }
+
+    /// where it is in the recording, in seconds: where a phrase sung whole is sung, else its bars at its tempo
+    pub fn span(&self) -> (f64, f64) {
+        let bars = self.phrase.bars as f64 * 240.0 / self.bpm.max(1.0);
+        self.phrase.within.unwrap_or((self.phrase.start, self.phrase.start + bars))
+    }
 }
 
 /// the treatments a piece is offered with, gentlest first: in words, and as effects, for a piece `beats` long
@@ -1279,11 +1286,7 @@ pub struct Offered {
 /// The pieces of a take, as the take after is drawn away from (`Options::shown`): each its kind and where it is in the
 /// recording, in seconds.
 pub fn shown(pieces: &[Piece]) -> Vec<(Kind, f64, f64)> {
-    let span = |p: &Piece| {
-        let bars = p.phrase.bars as f64 * 240.0 / p.bpm.max(1.0);
-        p.phrase.within.unwrap_or((p.phrase.start, p.phrase.start + bars))
-    };
-    pieces.iter().map(|p| (p.kind, span(p).0, span(p).1)).collect()
+    pieces.iter().map(|p| (p.kind, p.span().0, p.span().1)).collect()
 }
 
 /// The kinds of piece the producers of `genre` sample (its `sampling`; a fusion's lead genre's): a drum break, a bass,
@@ -1352,8 +1355,7 @@ fn offer_from(h: &Heard, ears: Option<&crate::ears::Ears>, opt: &Options, seed: 
     // a span chosen by hand: the whole bars nearest it, a loop's, which hold at least one of the recording's own
     let hand = opt.span.map(|s| {
         let (first, bars) = nearest_bars(a, s);
-        let first = first.clamp(0, a.bars.saturating_sub(1) as i64) as usize;
-        (first, bars.min(a.bars.saturating_sub(first).max(1) as u32), s)
+        (first as usize, bars, s)
     });
     for kind in Kind::ALL.into_iter().filter(|&k| k != Kind::Phrase && asked(k)) {
         let Some((x, rest)) = kinds::source(kind, src, stems) else { continue };
@@ -3504,6 +3506,12 @@ pub(crate) mod tests {
         // a loop: the nearest whole bars, a bar at least
         assert_eq!(nearest_bars(&a, (7.5, 12.4)), (4, 2));
         assert_eq!(nearest_bars(&a, (8.2, 8.4)), (4, 1));
+        // in the second half of the recording's last bar, or before its first: its own bars all the same
+        let last = a.bars as i64 - 1;
+        let (end, bar) = (bar_time(&a, last + 1), a.bar_secs);
+        assert_eq!(nearest_bars(&a, (end - 0.3 * bar, end)), (last, 1));
+        assert_eq!(nearest_bars(&a, (end - 0.3 * bar, end + 2.0 * bar)), (last, 1));
+        assert_eq!(nearest_bars(&a, (bar_time(&a, 0) - 3.0 * bar, bar_time(&a, 0) - 2.0 * bar)), (0, 1));
         // as a phrase: where the hum is, sung; where it is not, the person's choice all the same
         let sung = chosen(&x, None, &a, (4.0, 8.0));
         assert_eq!((sung.first, sung.bars, sung.within), (2, 2, None));
@@ -3530,6 +3538,11 @@ pub(crate) mod tests {
         let out = sample_from(&mut bp, &heard, None, &opt, &dir).unwrap();
         assert_eq!(out.tracks, ["vox1"], "{:?}", out.lines);
         assert!(out.lines[0].contains("bar 5 of song (the span chosen, "), "{}", out.lines[0]);
+        // a phrase on its bar lines is where its bars are in the recording, not a moment there
+        let ps = pieces(&x, None, &Options { span: Some((8.0, 10.0)), ..Options::default() }, 0).unwrap();
+        let p = ps.iter().find(|p| p.kind == Kind::Phrase).expect("the phrase chosen");
+        let (from, to) = p.span();
+        assert!(to > from + 0.5 * a.bar_secs && from <= 8.0 + 0.1 * a.bar_secs, "{from}-{to} for {:?}", p.phrase);
         // a passage: the whole bars nearest it, however many
         let mut bp = song();
         let opt = Options { how: How::Passage, span: Some((8.1, 13.9)), ..Options::default() };

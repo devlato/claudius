@@ -80,10 +80,11 @@ fn about(dir: &Path) -> Option<RecoveryView> {
     })
 }
 
-/// The newest copy in the songs folder `songs` that a session left without saving: one whose lock no session holds.
-/// The copies of sessions that ended with nothing to keep (an empty folder) are taken away.
-pub(super) fn left(songs: &Path) -> Option<RecoveryView> {
-    let mut found: Vec<RecoveryView> = Vec::new();
+/// The newest copy in the songs folder `songs` that a session left without saving: one whose lock no session holds,
+/// with its lock, held now by whoever offers it, so that no other session offers it too or throws it away meanwhile
+/// (released when dropped). The copies of sessions that ended with nothing to keep (an empty folder) are taken away.
+pub(super) fn left(songs: &Path) -> Option<(RecoveryView, File)> {
+    let mut found: Vec<(RecoveryView, File)> = Vec::new();
     for entry in std::fs::read_dir(all(songs)).ok()?.flatten() {
         let dir = entry.path();
         let Ok(lock) = File::options().write(true).open(dir.join("lock")) else { continue };
@@ -92,14 +93,14 @@ pub(super) fn left(songs: &Path) -> Option<RecoveryView> {
             continue;
         }
         match about(&dir) {
-            Some(a) => found.push(a),
+            Some(a) => found.push((a, lock)),
             None => {
                 drop(lock);
                 let _ = std::fs::remove_dir_all(&dir);
             }
         }
     }
-    found.into_iter().max_by_key(|a| a.at)
+    found.into_iter().max_by_key(|(a, _)| a.at)
 }
 
 /// the song a copy holds, with its history
@@ -130,19 +131,21 @@ mod tests {
         bp.title = "Glass Garden".into();
         let copy = Copy::open(&songs).unwrap();
         copy.write(&bp, "", Some(Path::new("/somewhere/glass-garden"))).unwrap();
-        assert_eq!(left(&songs), None, "a session that runs holds its copy");
+        assert!(left(&songs).is_none(), "a session that runs holds its copy");
         drop(copy);
-        let offer = left(&songs).expect("left by a session that ended");
+        let (offer, held) = left(&songs).expect("left by a session that ended");
+        assert!(left(&songs).is_none(), "a copy on offer is held by the session that offers it");
+        drop(held);
         assert_eq!((offer.title.as_str(), offer.folder.as_deref()), ("Glass Garden", Some("/somewhere/glass-garden")));
         assert_eq!(song(Path::new(&offer.copy)).unwrap().0.title, "Glass Garden");
         discard(Path::new(&offer.copy));
-        assert_eq!(left(&songs), None);
+        assert!(left(&songs).is_none());
         // a session that saved, or had nothing to keep, leaves nothing to offer, and its folder goes
         let copy = Copy::open(&songs).unwrap();
         copy.write(&bp, "", None).unwrap();
         copy.clear();
         drop(copy);
-        assert_eq!(left(&songs), None);
+        assert!(left(&songs).is_none());
         assert_eq!(std::fs::read_dir(all(&songs)).unwrap().count(), 0, "its folder taken away");
         let _ = std::fs::remove_dir_all(&songs);
     }

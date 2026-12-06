@@ -865,9 +865,15 @@ impl Recorder {
         if self.keys.is_some() {
             let mut s = self.s.borrow_mut();
             let scheduled = s.scheduled.ok_or("the song never played")?;
-            // where Stop was pressed, on the clock that times the keys: a key held then ends there
+            // where Stop was pressed, on the clock that times the keys: a key held then ends there, timed by its press's
+            // reading of the clock as every key let go is, so that it is as long as it was held whatever the clock
+            // reads now
             let stop = match s.stopped_at {
-                Some(at) => s.heard_at_page(at, scheduled),
+                Some(at) => {
+                    let held = s.pressed.held_until(at);
+                    s.played.extend(held.into_iter().map(|(pitch, end)| (end, pitch, 0.0)));
+                    s.heard_at_page(at, scheduled)
+                }
                 None => heard_at(s.ctx.current_time(), Some(scheduled), s.out_latency(), 0.0),
             };
             s.close();

@@ -1,8 +1,9 @@
 //! Web editions of installed instruments: what a browser can fetch and hold of each for a song, kept as the pack keeps
 //! it but smaller. Of each instrument, the first variants; of each variant, one velocity layer (two for a keyboard,
-//! whose tone changes most with how hard it is struck), its first round robin, a root every few semitones for a pitched
-//! one, its key ranges widened to meet halfway, and a few seconds of each note (a note that loops keeps its loop), as
-//! Ogg Vorbis. The index it writes is a pack's like any other, which a browser hands to `provide`, and then each file as
+//! whose tone changes most with how hard it is struck), the first takes of each hit (one where a browser starts, more
+//! in what it fetches after, so that a drum or a guitar does not play one recording at every hit), a root every few
+//! semitones for a pitched one, its key ranges widened to meet halfway, and a few seconds of each note (a note that
+//! loops keeps its loop), as Ogg Vorbis. The index it writes is a pack's like any other, which a browser hands to `provide`, and then each file as
 //! it fetches it to `provide_file`.
 
 use std::path::Path;
@@ -25,6 +26,9 @@ pub struct Limits {
     pub variants: usize,
     /// Ogg Vorbis quality, 0 to 10
     pub quality: u8,
+    /// the most takes of a hit kept (its round robins, else its random alternatives), played in turn as the pack plays
+    /// them: one in what a browser starts with, more in what it fetches after
+    pub takes: usize,
 }
 
 impl Limits {
@@ -32,7 +36,7 @@ impl Limits {
     /// six seconds of what bows or blows (whose notes are held), four of what is plucked or struck, and two layers and
     /// two seconds of a drum (a ghost note is another hit than an accent) in four of its sounds
     pub fn of(category: &str, kind: Kind) -> Limits {
-        let base = Limits { layers: 1, spacing: 3.0, secs: 4.0, variants: 1, quality: 4 };
+        let base = Limits { layers: 1, spacing: 3.0, secs: 4.0, variants: 1, quality: 4, takes: 1 };
         if kind == Kind::Drum {
             return Limits { layers: 2, secs: 2.0, variants: 4, ..base };
         }
@@ -53,9 +57,10 @@ pub struct Pick {
 }
 
 /// The web edition of the instruments `picks` of the installed pack `ix` (its files under `dir`, fetched first where
-/// the pack is installed lazily), written under `out`: each note a file `<instrument>/<n>.ogg`, its URL `base` and
-/// that, and the index of them, which is returned (and written as `out/index.json`).
-pub fn edition(ix: &PackIndex, dir: &Path, picks: &[Pick], base: &str, out: &Path) -> Result<PackIndex> {
+/// the pack is installed lazily), written under `out`, with up to `takes` takes of each hit: each note a file
+/// `<instrument>/<n>.ogg`, its URL `base` and that, and the index of them, which is returned (and written as
+/// `out/index.json`).
+pub fn edition(ix: &PackIndex, dir: &Path, picks: &[Pick], base: &str, out: &Path, takes: usize) -> Result<PackIndex> {
     let spec: ludwie_encode::Spec = "ogg".parse()?;
     if let Some(why) = spec.unavailable() {
         bail!("a web edition is Ogg Vorbis, which this build cannot write: {why}");
@@ -68,7 +73,7 @@ pub fn edition(ix: &PackIndex, dir: &Path, picks: &[Pick], base: &str, out: &Pat
             .iter()
             .find(|d| d.name == pick.instrument)
             .with_context(|| format!("no instrument {} in {}", pick.instrument, ix.name))?;
-        let limits = Limits::of(&def.category, def.kind);
+        let limits = Limits { takes: takes.max(1), ..Limits::of(&def.category, def.kind) };
         let mut variants = Vec::new();
         // what the files will tell once they come, which a song asks before: whether it was recorded in mono
         let mut recorded_mono = None;
@@ -130,9 +135,10 @@ pub fn edition(ix: &PackIndex, dir: &Path, picks: &[Pick], base: &str, out: &Pat
 }
 
 /// The zones of a variant its web edition keeps, as they then play: the velocity layers `limits` says, each over a
-/// share of all velocities with no crossfade; the first round robin and the first random alternative; and of a
-/// pitched instrument a root every `limits.spacing` semitones at least, the lowest and the highest among them, each
-/// zone's keys reaching halfway to the next one's.
+/// share of all velocities with no crossfade; of each hit its first `limits.takes` takes (round robins, else random
+/// alternatives), played in turn as the pack plays them, the first alone where one is kept; and of a pitched
+/// instrument a root every `limits.spacing` semitones at least, the lowest and the highest among them, each zone's keys
+/// (and its takes') reaching halfway to the next one's.
 fn kept(zones: &[Zone], kind: Kind, limits: &Limits) -> Vec<Zone> {
     let first = |z: &&Zone| z.seq_pos <= 1 && z.lorand <= 0.0;
     let layers: Vec<(u8, u8)> = {
@@ -156,28 +162,64 @@ fn kept(zones: &[Zone], kind: Kind, limits: &Limits) -> Vec<Zone> {
             (_, 0) => (0, wanted[1].0.saturating_sub(1).max(1)),
             _ => (wanted[1].0.max(2), 127),
         };
-        let mut these: Vec<Zone> = zones
-            .iter()
-            .filter(first)
-            .filter(|z| (z.lovel, z.hivel) == *layer)
-            .map(|z| Zone {
-                lovel,
-                hivel,
-                xfin: None,
-                xfout: None,
-                seq_len: 0,
-                seq_pos: 0,
-                lorand: 0.0,
-                hirand: 1.0,
-                ..z.clone()
-            })
-            .collect();
+        let firsts: Vec<&Zone> = zones.iter().filter(first).filter(|z| (z.lovel, z.hivel) == *layer).collect();
+        let mut these: Vec<Zone> = firsts.iter().map(|z| plain(z, lovel, hivel)).collect();
         if kind == Kind::Pitched && these.iter().all(|z| z.keytrack > 0.0) {
             these = spaced(these, limits.spacing);
         }
-        out.extend(these);
+        // each kept hit with its other takes, once for a hit several zones play (a microphone each)
+        let mut done: Vec<(u32, u8, u8)> = Vec::new();
+        for z in these {
+            let source = firsts.iter().find(|f| f.file == z.file && f.root == z.root);
+            let takes = source.map_or_else(Vec::new, |f| takes_of(zones, f, limits.takes));
+            let hit = source.map(|f| (f.root.to_bits(), f.lokey, f.hikey));
+            if takes.len() <= 1 || hit.is_some_and(|h| done.contains(&h)) {
+                if takes.len() <= 1 {
+                    out.push(z);
+                }
+                continue;
+            }
+            done.extend(hit);
+            let n = takes.len();
+            for (t, take) in takes.iter().enumerate() {
+                for a in take {
+                    let mut kept = Zone { lokey: z.lokey, hikey: z.hikey, ..plain(a, lovel, hivel) };
+                    if a.seq_len > 1 {
+                        (kept.seq_len, kept.seq_pos) = (n as u8, t as u8 + 1);
+                    } else {
+                        (kept.lorand, kept.hirand) = (t as f32 / n as f32, (t + 1) as f32 / n as f32);
+                    }
+                    out.push(kept);
+                }
+            }
+        }
     }
     out
+}
+
+/// `z` as one take of one velocity range plays it: from `lovel` to `hivel`, no crossfade, no round robin or chance
+fn plain(z: &Zone, lovel: u8, hivel: u8) -> Zone {
+    Zone { lovel, hivel, xfin: None, xfout: None, seq_len: 0, seq_pos: 0, lorand: 0.0, hirand: 1.0, ..z.clone() }
+}
+
+/// The takes of the hit the first take `f` plays (the zones of its velocity layer, keys and root), in the order the
+/// pack plays them (round robin, then chance), the first `n` of them; each take its zones (a hit recorded with several
+/// microphones has one a microphone)
+fn takes_of<'a>(zones: &'a [Zone], f: &Zone, n: usize) -> Vec<Vec<&'a Zone>> {
+    let mut hit: Vec<&Zone> = zones
+        .iter()
+        .filter(|a| (a.lovel, a.hivel, a.lokey, a.hikey) == (f.lovel, f.hivel, f.lokey, f.hikey) && a.root == f.root)
+        .collect();
+    hit.sort_by(|a, b| a.seq_pos.cmp(&b.seq_pos).then(a.lorand.total_cmp(&b.lorand)));
+    let mut takes: Vec<Vec<&Zone>> = Vec::new();
+    for a in hit {
+        match takes.last_mut() {
+            Some(t) if t[0].seq_pos == a.seq_pos && t[0].lorand == a.lorand => t.push(a),
+            _ => takes.push(vec![a]),
+        }
+    }
+    takes.truncate(n.max(1));
+    takes
 }
 
 /// a root every `spacing` semitones at least of `zones`, the lowest and the highest among them, each zone's keys
@@ -344,7 +386,7 @@ mod tests {
             Pick { instrument: "webtest_tone".into(), aliases: vec!["webtest_other".into()] },
             Pick { instrument: "webtest_kit".into(), aliases: Vec::new() },
         ];
-        let web = edition(&ix, src.path(), &picks, "/studio/packs/webtest", out.path()).unwrap();
+        let web = edition(&ix, src.path(), &picks, "/studio/packs/webtest", out.path(), 1).unwrap();
         let tone = &web.instruments[0];
         assert_eq!(tone.aliases, ["webtest_tone_too", "webtest_other"]);
         assert_eq!(tone.recorded_mono, Some(true), "said before its files come");
@@ -387,5 +429,83 @@ mod tests {
         let crossings = l.windows(2).take(24_000).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
         // G3 is 196 Hz: about 98 rising crossings in half a second
         assert!((90..=106).contains(&crossings), "{crossings}");
+    }
+
+    /// One take of each hit where a browser starts; where more are kept, the first ones in the order the pack plays
+    /// them, played in turn: a snare's round robins (two microphones a take, which stay together), a guitar's takes by
+    /// chance (which stay by chance), each key and chance played by one zone of each take.
+    #[test]
+    fn a_web_edition_keeps_the_first_takes_of_each_hit_in_turn_and_one_where_a_browser_starts() {
+        // a snare in two velocity layers, three round robins in each, two microphones a take
+        let mut snare = Vec::new();
+        for (lovel, hivel) in [(0u8, 63u8), (64, 127)] {
+            for seq_pos in 1..=3u8 {
+                for _microphone in 0..2 {
+                    let file = snare.len() as u32;
+                    snare.push(Zone {
+                        file,
+                        lokey: 38,
+                        hikey: 38,
+                        root: 38.0,
+                        lovel,
+                        hivel,
+                        seq_len: 3,
+                        seq_pos,
+                        ..Default::default()
+                    });
+                }
+            }
+        }
+        let drum = Limits::of("drums", Kind::Drum);
+        let one = kept(&snare, Kind::Drum, &drum);
+        let files = |zones: &[Zone]| zones.iter().map(|z| z.file).collect::<std::collections::BTreeSet<u32>>();
+        assert_eq!(files(&one), [0, 1, 6, 7].into(), "the first take's two microphones in each layer");
+        assert!(one.iter().all(|z| (z.seq_len, z.seq_pos) == (0, 0)));
+        let two = kept(&snare, Kind::Drum, &Limits { takes: 2, ..drum });
+        assert_eq!(files(&two), [0, 1, 2, 3, 6, 7, 8, 9].into(), "the first two takes, every microphone, once each");
+        assert_eq!(two.len(), 8);
+        for z in &two {
+            assert_eq!(z.seq_len, 2);
+            assert_eq!(z.seq_pos, if [0, 1, 6, 7].contains(&z.file) { 1 } else { 2 }, "file {}", z.file);
+        }
+        let three = kept(&snare, Kind::Drum, &Limits { takes: 3, ..drum });
+        assert_eq!(three.len(), 12);
+        assert_eq!(kept(&snare, Kind::Drum, &Limits { takes: 9, ..drum }).len(), 12, "no more takes than the pack has");
+
+        // a guitar in one layer, a root at every key from 48 to 60, three takes of each by chance
+        let mut guitar = Vec::new();
+        for root in 48..=60u8 {
+            for t in 0..3u8 {
+                let file = 100 + guitar.len() as u32;
+                let (lorand, hirand) = (f32::from(t) / 3.0, f32::from(t + 1) / 3.0);
+                guitar.push(Zone {
+                    file,
+                    root: f32::from(root),
+                    lokey: root,
+                    hikey: root,
+                    lorand,
+                    hirand,
+                    seq_len: 1,
+                    seq_pos: 1,
+                    ..Default::default()
+                });
+            }
+        }
+        let pluck = Limits::of("guitar", Kind::Pitched);
+        let first = kept(&guitar, Kind::Pitched, &pluck);
+        assert_eq!(first.len(), 5, "roots 48, 51, 54, 57 and 60");
+        assert!(first.iter().all(|z| (z.lorand, z.hirand) == (0.0, 1.0)));
+        let takes = kept(&guitar, Kind::Pitched, &Limits { takes: 3, ..pluck });
+        assert_eq!(takes.len(), 15);
+        assert!(takes.iter().all(|z| z.seq_len == 0), "by chance, as the pack plays them");
+        for key in 48..=60u8 {
+            for chance in [0.1f32, 0.5, 0.9] {
+                let playing: Vec<&Zone> = takes
+                    .iter()
+                    .filter(|z| (z.lokey..=z.hikey).contains(&key) && z.lorand <= chance && chance < z.hirand)
+                    .collect();
+                assert_eq!(playing.len(), 1, "key {key}, chance {chance}");
+            }
+        }
     }
 }

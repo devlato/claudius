@@ -2,6 +2,8 @@
 //! and lays the panels out like a DAW: transport on top, the arrangement in the middle, the editors docked below,
 //! the section inspector and the verdict on the right.
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::widgets::Fits;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,6 +30,10 @@ pub struct Studio {
     /// the last server state shown, without local edits (to fall back to when the server rejects an edit)
     server: State,
     has_state: bool,
+    /// the last play request followed or noted (`State.play_request`'s id)
+    played: u64,
+    /// how many asks to show the phone page the studio has followed or noted (`State.phone_asked`)
+    phone_shown: u64,
     inflight: usize,
     inflight_since: f64,
     /// the highest `Reply.version` so far: a state older than this misses an edit the server already made
@@ -133,6 +139,8 @@ impl Studio {
             pending: None,
             server: State::default(),
             has_state: false,
+            played: 0,
+            phone_shown: 0,
             inflight: 0,
             inflight_since: 0.0,
             confirmed: 0,
@@ -275,6 +283,12 @@ impl Studio {
                         Err(e) => self.view.record.answered(false, format!("the take did not arrive: {e}")),
                     }
                 }
+                // the save the closing window asked for did not save: the window asks again, rather than wait for
+                // a save that is not coming, and a later Save does not close it unasked
+                #[cfg(not(target_arch = "wasm32"))]
+                if what == "save" && self.view.closing == panels::Closing::Saving && !matches!(&result, Ok(r) if r.ok) {
+                    self.view.closing = panels::Closing::Asking;
+                }
                 #[cfg(not(target_arch = "wasm32"))]
                 if what == "save"
                     && self.plan.is_none()
@@ -403,6 +417,19 @@ impl Studio {
             && let Some(src) = self.backend.audio(r)
         {
             self.player.load(src, !first);
+        }
+        // an assistant asked to play the song for the person, or to stop (`Command::Play`)
+        if let Some(r) = follow_play(&mut self.played, first, self.state.play_request.as_ref()) {
+            if r.stop {
+                self.player.pause();
+            } else {
+                self.player.seek(r.secs);
+                self.player.play();
+            }
+        }
+        // an assistant opened the phone's page for the person (`POST /api/phone?by=assistant`): its QR code shows
+        if follow_phone(&mut self.phone_shown, first, self.state.phone_asked) {
+            self.view.phone.show(self.state.phone.is_some());
         }
     }
 
@@ -1494,11 +1521,10 @@ impl Studio {
         }
         let title = self.state.song.as_ref().map_or_else(|| "The song".to_string(), |s| format!("“{}”", s.title));
         egui::Window::new("Save the changes?")
-            .id(egui::Id::unique("closing"))
+            .fits(ctx, egui::Id::unique("closing"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .default_height(f32::INFINITY)
             .show(ctx, |ui| {
                 crate::widgets::fit(ui, |ui| {
                     ui.set_width(400.0);
@@ -1564,7 +1590,19 @@ impl eframe::App for Studio {
         // Save As chose where the project goes: ludwie saves it there, and it is the project from then on
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(dir) = crate::keep::placed() {
-            self.out.push(Command::Save { path: Some(dir.display().to_string()), stems: false });
+            // a project is a folder: a file the dialog let the person replace is still a file there, and ludwie does not
+            // delete it, so it says so rather than fail to save
+            if dir.is_file() {
+                let name =
+                    dir.file_name().map_or_else(|| dir.display().to_string(), |n| n.to_string_lossy().into_owned());
+                self.toast(
+                    format!("“{name}” is a file, not a project folder: Save As again with another name"),
+                    false,
+                    now,
+                );
+            } else {
+                self.out.push(Command::Save { path: Some(dir.display().to_string()), stems: false });
+            }
         }
         self.deliver(now);
         self.finish_update(ctx, now);
@@ -2078,12 +2116,18 @@ fn double_click() -> DoubleClick {
 }
 
 /// Whether `cmd` starts a long job that makes a new song or remakes the open one (a new song, a remake or a flip, a song
-/// like a recording, the song in another genre): the song playing pauses as it starts, rather than playing on while it
-/// is being replaced.
+/// like a recording, the song in another genre), or that samples a recording into it or takes its groove (a file or a
+/// free library's recording alike, as `listen_pauses` has it for a file sent): the song playing pauses as it starts,
+/// rather than playing on while it is being replaced.
 fn pauses(cmd: &Command) -> bool {
     matches!(
         cmd,
-        Command::NewSong { .. } | Command::Remake { .. } | Command::SongLike { .. } | Command::ChangeGenre { .. }
+        Command::NewSong { .. }
+            | Command::Remake { .. }
+            | Command::SongLike { .. }
+            | Command::ChangeGenre { .. }
+            | Command::SampleSong { .. }
+            | Command::ExtractGroove { .. }
     )
 }
 
@@ -2093,8 +2137,61 @@ fn listen_pauses(l: &panels::Listen) -> bool {
     l.remake.is_some() || l.sample || l.groove
 }
 
+/// The play request (`State.play_request`) the studio follows now: one whose id it has not seen (`seen`), unless it was
+/// already there when the studio first saw the state (`first`), which it only notes, so that opening the studio does not
+/// play a request made before it opened.
+fn follow_play(
+    seen: &mut u64,
+    first: bool,
+    request: Option<&ludwie_api::PlayRequest>,
+) -> Option<ludwie_api::PlayRequest> {
+    let r = request?;
+    if r.id == *seen {
+        return None;
+    }
+    *seen = r.id;
+    (!first).then(|| r.clone())
+}
+
+/// Whether the studio opens its Play from a phone window now: an assistant asked to show the phone's page to the person
+/// (`State.phone_asked`, a count) since the studio last saw the count (`seen`). Asks made before the studio first saw the
+/// state (`first`) are only noted, and a count that went down (ludwie started again) is noted too.
+fn follow_phone(seen: &mut u64, first: bool, asked: u64) -> bool {
+    let new = asked > *seen;
+    *seen = asked;
+    new && !first
+}
+
 #[cfg(test)]
 mod tests {
+    /// An assistant's ask to show the phone's page opens the window once; asks made before the studio opened, and a
+    /// count that starts again from nought when ludwie does, open nothing.
+    #[test]
+    fn an_ask_to_show_the_phone_page_opens_the_window_once() {
+        let mut seen = 0;
+        assert!(!follow_phone(&mut seen, true, 2), "asked before the studio opened");
+        assert!(!follow_phone(&mut seen, false, 2), "noted already");
+        assert!(follow_phone(&mut seen, false, 3));
+        assert!(!follow_phone(&mut seen, false, 3), "once");
+        assert!(!follow_phone(&mut seen, false, 0), "ludwie started again");
+        assert!(follow_phone(&mut seen, false, 1), "its first ask");
+    }
+
+    /// An assistant's request to play is followed once, when its id is new; one there when the studio first sees the
+    /// state is noted and not played; a stop is followed as a request of its own.
+    #[test]
+    fn a_request_to_play_is_followed_once_and_not_one_made_before_the_studio_opened() {
+        let req = |id, secs, stop| ludwie_api::PlayRequest { id, secs, stop };
+        let mut seen = 0;
+        assert_eq!(follow_play(&mut seen, true, Some(&req(3, 12.0, false))), None, "made before the studio opened");
+        assert_eq!(seen, 3);
+        assert_eq!(follow_play(&mut seen, false, Some(&req(3, 12.0, false))), None, "followed or noted once");
+        assert_eq!(follow_play(&mut seen, false, Some(&req(4, 30.5, false))), Some(req(4, 30.5, false)));
+        assert_eq!(follow_play(&mut seen, false, Some(&req(4, 30.5, false))), None);
+        assert_eq!(follow_play(&mut seen, false, Some(&req(5, 0.0, true))), Some(req(5, 0.0, true)), "a stop");
+        assert_eq!(follow_play(&mut seen, false, None), None, "no request");
+    }
+
     use super::*;
 
     /// A new song, a remake, a song like a recording and a change of genre pause the song playing, as do a recording
@@ -2112,6 +2209,22 @@ mod tests {
             complexity: None,
         }));
         assert!(pauses(&Command::ChangeGenre { genre: "trip_hop".into(), seed: None }));
+        // a free library's recording sampled in, or its groove taken, as a file sent to be (Bugbot, on #502)
+        let library = || "library:freesound:629052".to_string();
+        let sample = Command::SampleSong {
+            path: library(),
+            count: None,
+            bars: None,
+            find: None,
+            sections: Vec::new(),
+            how: None,
+            every: None,
+            kinds: Vec::new(),
+            start: None,
+            end: None,
+        };
+        assert!(pauses(&sample));
+        assert!(pauses(&Command::ExtractGroove { path: library(), name: None, lanes: Vec::new(), bpm: None }));
         assert!(!pauses(&Command::Render { stems: false }));
         assert!(!pauses(&Command::Undo));
         // a recording sent: to be remade (or flipped), sampled in, its groove taken, or only heard

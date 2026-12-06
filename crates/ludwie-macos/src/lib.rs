@@ -73,6 +73,20 @@ pub fn set_icon(path: &std::path::Path, image: &[u8]) -> bool {
     set
 }
 
+/// Takes away a picture the file at `path` shows for its icon in the Finder (a cover an earlier save gave it, or one the
+/// person chose), so that it shows ludwie's icon again: a project saved without a cover over one that had one. Whether
+/// the Finder took it. Elsewhere than on a Mac it does nothing.
+pub fn clear_icon(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "macos")]
+    let cleared = mac::clear_icon(path);
+    #[cfg(not(target_os = "macos"))]
+    let cleared = {
+        let _ = path;
+        false
+    };
+    cleared
+}
+
 /// Where the window's buttons go, in a title bar's own terms: the height of the strip at the window's top they are
 /// centred in, and each one's left edge, from the close button's at `left` on, `step` apart (AppKit's spacing).
 pub fn buttons_layout(middle: f64, left: f64, step: f64) -> (f64, [f64; 3]) {
@@ -314,6 +328,15 @@ mod mac {
         let file = objc2_foundation::NSString::from_str(text);
         objc2_app_kit::NSWorkspace::sharedWorkspace().setIcon_forFile_options(Some(&picture), &file, options)
     }
+
+    /// no picture as the Finder's icon for the file at `path` (`NSWorkspace setIcon:nil forFile:options:` takes a custom
+    /// icon away); false for a path that is not text or a file the Finder cannot change
+    pub fn clear_icon(path: &std::path::Path) -> bool {
+        let Some(text) = path.to_str() else { return false };
+        let options = objc2_app_kit::NSWorkspaceIconCreationOptions::empty();
+        let file = objc2_foundation::NSString::from_str(text);
+        objc2_app_kit::NSWorkspace::sharedWorkspace().setIcon_forFile_options(None, &file, options)
+    }
 }
 
 #[cfg(test)]
@@ -355,10 +378,36 @@ mod tests {
         std::fs::write(&file, b"PK").unwrap();
         assert!(super::set_icon(&file, png), "a picture becomes its icon");
         // the Finder keeps a custom icon in the file's resource fork
-        let fork = std::fs::metadata(format!("{}/..namedfork/rsrc", file.display())).map_or(0, |m| m.len());
-        assert!(fork > 0, "the icon is kept with the file");
+        assert!(fork_len(&file) > 0 && custom_icon(&file), "the icon is kept with the file");
         assert!(!super::set_icon(&file, b"not a picture"), "bytes that are no picture are not");
+        // written again without a cover, the file keeps the old icon (a write keeps its resource fork and the Finder's
+        // flag), which clear_icon takes away
+        std::fs::write(&file, b"PK again").unwrap();
+        assert!(custom_icon(&file), "a write keeps the old icon");
+        assert!(super::clear_icon(&file), "the icon is taken away");
+        assert!(!custom_icon(&file), "and the file shows ludwie's icon again");
+        assert!(fork_len(&file) < 1024, "with no picture left in its resource fork ({} bytes)", fork_len(&file));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// whether the Finder shows a custom icon for `file`: kHasCustomIcon (0x0400) in the Finder flags of its
+    /// com.apple.FinderInfo, as `xattr` reads it
+    fn custom_icon(file: &std::path::Path) -> bool {
+        let out = std::process::Command::new("/usr/bin/xattr")
+            .args(["-px", "com.apple.FinderInfo"])
+            .arg(file)
+            .output()
+            .expect("xattr");
+        let bytes: Vec<u8> = String::from_utf8_lossy(&out.stdout)
+            .split_whitespace()
+            .filter_map(|h| u8::from_str_radix(h, 16).ok())
+            .collect();
+        bytes.get(8).is_some_and(|b| b & 0x04 != 0)
+    }
+
+    /// how many bytes the resource fork of `file` holds, where the Finder keeps a custom icon
+    fn fork_len(file: &std::path::Path) -> u64 {
+        std::fs::metadata(format!("{}/..namedfork/rsrc", file.display())).map_or(0, |m| m.len())
     }
 
     use std::path::PathBuf;

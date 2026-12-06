@@ -32,7 +32,7 @@ mod voice;
 
 pub(crate) use phone::{Running, Take};
 
-pub use commands::{MAX_PROJECT, analysis_text};
+pub use commands::{MAX_PROJECT, PROJECT_FORMAT, analysis_text};
 pub(crate) use commands::{Remade, RemakeAsk, groove_name, sampling};
 pub use release::{MAX_ARTWORK, report_lines};
 pub use takes::{MAX_TAKE, TakeSent};
@@ -130,6 +130,11 @@ struct Session {
     /// the last take asked of the person, and how many have been asked for
     take_request: Option<ludwie_api::TakeRequest>,
     asked: u64,
+    /// the last request to play the song in the studio for the person, or to stop (`Command::Play`), and how many
+    played: Option<ludwie_api::PlayRequest>,
+    plays: u64,
+    /// how many times an assistant asked the studio to show the phone page for the person (`ask_phone_shown`)
+    phone_asked: u64,
     /// the last pitch check asked of the person: its phrases, and the check as the studio sees it
     pitch_check: Option<(ludwie::voice::check::Check, ludwie_api::PitchCheck)>,
     /// the person's voice, as their last pitch check heard it
@@ -238,6 +243,8 @@ pub struct App {
     agents: AtomicU64,
     /// this session's recovery copy, once `start_recovery` opened it
     copy: OnceLock<recover::Copy>,
+    /// the lock of the copy another session left, held while this one offers it (`recover::left`)
+    offered: Mutex<Option<std::fs::File>>,
 }
 
 /// how many sessions this process has started
@@ -274,7 +281,8 @@ impl App {
     /// left without saving (design 0026). Called by the sessions people work in (the studio's, `ludwie serve`'s, an
     /// assistant's own), and never by tests, whose songs folder may be the person's.
     pub fn start_recovery(self: &Arc<Self>) {
-        if let Some(offer) = recover::left(&self.songs) {
+        if let Some((offer, held)) = recover::left(&self.songs) {
+            *self.offered.lock().unwrap_or_else(|e| e.into_inner()) = Some(held);
             self.update(|s| s.recovery = Some(offer));
         }
         let Some(copy) = recover::Copy::open(&self.songs) else { return };
@@ -370,6 +378,7 @@ impl App {
             roots: settings.file_roots,
             songs: settings.songs.unwrap_or_else(config::songs_dir),
             copy: OnceLock::new(),
+            offered: Mutex::new(None),
             voice_file: settings.voice.clone(),
             transport: Mutex::new((Transport::default(), Instant::now())),
             studio: Mutex::new(None),
@@ -544,6 +553,8 @@ impl App {
             exports: self.exports.clone(),
             release,
             take_request: s.take_request.clone(),
+            play_request: s.played.clone(),
+            phone_asked: s.phone_asked,
             chat: ludwie_api::ChatView {
                 agent: s.agent.as_ref().map(|(_, a)| a.name.clone()),
                 starts_agents: self.starts_agents(),
@@ -781,6 +792,102 @@ mod tests {
         Arc::get_mut(&mut app).expect("no one else holds it yet").samples_lib =
             samples.map(|p| Arc::new(Library::with_prepared(p)));
         app
+    }
+
+    #[test]
+    fn a_copy_on_offer_is_one_sessions_and_one_that_does_not_read_goes() {
+        let songs = std::env::temp_dir().join(format!("ludwie-recovery-offered-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&songs);
+        let settings = || Settings {
+            library: false,
+            ears: false,
+            auto_render: false,
+            file_roots: None,
+            voice: None,
+            samples: false,
+            gather: false,
+            songs: Some(songs.clone()),
+            render: Default::default(),
+        };
+        let new_song = Command::NewSong {
+            genre: "house".into(),
+            seed: Some(9),
+            bpm: None,
+            key: None,
+            loops: false,
+            sampled: None,
+            sample_search: None,
+            complexity: None,
+        };
+        // a session that ends with a song never saved
+        let first = App::new(settings());
+        first.start_recovery();
+        assert!(first.command(new_song).ok);
+        assert!(first.keep_copy());
+        drop(first);
+        // one session offers its copy; another started meanwhile does not offer it too
+        let a = App::new(settings());
+        a.start_recovery();
+        let offer = a.state().recovery.expect("offered");
+        let b = App::new(settings());
+        b.start_recovery();
+        assert_eq!(b.state().recovery, None, "another session offers the same copy at once");
+        drop(b);
+        // left unanswered, it is offered again by the next session
+        drop(a);
+        let c = App::new(settings());
+        c.start_recovery();
+        assert_eq!(c.state().recovery.map(|r| r.copy), Some(offer.copy.clone()));
+        // a copy that does not read: Recover says so, and it is not offered again
+        std::fs::write(Path::new(&offer.copy).join("blueprint.json"), "not a song").unwrap();
+        let r = c.command(Command::Recover { keep: true });
+        assert!(!r.ok && r.message.contains("does not read"), "{}", r.message);
+        drop(c);
+        let d = App::new(settings());
+        d.start_recovery();
+        assert_eq!(d.state().recovery, None, "a copy that does not read is offered once");
+        drop(d);
+        let _ = std::fs::remove_dir_all(&songs);
+    }
+
+    #[test]
+    fn changes_let_go_of_on_closing_are_not_copied_again() {
+        let songs = std::env::temp_dir().join(format!("ludwie-recovery-dropped-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&songs);
+        let settings = || Settings {
+            library: false,
+            ears: false,
+            auto_render: false,
+            file_roots: None,
+            voice: None,
+            samples: false,
+            gather: false,
+            songs: Some(songs.clone()),
+            render: Default::default(),
+        };
+        let app = App::new(settings());
+        app.start_recovery();
+        let new = Command::NewSong {
+            genre: "house".into(),
+            seed: Some(10),
+            bpm: None,
+            key: None,
+            loops: false,
+            sampled: None,
+            sample_search: None,
+            complexity: None,
+        };
+        assert!(app.command(new).ok);
+        assert!(app.keep_copy(), "a new song's changes are copied");
+        // Don't save: the copy goes, and the timer's next copy does not bring it back
+        assert!(app.command(Command::DropCopy {}).ok);
+        assert!(app.keep_copy(), "the changes let go of need no copy");
+        drop(app);
+        let next = App::new(settings());
+        next.start_recovery();
+        assert_eq!(next.state().recovery, None, "changes let go of on closing are offered at the next start");
+        drop(next);
+        let _ = std::fs::remove_dir_all(&songs);
     }
 
     #[test]

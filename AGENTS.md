@@ -32,6 +32,12 @@ what you need to act.
 - **Keep the two features apart.** Code that needs earshot goes behind `#[cfg(feature = "ears")]`, code that needs
   the native window behind `studio`. The Intel Mac and Windows builds have no ears, and the headless Linux build
   has no window, so both have to keep compiling.
+- **Keep the UI in Rust.** The studio, in the app and in the browser, is egui (`crates/ludwie-ui`): never move any
+  of it to HTML, CSS, JavaScript, a webview or a web framework, and draw sketches and mockups in egui too.
+  `deny.toml` bans the webview and web UI crates.
+- **Design from `DESIGN.md`.** The look is `DESIGN.md`'s and the same on every platform; what differs by platform is
+  behaviour, as `PRODUCT.md` lists it. The design skills in `.claude/skills/` are written mostly for the web, and
+  `ui-design` says how their advice turns into egui. A change to how the UI looks shows screenshots before and after.
 - **Leave `rust-toolchain.toml` and the workflows' `ubuntu-24.04` alone in a change of your own.** Moving to a newer
   Rust or a newer Ubuntu is a pull request of its own, with the lints the new clippy brings or the fixes the new
   image needs.

@@ -2,7 +2,8 @@
 //! order, kept beside the person's voice in the settings folder (`chat.jsonl`, a message a line) when the voice is kept,
 //! so that it is there after a restart until the person clears it; and who listens for what the person writes now.
 
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ludwie_api::{CHAT_SHOWN, ChatMessage, ChatView};
@@ -24,6 +25,14 @@ pub struct Chat {
     last_id: u64,
     /// the message an agent is still writing, kept once it is whole
     writing: Option<u64>,
+    /// the session of each agent ludwie started for the chat, by the agent's name, kept beside the chat
+    /// (`chat-sessions.json`) so that an agent started again after a restart picks up the conversation
+    sessions: BTreeMap<String, String>,
+}
+
+/// where the agents' sessions are kept, beside the chat's file
+fn sessions_file(chat: &Path) -> PathBuf {
+    chat.with_file_name("chat-sessions.json")
 }
 
 /// what a cleared chat's file holds: the last id given, which a ludwie before 0.7 passes over as a line it cannot read
@@ -51,7 +60,38 @@ impl Chat {
         }
         // an answer is kept once it is whole, after what was said while it was written
         messages.sort_by_key(|m| m.id);
-        Chat { messages, file, last_id, ..Chat::default() }
+        let sessions = file
+            .as_deref()
+            .and_then(|f| std::fs::read_to_string(sessions_file(f)).ok())
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        Chat { messages, file, last_id, sessions, ..Chat::default() }
+    }
+
+    /// the session the agent `name` had in this chat, to pick up again
+    pub fn session_of(&self, name: &str) -> Option<String> {
+        self.sessions.get(name).cloned()
+    }
+
+    /// the session the agent `name` has now, kept for when it starts again
+    pub fn keep_session(&mut self, name: &str, id: &str) {
+        self.sessions.insert(name.to_string(), id.to_string());
+        self.write_sessions();
+    }
+
+    fn write_sessions(&self) {
+        let Some(f) = &self.file else { return };
+        let to = sessions_file(f);
+        let written = match self.sessions.is_empty() {
+            true => std::fs::remove_file(&to)
+                .or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+            false => serde_json::to_string_pretty(&self.sessions)
+                .map_err(std::io::Error::other)
+                .and_then(|t| std::fs::write(&to, t)),
+        };
+        if let Err(e) = written {
+            tracing::warn!("could not keep the agents' sessions in {}: {e}", to.display());
+        }
     }
 
     /// Adds what `from` (none: the person) says, in answer to `reply_to`, and keeps it; its id, or why it is not said.
@@ -152,6 +192,9 @@ impl Chat {
     pub fn clear(&mut self) {
         self.messages.clear();
         self.writing = None;
+        // the conversation starts again, with the agents too
+        self.sessions.clear();
+        self.write_sessions();
         if let Some(f) = &self.file
             && let Ok(line) = serde_json::to_string(&Cleared { cleared: self.last_id })
             && let Err(e) = std::fs::write(f, format!("{line}\n"))
@@ -177,6 +220,26 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each agent's session is kept beside the chat and read back after a restart, and goes when the chat is cleared.
+    #[test]
+    fn the_agents_sessions_are_kept_beside_the_chat_until_it_is_cleared() {
+        let dir = std::env::temp_dir().join(format!("ludwie-chat-sessions-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("chat.jsonl");
+        let mut chat = Chat::open(Some(file.clone()));
+        assert_eq!(chat.session_of("Claude Code"), None);
+        chat.keep_session("Claude Code", "s-1");
+        chat.keep_session("Codex", "c-9");
+        let again = Chat::open(Some(file.clone()));
+        assert_eq!(again.session_of("Claude Code").as_deref(), Some("s-1"), "read back after a restart");
+        assert_eq!(again.session_of("Codex").as_deref(), Some("c-9"));
+        chat.clear();
+        assert_eq!(chat.session_of("Claude Code"), None);
+        assert_eq!(Chat::open(Some(file)).session_of("Codex"), None, "cleared in its file too");
+        assert!(!dir.join("chat-sessions.json").exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn what_is_said_is_kept_in_order_and_there_again_until_it_is_cleared() {
