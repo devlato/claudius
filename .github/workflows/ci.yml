@@ -111,6 +111,10 @@ jobs:
   test:
     name: tests (${{ matrix.os }}, half ${{ matrix.half }})
     needs: test-build
+    # `needs` waits for every system's build: one that fails (its doctests on Linux, say) skips no other system's
+    # tests. A system whose tests did not build has no archive, so its halves fail at the download, and ci ok fails
+    # on the build either way
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     continue-on-error: ${{ matrix.experimental }}
