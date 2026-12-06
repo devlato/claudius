@@ -589,6 +589,8 @@ pub struct View {
     /// the section name being typed (section index, text), so incoming states do not overwrite it
     pub name_edit: Option<(usize, String)>,
     pub volume: f32,
+    /// the song muted with the player's speaker, its volume kept to come back to
+    pub muted: bool,
     pub sevenths: bool,
     pub assistants: assistants::Assistants,
     pub publish: publish::Publish,
@@ -711,6 +713,7 @@ impl Default for View {
             library_filter: String::new(),
             name_edit: None,
             volume: 0.9,
+            muted: false,
             sevenths: true,
             assistants: assistants::Assistants::default(),
             publish: publish::Publish::default(),
