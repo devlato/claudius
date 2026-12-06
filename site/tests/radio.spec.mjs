@@ -1,5 +1,7 @@
 // The radio (/radio/): its page under its own policy, and the station on air, a song mixed into the next. It needs the
 // assembled site (cargo xtask site), whose /studio/ holds the engine the station runs.
+import fs from "node:fs";
+import path from "node:path";
 import { test, expect, chromium } from "@playwright/test";
 import { siteRoot } from "./serve.mjs";
 
@@ -99,7 +101,9 @@ test.describe("the radio", () => {
         return r.fulfill({ contentType: "application/json", body: JSON.stringify({ results: [record(100 + searches)] }) });
       });
       const wav = chords();
-      await page.route("**/studio/samples/audio/**", (r) => r.fulfill({ contentType: "audio/wav", body: wav }));
+      // kept by no cache, so that each play fetches its clip again (the stopped-before-it-starts case below needs that)
+      const nostore = { "cache-control": "no-store" };
+      await page.route("**/studio/samples/audio/**", (r) => r.fulfill({ contentType: "audio/wav", body: wav, headers: nostore }));
       await page.goto("/radio/?genres=trip_hop");
       await page.locator("#tune").click();
       await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 180_000 });
@@ -114,6 +118,19 @@ test.describe("the radio", () => {
       await expect(play).toHaveAttribute("aria-pressed", "true");
       await expect(play).toHaveText("Stop");
       await play.click();
+      await expect(play).toHaveAttribute("aria-pressed", "false");
+      // a clip stopped before it starts is no failure: its play() rejects when it is paused, and nothing says it
+      // could not play (its handlers act only while it is the original that plays)
+      let held = 0;
+      await page.unroute("**/studio/samples/audio/**");
+      await page.route("**/studio/samples/audio/**", async (r) => {
+        if (held++ === 0) await new Promise((done) => setTimeout(done, 1500));
+        return r.fulfill({ contentType: "audio/wav", body: wav, headers: nostore });
+      });
+      await play.click();
+      await play.click();
+      await page.waitForTimeout(2500);
+      await expect(page.locator("#status")).not.toContainText("could not play");
       await expect(play).toHaveAttribute("aria-pressed", "false");
       expect(searches).toBeGreaterThan(0);
       // the studio is handed the song with the recordings it sampled, to cut them again
@@ -151,6 +168,55 @@ test.describe("the radio", () => {
         }
         await page.close();
       }
+    } finally {
+      await b.close();
+    }
+  });
+
+  test("on mobile data, a start that fails takes the question away, and the next Tune in asks again", async ({ baseURL }) => {
+    test.setTimeout(300_000);
+    const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+    try {
+      const page = await b.newPage({ baseURL });
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "connection", { value: { type: "cellular", addEventListener() {} } });
+      });
+      // the engine's first start fails, as on a dropped connection; the next is let through
+      let asked = 0;
+      await page.route("**/studio/ludwie-engine_loader.js", (r) => (asked++ === 0 ? r.abort() : r.continue()));
+      await page.goto("/radio/?soon");
+      await page.locator("#tune").click();
+      await expect(page.locator("#status")).toContainText("could not start", { timeout: 60_000 });
+      await expect(page.locator("#data-ask"), "no question with no engine to answer to").toBeHidden();
+      // asked again on the next Tune in, which plays; a No takes the question away and the station plays on
+      await page.locator("#tune").click();
+      await expect(page.locator("#data-ask")).toBeVisible({ timeout: 60_000 });
+      await page.locator("#data-no").click();
+      await expect(page.locator("#data-ask")).toBeHidden();
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 120_000 });
+    } finally {
+      await b.close();
+    }
+  });
+
+  test("goes on fetching the fuller packs' sound in the background while it plays", async ({ baseURL }) => {
+    test.skip(!fs.existsSync(path.join(site.dir, "studio/packs-more/index.json")), "needs cargo xtask site --sounds");
+    test.setTimeout(300_000);
+    const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+    try {
+      const page = await b.newPage({ baseURL });
+      const more = [];
+      page.on("response", (r) => {
+        if (/\/studio\/packs-more\/.+\.ogg$/.test(new URL(r.url()).pathname)) more.push(r.status());
+      });
+      await page.goto("/radio/?soon");
+      await page.locator("#tune").click();
+      await expect(page.locator("#tune")).toHaveAccessibleName("Pause", { timeout: 180_000 });
+      // once the first song plays, the fuller packs' files arrive without any song asking for them, and the genres'
+      // row says how much of their sound is here
+      await expect.poll(() => more.length, { timeout: 120_000 }).toBeGreaterThan(8);
+      expect(more.every((s) => s === 200), `${more}`).toBe(true);
+      await expect(page.locator("#instruments")).toHaveText(/\d+ instruments(, [\d.]+ of [\d.]+ MB of sound here)?/);
     } finally {
       await b.close();
     }

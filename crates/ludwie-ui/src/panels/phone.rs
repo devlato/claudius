@@ -3,6 +3,7 @@
 //! ludwie where the song is as it plays, which the page follows, and what is played on the phone comes back as edits
 //! of the song.
 
+use crate::widgets::Fits;
 use eframe::egui::{self, Color32, Rect, RichText, Sense, Ui, vec2};
 use ludwie_api::Transport;
 use qrcodegen::{QrCode, QrCodeEcc};
@@ -56,14 +57,13 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     }
     let mut open = true;
     egui::Window::new("Play from a phone")
-        .id(egui::Id::unique("phone"))
+        .fits(ctx, egui::Id::unique("phone"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(WIDTH)
         .pivot(egui::Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 110.0))
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| crate::widgets::fit(ui, |ui| body(ui, cx)));
     if !open {
         cx.view.phone.open = false;

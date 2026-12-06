@@ -235,9 +235,21 @@ impl Guard {
 }
 
 /// the page a phone plays along on, served from now on (or the one served already)
-async fn phone_start(State(c): State<Ctx>) -> Response {
-    match crate::phone::start(&c.app).await {
+/// who asks for the phone's page: the studio (none) or an assistant (`by=assistant`), for whom the studio shows it
+#[derive(Deserialize)]
+struct PhoneBy {
+    #[serde(default)]
+    by: Option<String>,
+}
+
+async fn phone_start(State(c): State<Ctx>, Query(who): Query<PhoneBy>) -> Response {
+    let started = match who.by.as_deref() {
+        Some("assistant") => crate::phone::start_for_an_assistant(&c.app).await,
+        _ => crate::phone::start(&c.app).await,
+    };
+    match started {
         Ok(v) => Json(v).into_response(),
+        Err(e) if e == crate::phone::REFUSED_SHARED => (StatusCode::FORBIDDEN, e).into_response(),
         Err(e) => (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
     }
 }

@@ -992,6 +992,23 @@ fn heard_as<'a>(e: &[f64], centroids: &'a [(String, Vec<f64>)]) -> Option<&'a st
     centroids.iter().max_by(|a, b| cosine(e, &a.1).total_cmp(&cosine(e, &b.1))).map(|(g, _)| g.as_str())
 }
 
+/// the genres of `names` some role of whose sampling (`sampling::need`) has no sample gathered in `l`, each with those
+/// roles: "house (break, phrase)". Their songs would be composed with sampling on and nothing to sample.
+fn ungathered<'a>(l: &ludwie::library::Library, names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    use ludwie::library::prepared::Role;
+    names
+        .filter_map(|g| {
+            let p = genres::get(g).ok()?;
+            let none: Vec<&str> = Role::ALL
+                .into_iter()
+                .filter(|&r| ludwie::sampling::need(&p, r).is_some() && l.prepared_for(r, g, None) == 0)
+                .map(Role::name)
+                .collect();
+            (!none.is_empty()).then(|| format!("{g} ({})", none.join(", ")))
+        })
+        .collect()
+}
+
 /// A song of genre `g` made with `seed`, rendered as it is made, written at the dataset's bitrate into `dir` and heard.
 /// A song of genre `g` made with `seed`, as `run` hears it: its embedding, and with `beats` how much its beat changes
 /// from bar to bar, heard from the MP3 as a real song's is (`beat_of`).
@@ -1196,10 +1213,14 @@ fn run(real: &Path, r: &Runs, threads: usize) -> Result<(), String> {
     let with_beats = real_beat.is_some();
     // the samples gathered beforehand, read once and shared by every song (`--sampled`)
     let samples = r.sampled.then(ludwie::library::Library::prepared_only);
-    if let Some(l) = &samples
-        && l.is_empty()
-    {
-        return Err("--sampled: no samples gathered: run `ludwie samples gather GENRE` for each genre first".into());
+    if let Some(l) = &samples {
+        let missing = ungathered(l, measured.iter().map(|(g, ..)| *g));
+        if !missing.is_empty() {
+            return Err(format!(
+                "--sampled: no samples gathered for {}: run `ludwie samples gather GENRE` for each of them first",
+                missing.join(", ")
+            ));
+        }
     }
     let samples = samples.as_ref();
     std::thread::scope(|scope| {
@@ -1544,6 +1565,13 @@ mod tests {
     fn cloud(n: usize, centre: f64, seed: u64) -> Vec<Vec<f64>> {
         let mut state = seed;
         (0..n).map(|_| (0..8).map(|_| centre + (draw(&mut state) % 1000) as f64 / 1000.0 - 0.5).collect()).collect()
+    }
+
+    #[test]
+    fn a_sampled_run_names_each_genre_with_nothing_gathered_for_a_role_it_samples() {
+        let none = ludwie::library::Library::with_prepared(Vec::new());
+        let missing = ungathered(&none, ["hip_hop", "techno"].into_iter());
+        assert_eq!(missing, ["hip_hop (phrase, vocal, bass)", "techno (phrase, texture)"], "{missing:?}");
     }
 
     #[test]

@@ -186,8 +186,8 @@ class Engine {
       return;
     }
     // how many instruments the engine has: those it starts with, then more as it fetches the rest of the packs once its
-    // first song has rendered
-    if (v.library && Number.isFinite(v.library.instruments)) showInstruments(v.library.instruments);
+    // first song has rendered, and how much of their sound has arrived since
+    if (v.library && Number.isFinite(v.library.instruments)) showInstruments(v.library);
     if (v.state && v.state.genres && v.state.genres.length && !this.genres.length) {
       this.genres = v.state.genres.filter((g) => !LEAVE_OUT.has(g.name));
       this.onReady();
@@ -883,11 +883,13 @@ let original = null;
 
 /** The recordings the song on deck `d` samples, a row each, under the song on air: a button that plays the original,
  *  its title linked to its page, its creator, its licence linked to its terms, and what the song took it for, as its
- *  licence asks it credited. Drawn again only when the song on air changes, which stops an original playing. */
+ *  licence asks it credited. Drawn again only when the song on air changes (its genre and seed, or its recordings),
+ *  which stops an original playing. */
 function sampledList(d) {
   const samples = d.samples || [];
   const list = $("sampled-list");
-  const key = samples.map(({ found }) => found.id).join(" ");
+  // the song and its recordings: the next song stops an original even where it samples the same recordings
+  const key = `${d.spec?.genre ?? ""} ${d.spec?.seed ?? ""}: ${samples.map(({ found }) => found.id).join(" ")}`;
   if (list.dataset.key === key) return;
   list.dataset.key = key;
   stopOriginal();
@@ -934,12 +936,16 @@ function playOriginal(f, button) {
   stopOriginal();
   if (same) return;
   const audio = new Audio(`/studio/samples/${f.audio}`);
-  original = { id: f.id, audio, button };
+  const mine = { id: f.id, audio, button };
+  original = mine;
   button.setAttribute("aria-pressed", "true");
   button.textContent = "Stop";
   if (duck && ctx) duck.gain.setTargetAtTime(0.15, ctx.currentTime, 0.1);
-  audio.addEventListener("ended", stopOriginal);
+  // its own end and its own failure stop it, and no other: a clip stopped or replaced before it started rejects its
+  // play() too, and that is no failure
+  audio.addEventListener("ended", () => original === mine && stopOriginal());
   audio.play().catch(() => {
+    if (original !== mine) return;
     stopOriginal();
     status(`The original of “${f.title}” could not play`);
   });
@@ -1057,10 +1063,12 @@ function keepAddress() {
   sayGenres();
 }
 
-/** the instruments the station's songs draw on, `n` of them, on the genres' row: more once the engine has fetched the
- *  rest of the packs, which it does after the first song has rendered */
-function showInstruments(n) {
-  show("instruments", `${n} instruments`);
+/** the instruments the station's songs draw on (`instruments`), on the genres' row: more once the engine has fetched
+ *  the rest of the packs, which it does after the first song has rendered, and while their sound arrives in the
+ *  background, how much of it is here (`ready_mb` of `of_mb`) */
+function showInstruments({ instruments, ready_mb, of_mb }) {
+  const arriving = Number.isFinite(ready_mb) && Number.isFinite(of_mb) && ready_mb < of_mb;
+  show("instruments", arriving ? `${instruments} instruments, ${ready_mb} of ${of_mb} MB of sound here` : `${instruments} instruments`);
 }
 
 /** whether the visitor is on mobile data, as the browser says (Chrome and Edge on Android do; Safari says nothing,
@@ -1069,13 +1077,19 @@ const cellular = () => navigator.connection?.type === "cellular";
 
 /** At Tune in, on mobile data: the engine holds the fuller packs back, which it would fetch once the first song has
  *  rendered, and the page asks whether to load them. A move to another network lets them come. */
+/** what the person answered to the mobile-data question, kept while the page is open: a start that failed and a
+ *  second Tune in do not ask again */
+let dataAnswer = null;
+
 function askAboutData() {
-  if (!cellular()) return;
+  if (!cellular() || dataAnswer === "yes") return;
   engine.post({ more_sounds: "ask" });
-  $("data-ask").hidden = false;
+  // a "no" holds the fuller packs back without asking again
+  if (dataAnswer === null) $("data-ask").hidden = false;
 }
 
 function letSoundsCome() {
+  dataAnswer = "yes";
   $("data-ask").hidden = true;
   if (engine) engine.post({ more_sounds: "go" });
 }
@@ -1187,8 +1201,10 @@ function reset() {
   if (ctx) ctx.close();
   engine = ctx = master = duck = echo = null;
   onAir = next = planned = null;
-  // nothing is being written any more: Next says again what it says before Tune in
+  // nothing is being written any more: Next says again what it says before Tune in, and the mobile-data question,
+  // which has no engine to answer to now, goes until the next Tune in asks it again
   show("next", "Written once you press play.");
+  $("data-ask").hidden = true;
 }
 
 $("tune").addEventListener("click", () => {
@@ -1205,6 +1221,7 @@ $("genres").addEventListener("toggle", () => genresWanted());
 $("genres-clear").addEventListener("click", everyGenre);
 $("data-yes").addEventListener("click", letSoundsCome);
 $("data-no").addEventListener("click", () => {
+  dataAnswer = "no";
   $("data-ask").hidden = true;
 });
 navigator.connection?.addEventListener?.("change", () => {

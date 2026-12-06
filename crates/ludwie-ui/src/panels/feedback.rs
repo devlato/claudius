@@ -3,6 +3,7 @@
 //! song's genre go with it unless they untick them; nothing else does. `feedback/` holds where it goes, and
 //! `docs/src/guide/privacy.md` says what is kept.
 
+use crate::widgets::Fits;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use eframe::egui::{self, RichText};
@@ -98,12 +99,11 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     }
     let mut open = true;
     egui::Window::new("Send feedback")
-        .id(egui::Id::unique("feedback"))
+        .fits(ctx, egui::Id::unique("feedback"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(480.0)
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
             crate::widgets::fit(ui, |ui| {
                 ui.label(

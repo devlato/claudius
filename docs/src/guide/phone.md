@@ -17,6 +17,10 @@ while it is. If the page stopped (the demo opened in another tab takes it), **Sh
 In the demo, the code opens the same page on ludwie's site instead, which reaches the demo's tab through a relay on
 the site ([below](#with-the-demo)).
 
+An assistant connected to ludwie can open the page for you with its `phone` tool ([MCP](mcp.md)): the studio then
+opens **Play from a phone** with the QR code, as the button does. It cannot where others can reach this ludwie (it is
+shared, or reached through a tunnel), since the page listens on every network the computer is on.
+
 On the phone, tap **Start**: a phone plays sound only after a tap. The page shows the song, the section and bar the
 studio is at, and the beat. The sounds are the song's own, rendered by ludwie as the song mixes them, and the phone
 plays them itself, so a tap sounds at once, whatever the Wi-Fi does. An iPhone plays them with its ring switch on

@@ -45,6 +45,18 @@ ISC License, with icons from Feather, Copyright (c) 2013-present Cole Bemis, MIT
 License. Both are cut down to what the studio shows, in crates/ludwie-ui/assets/fonts,
 with their licences beside them (LICENSE-Inter.txt, LICENSE-lucide.txt).
 
+.claude/skills/impeccable holds Impeccable's skill for coding agents
+(https://github.com/pbakaus/impeccable, skill v4.10.0, at commit b49177d3), Copyright
+2025 Paul Bakaus, Apache License 2.0, without the parts that work
+only on HTML pages. Its licence and notice are beside it (LICENSE, NOTICE.md). It
+is read by the agents that work on ludwie and is not part of ludwie.
+
+.claude/skills/macos-design-guidelines holds the macOS guidelines of
+platform-design-skills by ehmo (https://github.com/ehmo/platform-design-skills, at
+commit dc2be825), Copyright (c) 2026, MIT License. Its licence is beside it
+(LICENSE). It is read by the agents that work on ludwie and is not part of
+ludwie.
+
 Rust crates the binaries link are listed with their licences in Cargo.lock and
 checked by cargo-deny (deny.toml). Every one of them is under a permissive or
 weak-copyleft licence (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0 for

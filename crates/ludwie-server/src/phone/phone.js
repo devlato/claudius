@@ -768,8 +768,9 @@ const hold = {
   turned: 0,
   speed: 0,
   /** how far apart the screen saw its last few places, in seconds on its own clock (`when`), however late a busy page
-   * heard of them */
+   * heard of them; and whether a move since the touch has started that count (`paced`) */
   steps: [],
+  paced: false,
   /** the smallest and largest touches seen, in square pixels */
   lo: Infinity,
   hi: 0,
@@ -1364,8 +1365,13 @@ function fingerAt(e, c) {
   const secs = Math.max(0.004, (now - hold.moved) / 1000);
   hold.speed += ((d / (2 * Math.PI)) * TURN / secs - hold.speed) * 0.5;
   hold.moved = now;
-  hold.steps.push(secs);
-  if (hold.steps.length > 8) hold.steps.shift();
+  // the screen's pace between its reports of a moving finger: not the wait from the touch to the first move, nor a rest
+  // longer than the sparsest pace a screen keeps (150 ms), which would widen the window a lift flings the record in
+  if (hold.paced && secs <= 0.15) {
+    hold.steps.push(secs);
+    if (hold.steps.length > 8) hold.steps.shift();
+  }
+  hold.paced = true;
   if (hold.grab) {
     deck.turned += d;
     handTo(deck.start + (deck.turned / (2 * Math.PI)) * TURN, now);
@@ -1384,7 +1390,7 @@ function platter() {
     capture(c, e);
     const now = performance.now();
     Object.assign(deck, { touching: true, angle: angleOf(e, c), turned: 0, start: deck.pos, target: deck.pos });
-    Object.assign(hold, { grab: false, finger: true, rested: now, moved: now, turned: 0, speed: 0, steps: [] });
+    Object.assign(hold, { grab: false, finger: true, rested: now, moved: now, turned: 0, speed: 0, steps: [], paced: false });
     feel(e, c);
   });
   c.addEventListener("pointermove", (e) => {

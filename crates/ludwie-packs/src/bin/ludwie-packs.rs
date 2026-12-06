@@ -12,7 +12,7 @@
 //! ludwie-packs audition [out_dir] [--pack P]
 //! ludwie-packs render <name> <out.wav> [--bank B] [--notes 60,64,67] [--secs S]
 //! ludwie-packs bench [name] [seconds] [--bank B]
-//! ludwie-packs web <out dir> <base url> <pack>:<instrument or *>[=alias,alias]...
+//! ludwie-packs web <out dir> <base url> <pack>:<instrument or *>[=alias,alias]... [--takes N]
 //! ```
 
 #![forbid(unsafe_code)]
@@ -47,7 +47,7 @@ fn positional(args: &[String]) -> Vec<&str> {
             skip = false;
             continue;
         }
-        if matches!(a.as_str(), "--threads" | "--pack" | "--bank" | "--notes" | "--secs") {
+        if matches!(a.as_str(), "--threads" | "--pack" | "--bank" | "--notes" | "--secs" | "--takes") {
             skip = true;
             continue;
         }
@@ -528,9 +528,10 @@ fn main() -> Result<()> {
             let p = positional(rest);
             let (out, base) = match (p.first(), p.get(1)) {
                 (Some(o), Some(b)) => (PathBuf::from(o), b.trim_end_matches('/').to_string()),
-                _ => bail!("web <out dir> <base url> <pack>:<instrument or *>[=alias,alias]..."),
+                _ => bail!("web <out dir> <base url> <pack>:<instrument or *>[=alias,alias]... [--takes N]"),
             };
-            web(&out, &base, &p[2..])?;
+            let takes: usize = opt(rest, "--takes").map_or(Ok(1), str::parse).context("--takes wants a number")?;
+            web(&out, &base, &p[2..], takes)?;
         }
         "help" | "--help" | "-h" => println!("{}", usage()),
         other => {
@@ -543,8 +544,9 @@ fn main() -> Result<()> {
 
 /// The web editions of the instruments `picks` (`pack:instrument`, `=` and the names it also answers to), each pack's
 /// in `out/<pack>` with its index, its files' URLs under `base/<pack>`, `out/index.json` naming the packs, which a
-/// browser fetches first, and `out/CREDITS.txt`, whom each pack is by and under what licence.
-fn web(out: &Path, base: &str, picks: &[&str]) -> Result<()> {
+/// browser fetches first, and `out/CREDITS.txt`, whom each pack is by and under what licence; up to `takes` takes of
+/// each hit.
+fn web(out: &Path, base: &str, picks: &[&str], takes: usize) -> Result<()> {
     let mut by_pack: BTreeMap<&str, Vec<ludwie_packs::web::Pick>> = BTreeMap::new();
     for p in picks {
         let (what, aliases) = p.split_once('=').map_or((*p, ""), |(w, a)| (w, a));
@@ -567,7 +569,7 @@ fn web(out: &Path, base: &str, picks: &[&str]) -> Result<()> {
         ));
         let (dir, to) = (ludwie_packs::packs_dir().join(pack), out.join(pack));
         let t0 = Instant::now();
-        let web = ludwie_packs::web::edition(&ix, &dir, picks, &format!("{base}/{pack}"), &to)?;
+        let web = ludwie_packs::web::edition(&ix, &dir, picks, &format!("{base}/{pack}"), &to, takes)?;
         let bytes: u64 = web.files.iter().map(|f| f.size).sum();
         eprintln!(
             "{pack}: {} instruments, {} files, {:.1} MB in {:.1} s",

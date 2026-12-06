@@ -237,6 +237,31 @@ test.describe("playing from a phone", () => {
       });
       expect(await speed(20), "a lift after a rest does not fling it").toBeLessThan(1.3);
       expect(await speed(1500)).toBeCloseTo(1, 1);
+      // a finger that rests on the record before it moves, grabs it in two quick moves and rests 200 ms before it lifts:
+      // the rest before the grab is no gap between the screen's reports, so it does not widen the window a lift flings in
+      await touch("pointerdown");
+      await phone.evaluate(async () => {
+        const c = $("platter");
+        const r = c.getBoundingClientRect();
+        const rad = Math.min(r.width, r.height) * 0.4;
+        const init = { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, pressure: 0.5, width: 1, height: 1 };
+        const at = (turn) => ({
+          clientX: r.left + r.width / 2 + rad * Math.cos(-Math.PI / 2 + turn),
+          clientY: r.top + r.height / 2 + rad * Math.sin(-Math.PI / 2 + turn),
+        });
+        const send = (type, where, stamp) => {
+          const ev = new PointerEvent(type, { ...init, ...where });
+          Object.defineProperty(ev, "timeStamp", { value: stamp });
+          c.dispatchEvent(ev);
+        };
+        const seen = performance.now();
+        await new Promise((done) => setTimeout(done, 450));
+        send("pointermove", at(0.5), seen + 400);
+        send("pointermove", at(1), seen + 416);
+        send("pointerup", at(1), seen + 416 + 200);
+      });
+      expect(await speed(20), "a rest before a short grab does not fling it on a late lift").toBeLessThan(1.3);
+      expect(await speed(1500)).toBeCloseTo(1, 1);
       // and the next scratch follows the finger at its own pace: a new grab learns anew how late the page hears of the
       // finger, rather than keeping that slow burst's gaps until eight moves have replaced them
       await touch("pointerdown");

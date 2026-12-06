@@ -35,9 +35,10 @@ a flip of a song with a strong chorus can lose it. Neither reads the song first 
    comes back.
 3. **It decides section by section.** A section that stands for the song most (the chorus, the hook, the line that
    comes back) is **kept**: it plays as a rework plays it, whole, its voice and its chords, the genre's drums and bass
-   under it. The others are **flipped**: the genre's parts on pieces of them, as a flip plays them. At least the
-   first chorus and the last are kept, so that the song stays recognizable; at most half of the song's bars are
-   flipped, so that it stays the song.
+   under it. The others are **flipped**: the genre's parts on pieces of them, as a flip plays them. At least the first
+   and the last of the sections that carry the song are kept: its choruses, its drops (the analysis's word for a dance
+   track's peaks) and the section its hook is in, so that a song with no chorus keeps its peaks too, and the song stays
+   recognizable; at most half of the song's bars are flipped, so that it stays the song.
 4. **It adds the genre's sections where the form leaves room.** Between two sections, at a phrase's end where the
    voice rests, it may add what the genre's form has and the song does not: a break before a chorus, a build that lands
    on one, a drop after one, an intro and outro for the DJ in genres that have them. Each added section is the genre's

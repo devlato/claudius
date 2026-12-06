@@ -651,6 +651,10 @@ pub(super) fn show(ui: &mut Ui, cx: &mut Cx, song: &SongView, graph: &Graph) {
     let focused = ui.memory(|m| m.has_focus(id));
     if resp.clicked() || resp.drag_started() {
         ui.memory_mut(|m| m.request_focus(id));
+    }
+    // a click on the background dismisses what is chosen; a drag pans and keeps it, so the inspector stays and the view
+    // keeps its size through the pan
+    if resp.clicked() {
         cx.view.graph.selected = None;
     }
     if focused {
@@ -1833,8 +1837,72 @@ fn fit_pressed(i: &mut eframe::egui::InputState) -> bool {
     !i.modifiers.shift && i.consume_key(Modifiers::NONE, Key::F)
 }
 
-/// the keyboard, with the lanes focused: the arrows choose a block (its settings in the inspector), Delete takes it
-/// out, B switches it off or on, F fits, + and − zoom
+/// Where an arrow takes the choice `(lane, block)` (block `None`: the lane's first block, its name) in the diagram as it
+/// is drawn: along a row's blocks Left and Right, Right on from its last block into the lane its sound goes to, and Left
+/// back from its name into the column before; down the master's rack Up and Down, and Left out of it into the column
+/// before; Up and Down from a row to the lane above or below it in its own column, at the same block where that lane has
+/// one. `None`: nowhere to go that way.
+fn step(lanes: &[Lane], (li, bi): (usize, Option<usize>), key: Key) -> Option<(usize, Option<usize>)> {
+    let l = lanes.get(li)?;
+    let n = l.fx.len();
+    let on = match bi {
+        None if n > 0 => Some(Some(0)),
+        Some(i) if i + 1 < n => Some(Some(i + 1)),
+        _ => None,
+    };
+    let back = match bi {
+        Some(0) => Some(None),
+        Some(i) => Some(Some(i - 1)),
+        None => None,
+    };
+    // the height the choice is at, which a move into another column keeps as near as it can
+    let y = match bi {
+        Some(i) => l.block(i).center().y,
+        None => l.first().center().y,
+    };
+    let nearest_in = |col: usize| {
+        let gap = |m: &Lane| (m.rect().center().y - y).abs();
+        lanes
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.col == col)
+            .min_by(|a, b| gap(a.1).total_cmp(&gap(b.1)))
+            .map(|(j, _)| j)
+    };
+    let before = || l.col.checked_sub(1).and_then(nearest_in).map(|j| (j, None));
+    if l.vertical() {
+        return match key {
+            Key::ArrowDown => on.map(|b| (li, b)),
+            Key::ArrowUp => back.map(|b| (li, b)),
+            Key::ArrowLeft => before(),
+            _ => None,
+        };
+    }
+    // the lane above or below in its column, at the same block where it has one
+    let beside = |down: bool| {
+        let j = lanes
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.col == l.col && if down { m.top > l.top } else { m.top < l.top })
+            .min_by(|a, b| (a.1.top - l.top).abs().total_cmp(&(b.1.top - l.top).abs()))
+            .map(|(j, _)| j)?;
+        let m = &lanes[j];
+        Some((j, bi.map(|i| i.min(m.fx.len().saturating_sub(1))).filter(|_| !m.fx.is_empty())))
+    };
+    match key {
+        Key::ArrowRight => on.map(|b| (li, b)).or_else(|| {
+            let fed = lanes.iter().position(|m| m.col == l.col + 1 && m.title == l.out);
+            fed.or_else(|| nearest_in(l.col + 1)).map(|j| (j, None))
+        }),
+        Key::ArrowLeft => back.map(|b| (li, b)).or_else(before),
+        Key::ArrowDown => beside(true),
+        Key::ArrowUp => beside(false),
+        _ => None,
+    }
+}
+
+/// the keyboard, with the lanes focused: the arrows choose a block (its settings in the inspector) as the diagram is
+/// drawn (`step`), Delete takes it out, B switches it off or on, F fits, + and − zoom
 fn keys(ui: &mut Ui, cx: &mut Cx, _song: &SongView, lanes: &[Lane], world: Vec2, view: Vec2, origin: Pos2) {
     let pressed = |ui: &mut Ui, k: Key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, k));
     let g = &mut cx.view.graph;
@@ -1864,28 +1932,12 @@ fn keys(ui: &mut Ui, cx: &mut Cx, _song: &SongView, lanes: &[Lane], world: Vec2,
             None => lanes[li].node.clone(),
         }
     };
-    let (li, bi) = at.unwrap_or((0, None));
+    let here = at.unwrap_or((0, None));
     let mut next = None;
-    if pressed(ui, Key::ArrowRight) {
-        next = Some(match bi {
-            None if !lanes[li].fx.is_empty() => (li, Some(0)),
-            Some(i) if i + 1 < lanes[li].fx.len() => (li, Some(i + 1)),
-            other => (li, other),
-        });
-    }
-    if pressed(ui, Key::ArrowLeft) {
-        next = Some(match bi {
-            Some(0) | None => (li, None),
-            Some(i) => (li, Some(i - 1)),
-        });
-    }
-    if pressed(ui, Key::ArrowDown) && li + 1 < lanes.len() {
-        let n = &lanes[li + 1];
-        next = Some((li + 1, bi.map(|i| i.min(n.fx.len().saturating_sub(1))).filter(|_| !n.fx.is_empty())));
-    }
-    if pressed(ui, Key::ArrowUp) && li > 0 {
-        let n = &lanes[li - 1];
-        next = Some((li - 1, bi.map(|i| i.min(n.fx.len().saturating_sub(1))).filter(|_| !n.fx.is_empty())));
+    for key in [Key::ArrowRight, Key::ArrowLeft, Key::ArrowDown, Key::ArrowUp] {
+        if pressed(ui, key) {
+            next = step(lanes, here, key).or(next);
+        }
     }
     if let Some((l, b)) = next {
         cx.view.graph.selected = Some(id_of(l, b));
@@ -2015,6 +2067,38 @@ mod tests {
             assert_eq!(master.slot_at(pos2(x, master.block(1).center().y + 50.0)), 2);
         }
         assert!(master.strip_rect(&lay.cols[2]).bottom() <= master.top + master.h + 0.01, "its loudness in its rack");
+    }
+
+    /// The arrows follow the diagram (Bugbot, on #501): along a track's row and on from its last block into its bus,
+    /// Up and Down within a column only, down the master's rack and Left out of it.
+    #[test]
+    fn the_arrows_follow_the_diagram_rows_columns_and_the_masters_rack() {
+        let s = song();
+        let (lanes, _) = lanes(&s, &s.graph());
+        let lead = lanes.iter().position(|l| l.kind == LaneKind::Track(2)).unwrap();
+        let last = lanes[lead].fx.len() - 1;
+        assert_eq!(step(&lanes, (lead, None), Key::ArrowRight), Some((lead, Some(0))));
+        assert_eq!(step(&lanes, (lead, Some(0)), Key::ArrowLeft), Some((lead, None)));
+        let bus = step(&lanes, (lead, Some(last)), Key::ArrowRight).expect("on into its bus").0;
+        assert_eq!(lanes[bus].title, lanes[lead].out, "the lane its sound goes to");
+        assert_eq!(lanes[bus].col, 1);
+        let back = step(&lanes, (bus, None), Key::ArrowLeft).expect("back into the tracks").0;
+        assert_eq!(lanes[back].col, 0);
+        // within the tracks' column, and not on into the buses' from its last lane
+        let first = lanes.iter().position(|l| l.col == 0).unwrap();
+        assert_eq!(lanes[step(&lanes, (first, None), Key::ArrowDown).unwrap().0].col, 0);
+        let bottom = lanes.iter().rposition(|l| l.col == 0).unwrap();
+        assert_eq!(step(&lanes, (bottom, None), Key::ArrowDown), None);
+        // the master's rack: its blocks down it, its name above them, the column before to its left
+        let master = lanes.len() - 1;
+        assert!(lanes[master].vertical());
+        if !lanes[master].fx.is_empty() {
+            assert_eq!(step(&lanes, (master, None), Key::ArrowDown), Some((master, Some(0))));
+            assert_eq!(step(&lanes, (master, Some(0)), Key::ArrowUp), Some((master, None)));
+            assert_eq!(step(&lanes, (master, Some(0)), Key::ArrowRight), None);
+        }
+        let left = step(&lanes, (master, None), Key::ArrowLeft).expect("out of the rack").0;
+        assert_eq!(lanes[left].col, 1);
     }
 
     /// A bus says the tracks that feed it, a return its senders and how much each sends, and the master its buses and
