@@ -56,7 +56,7 @@ and the part it is on shows a ring (`focus_ring`).
 
 ```text
 ┌───────────────────────────────────────────────────────────────────────────────┐
-│ transport: play, position, tempo / key / swing, score                          │
+│ transport: play, stop, loop, volume, position, tempo / key / swing, score      │
 │ toolbar: new song, open, save · variations ▾ · improve ▾ · sounds ▾ · export ▾ │
 │          undo / redo · status: the job, its progress and cancel, or up to date │
 ├───────────────────────────────────────────────────────┬───────────────────────┤
@@ -68,7 +68,7 @@ and the part it is on shows a ring (`focus_ring`).
 │       notes · chords · mixer · sounds · and at the     │ issues, ears, bands    │
 │       right: log                                      │                        │
 ├───────────────────────────────────────────────────────┴───────────────────────┤
-│ status: connection, server, audio errors, volume, shortcuts                    │
+│ status: connection, server, audio errors, shortcuts                            │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 

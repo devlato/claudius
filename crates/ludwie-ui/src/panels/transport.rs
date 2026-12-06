@@ -126,6 +126,66 @@ fn room_for_buttons(mac: bool, full_screen: bool) -> f32 {
     if mac && !full_screen { BUTTONS_LEFT + BUTTONS_SPAN } else { 0.0 }
 }
 
+/// The song's volume beside the player's buttons: the speaker opens a panel with the level (a long slider and its
+/// percentage) and Mute; the mouse wheel over the speaker turns the volume up or down; and where the bar is wide, a
+/// slider of its own beside it. Muted, the level shows where the sound comes back to, dimmed; moving it brings the
+/// sound back.
+fn volume(ui: &mut Ui, cx: &mut Cx, level: usize) {
+    let muted = cx.view.muted;
+    let percent = (cx.view.volume * 100.0).round();
+    let tip = match muted {
+        true => format!("muted, at {percent:.0}%: click for the volume, or scroll over it"),
+        false => format!("volume {percent:.0}%: click for the volume and mute, or scroll over it"),
+    };
+    let speaker = widgets::icon_button(ui, if muted { Icon::Muted } else { Icon::Speaker }, 30.0, muted, true, &tip);
+    if speaker.hovered() {
+        let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+        if wheel != 0.0 {
+            set_volume(cx, cx.view.volume + wheel / 400.0);
+        }
+    }
+    egui::Popup::from_toggle_button_response(&speaker)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.horizontal(|ui| {
+                volume_slider(ui, cx, 160.0);
+                let percent = (cx.view.volume * 100.0).round();
+                ui.add_sized(vec2(38.0, 20.0), egui::Label::new(small(format!("{percent:.0}%"))));
+            });
+            ui.add_space(4.0);
+            let label = if cx.view.muted { "Unmute" } else { "Mute" };
+            if ui.button(label).clicked() {
+                cx.view.muted = !cx.view.muted;
+                cx.player.set_volume(if cx.view.muted { 0.0 } else { cx.view.volume });
+            }
+        });
+    if level < 4 {
+        volume_slider(ui, cx, 110.0);
+    }
+}
+
+/// the volume's slider, `width` long; muted, dimmed, and moving it brings the sound back
+fn volume_slider(ui: &mut Ui, cx: &mut Cx, width: f32) {
+    let mut v = cx.view.volume;
+    let slider = ui.scope(|ui| {
+        if cx.view.muted {
+            ui.set_opacity(0.45);
+        }
+        ui.spacing_mut().slider_width = width;
+        ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false).trailing_fill(true)).on_hover_text("volume")
+    });
+    if slider.inner.changed() {
+        set_volume(cx, v);
+    }
+}
+
+/// the volume set to `v` (0 to 1), and the sound back if it was muted
+fn set_volume(cx: &mut Cx, v: f32) {
+    cx.view.volume = v.clamp(0.0, 1.0);
+    cx.view.muted = false;
+    cx.player.set_volume(cx.view.volume);
+}
+
 /// the top bar at a level of detail (`TOP_LEVELS`), and the width it needed
 fn top_row_at(ui: &mut Ui, cx: &mut Cx, level: usize) -> f32 {
     ui.horizontal_centered(|ui| {
@@ -183,6 +243,7 @@ fn top_row_at(ui: &mut Ui, cx: &mut Cx, level: usize) -> f32 {
                 ui.close();
             }
         });
+        volume(ui, cx, level);
         let recording = cx.view.record.recording();
         let tip = if recording { "stop recording" } else { "record a take: a voice or an instrument" };
         let r = widgets::icon_button(ui, Icon::Record, 30.0, recording, cx.state.song.is_some(), tip);
@@ -1566,6 +1627,10 @@ pub(crate) fn mic_told(v: &View) -> String {
 
 /// What a rebuild is in a browser, which can neither take a recording apart nor hear the notes its parts play
 /// (`rebuild::rebuild` without stems or ears): the genre's parts on its chords, and its drums' habits where its kick is.
+const REMAKE_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recording apart yet, so a remake here plays all \
+     of it, its own drums and chords too, with the genre's drums and bass under it: remakes of one song sound alike. \
+     Rebuild plays the song on ludwie's own instruments, and the desktop app remakes it without its drums and bass.";
+
 const REBUILD_IN_A_BROWSER: &str = "In a browser ludwie cannot take the recording apart or hear its notes yet. A \
      rebuild here is a song on its chords: the genre's parts play them, drums fall where its kick is, and its voice \
      stays out. The desktop app rebuilds each part from the notes it plays.";
@@ -1586,8 +1651,12 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
             (
                 WithRecording::Remake,
                 format!("Remake it as {shown}"),
-                "a rework that stays the song it is: all of it plays through, its voice and its chords without its \
-                     drums and its bass, in its own sections, with the genre's drums and bass under it",
+                if demo {
+                    REMAKE_IN_A_BROWSER
+                } else {
+                    "a rework that stays the song it is: all of it plays through, its voice and its chords without its \
+                     drums and its bass, in its own sections, with the genre's drums and bass under it"
+                },
                 None,
             ),
             (
@@ -1643,6 +1712,18 @@ fn recording_body(ui: &mut Ui, cx: &mut Cx, file: Option<std::sync::Arc<crate::p
                 if demo && *choice == WithRecording::Rebuild && f.with_recording == *choice {
                     ui.horizontal(|ui| {
                         ui.add_space(24.0);
+                        ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), super::import::GET_THE_APP);
+                    });
+                }
+                // in a browser a remake keeps the recording's own drums and chords, so Rebuild, which plays the song on
+                // ludwie's instruments, is offered beside it
+                if demo && *choice == WithRecording::Remake && f.with_recording == *choice {
+                    ui.horizontal(|ui| {
+                        ui.add_space(24.0);
+                        if ui.link(RichText::new("Rebuild it instead").color(ACCENT)).clicked() {
+                            f.with_recording = WithRecording::Rebuild;
+                        }
+                        ui.label(small("·"));
                         ui.hyperlink_to(RichText::new("Get the desktop app").color(ACCENT), super::import::GET_THE_APP);
                     });
                 }
