@@ -85,7 +85,9 @@ jobs:
     needs: plan
     if: ${{ !inputs.dry_run && (needs.plan.outputs.version != '' || needs.plan.outputs.retry == 'true') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    # the three hours its merge waits for, the 20 minutes the release PR may take to open, and the looks at GitHub
+    # between them
+    timeout-minutes: 240
     permissions:
       actions: write # start release-pr.yml, and release.yml once the release PR is merged
       contents: write # let GitHub merge the release PR, and delete the branch of one left open
@@ -179,10 +181,11 @@ jobs:
               # a job that never ran (no runner took it before it was cancelled, so none of its steps started) has no
               # result: its CI run runs the jobs that did not pass again, twice at most, and the release waits for them.
               # A job that ran and failed, or was cut off by its time limit, stops the release.
+              # a look at GitHub that fails is no answer, here too: the next one, 20 s later, asks again
               run=$(gh run list --workflow ci.yml --branch "$branch" --event workflow_dispatch --limit 1 \
-                --json databaseId --jq '.[0].databaseId // empty') || run=
+                --json databaseId --jq '.[0].databaseId // empty') || continue
               [ -n "$run" ] || { echo "::error title=daily release::ci ok did not pass on $url, so ludwie $VERSION is not released."; exit 1; }
-              status=$(gh run view "$run" --json status --jq .status) || status=
+              status=$(gh run view "$run" --json status --jq .status) || continue
               # a run of its jobs again in progress: its ci ok is not in yet
               case $status in queued | in_progress | waiting | pending | requested) continue ;; esac
               unran=
