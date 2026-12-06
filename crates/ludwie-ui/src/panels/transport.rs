@@ -126,44 +126,64 @@ fn room_for_buttons(mac: bool, full_screen: bool) -> f32 {
     if mac && !full_screen { BUTTONS_LEFT + BUTTONS_SPAN } else { 0.0 }
 }
 
-/// The song's volume beside the player's buttons: the speaker that mutes it, and the level, narrower where the bar
-/// is, and in the narrowest bar in the speaker's right-click menu. Muted, the level shows where the sound comes back
-/// to, dimmed; moving it brings the sound back.
+/// The song's volume beside the player's buttons: the speaker opens a panel with the level (a long slider and its
+/// percentage) and Mute; the mouse wheel over the speaker turns the volume up or down; and where the bar is wide, a
+/// slider of its own beside it. Muted, the level shows where the sound comes back to, dimmed; moving it brings the
+/// sound back.
 fn volume(ui: &mut Ui, cx: &mut Cx, level: usize) {
     let muted = cx.view.muted;
-    let (icon, tip) = match (muted, level >= 7) {
-        (true, false) => (Icon::Muted, "unmute"),
-        (false, false) => (Icon::Speaker, "mute"),
-        (true, true) => (Icon::Muted, "unmute; right-click: the volume"),
-        (false, true) => (Icon::Speaker, "mute; right-click: the volume"),
+    let percent = (cx.view.volume * 100.0).round();
+    let tip = match muted {
+        true => format!("muted, at {percent:.0}%: click for the volume, or scroll over it"),
+        false => format!("volume {percent:.0}%: click for the volume and mute, or scroll over it"),
     };
-    let speaker = widgets::icon_button(ui, icon, 30.0, muted, true, tip);
-    if speaker.clicked() {
-        cx.view.muted = !muted;
-        cx.player.set_volume(if cx.view.muted { 0.0 } else { cx.view.volume });
+    let speaker = widgets::icon_button(ui, if muted { Icon::Muted } else { Icon::Speaker }, 30.0, muted, true, &tip);
+    if speaker.hovered() {
+        let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+        if wheel != 0.0 {
+            set_volume(cx, cx.view.volume + wheel / 400.0);
+        }
     }
-    let mut level_slider = |ui: &mut Ui, width: f32| {
-        let mut v = cx.view.volume;
-        let slider = ui.scope(|ui| {
-            if muted {
-                ui.set_opacity(0.45);
+    egui::Popup::from_toggle_button_response(&speaker)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.horizontal(|ui| {
+                volume_slider(ui, cx, 160.0);
+                let percent = (cx.view.volume * 100.0).round();
+                ui.add_sized(vec2(38.0, 20.0), egui::Label::new(small(format!("{percent:.0}%"))));
+            });
+            ui.add_space(4.0);
+            let label = if cx.view.muted { "Unmute" } else { "Mute" };
+            if ui.button(label).clicked() {
+                cx.view.muted = !cx.view.muted;
+                cx.player.set_volume(if cx.view.muted { 0.0 } else { cx.view.volume });
             }
-            ui.spacing_mut().slider_width = width;
-            ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false).trailing_fill(true)).on_hover_text("volume")
         });
-        if slider.inner.changed() {
-            cx.view.volume = v;
-            cx.view.muted = false;
-            cx.player.set_volume(v);
-        }
-    };
-    match level {
-        0..=3 => level_slider(ui, 72.0),
-        4..=6 => level_slider(ui, 44.0),
-        _ => {
-            speaker.context_menu(|ui| level_slider(ui, 120.0));
-        }
+    if level < 4 {
+        volume_slider(ui, cx, 110.0);
     }
+}
+
+/// the volume's slider, `width` long; muted, dimmed, and moving it brings the sound back
+fn volume_slider(ui: &mut Ui, cx: &mut Cx, width: f32) {
+    let mut v = cx.view.volume;
+    let slider = ui.scope(|ui| {
+        if cx.view.muted {
+            ui.set_opacity(0.45);
+        }
+        ui.spacing_mut().slider_width = width;
+        ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false).trailing_fill(true)).on_hover_text("volume")
+    });
+    if slider.inner.changed() {
+        set_volume(cx, v);
+    }
+}
+
+/// the volume set to `v` (0 to 1), and the sound back if it was muted
+fn set_volume(cx: &mut Cx, v: f32) {
+    cx.view.volume = v.clamp(0.0, 1.0);
+    cx.view.muted = false;
+    cx.player.set_volume(cx.view.volume);
 }
 
 /// the top bar at a level of detail (`TOP_LEVELS`), and the width it needed
