@@ -2001,14 +2001,16 @@ fn title_bar(ui: &mut Ui) {
     let id = ui.scope_id().with("title_bar");
     // clicks and drags without focus: `Sense::click_and_drag` would let a click on the bar take the keyboard, ringed
     let r = ui.interact(ui.max_rect(), id, Sense::CLICK | Sense::DRAG);
-    // where the press went down: on the bar's background, or on a control over it (what egui would click there)
+    // where the press went down: on the bar's background, or on a control over it (what egui would click there, or
+    // drag: the volume's slider senses drags alone)
     let on_bar = id.with("pressed on the bar");
     if ui.input(|i| i.pointer.primary_pressed()) {
-        let background = ui.ctx().viewport(|v| v.hits.click.is_none_or(|w| w.id == id));
+        let background =
+            ui.ctx().viewport(|v| v.hits.click.is_none_or(|w| w.id == id) && v.hits.drag.is_none_or(|w| w.id == id));
         ui.ctx().data_mut(|d| d.insert_temp(on_bar, background));
     }
     let from_background = ui.ctx().data(|d| d.get_temp(on_bar)).unwrap_or(true);
-    if r.double_clicked() {
+    if r.double_clicked() && from_background {
         match double_click() {
             DoubleClick::Zoom => {
                 let zoomed = ui.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -2211,6 +2213,53 @@ mod tests {
     }
 
     #[cfg(target_os = "macos")]
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_double_click_on_the_volume_s_slider_leaves_the_window_as_it_is() {
+        // what a double-click at `at` asks of the window: zoom or minimise, as the system's settings say
+        let zooms = |at: Pos2| {
+            let ctx = egui::Context::default();
+            let screen = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 58.0));
+            let mut volume = 0.5f32;
+            let mut asked = false;
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            let frames = [
+                vec![egui::Event::PointerMoved(at)],
+                vec![button(true)],
+                vec![button(false)],
+                vec![button(true)],
+                vec![button(false)],
+                vec![],
+            ];
+            for events in frames {
+                let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let mut out = ctx.run_ui(input, |ui| {
+                    title_bar(ui);
+                    ui.put(
+                        Rect::from_min_size(pos2(300.0, 14.0), vec2(100.0, 30.0)),
+                        egui::Slider::new(&mut volume, 0.0..=1.0),
+                    );
+                });
+                out.textures_delta.clear();
+                asked |= out.viewport_output.values().any(|v| {
+                    v.commands
+                        .iter()
+                        .any(|c| matches!(c, egui::ViewportCommand::Maximized(_) | egui::ViewportCommand::Minimized(_)))
+                });
+            }
+            asked
+        };
+        // on the bar's background it does what the system's settings say a title bar's double-click does
+        assert_eq!(zooms(pos2(600.0, 29.0)), double_click() != DoubleClick::Nothing);
+        // on the slider, nothing
+        assert!(!zooms(pos2(350.0, 29.0)));
+    }
+
     #[test]
     fn the_title_bar_never_takes_the_keyboard_and_moves_the_window_only_from_its_background() {
         // a click on its background: nothing takes the keyboard, and the window stays
