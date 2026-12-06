@@ -59,6 +59,22 @@ pub async fn start(app: &Arc<App>) -> Result<PhoneView, String> {
     serve(app, Ipv4Addr::UNSPECIFIED, ip).await
 }
 
+/// Serves the page for a phone at an assistant's request, as `start` does, and asks the studio to show its QR code to
+/// the person (`App::ask_phone_shown`). Refused where others reach this ludwie (`--public`, a token, a tunnel), as
+/// starting a chat agent is (`App::starts_agents`): the page listens on every network this computer is on.
+pub async fn start_for_an_assistant(app: &Arc<App>) -> Result<PhoneView, String> {
+    if !app.starts_agents() {
+        return Err(REFUSED_SHARED.into());
+    }
+    let v = start(app).await?;
+    app.ask_phone_shown();
+    Ok(v)
+}
+
+/// why a ludwie others reach opens no phone page for an assistant
+pub const REFUSED_SHARED: &str = "a ludwie others can reach opens no phone page for an assistant, since the page \
+    listens on every network this computer is on: the person opens it in the studio (Play from a phone)";
+
 /// the page served on `bind`, at `ip` in its address
 async fn serve(app: &Arc<App>, bind: Ipv4Addr, ip: IpAddr) -> Result<PhoneView, String> {
     let listener = match tokio::net::TcpListener::bind((bind, PORT)).await {
@@ -510,6 +526,22 @@ mod tests {
             b = b.header(header::COOKIE, c);
         }
         b.body(Body::empty()).unwrap()
+    }
+
+    /// An assistant opens no phone page where others reach this ludwie, since the page would listen on every network
+    /// this computer is on, and the studio is not asked to show one; where only the person reaches it, each ask is
+    /// counted for the studio to show the page once.
+    #[tokio::test]
+    async fn a_ludwie_others_reach_opens_no_phone_page_for_an_assistant() {
+        let app = app();
+        app.set_shared(true);
+        assert_eq!(start_for_an_assistant(&app).await.unwrap_err(), REFUSED_SHARED);
+        assert!(app.phone_view().is_none(), "no page is served");
+        assert_eq!(app.state().phone_asked, 0, "the studio is not asked to show one");
+        app.set_shared(false);
+        app.ask_phone_shown();
+        app.ask_phone_shown();
+        assert_eq!(app.state().phone_asked, 2);
     }
 
     #[tokio::test]

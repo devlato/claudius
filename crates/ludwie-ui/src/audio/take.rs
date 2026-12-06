@@ -422,6 +422,12 @@ impl Presses {
             i.map_or(at, |i| stamp / 1000.0 + self.down.swap_remove(i).1)
         }
     }
+
+    /// The keys still down when the take stops at `stamp` (ms on the page's clock), each let go there by its press's
+    /// reading of the clock, as `timed` times a release: its pitch, and where in the song it ends.
+    pub(crate) fn held_until(&mut self, stamp: f64) -> Vec<(u8, f64)> {
+        self.down.drain(..).map(|(pitch, offset)| (pitch, stamp / 1000.0 + offset)).collect()
+    }
 }
 
 /// The guide tone's voices, one for each key down (`T` is what sounds it): a key pressed again starts over, and of
@@ -610,27 +616,39 @@ mod tests {
     }
 
     /// Stop pressed at 1250 ms on the page's clock: the keys are timed as the browser recorder times them, each message
-    /// kept only if it came before Stop, and the take ends at Stop on the clock that times the keys
+    /// kept only if it came before Stop, a key held at Stop let go there by its press's reading of the clock, and the
+    /// take ending at Stop as the clock reads it a tenth of a second later
     #[test]
     fn a_key_let_go_before_stop_keeps_its_length_when_the_page_hears_of_it_after_stop() {
-        // the output's reading: the song 1.0 s ahead of the page's clock
+        // the output's reading: the song 1.0 s ahead of the page's clock (each key's own reading may be late by more)
         let at = |stamp: f64| 1.0 + stamp / 1000.0;
         let stopped = Some(1_250.0);
         let mut keys = Presses::default();
         let mut played = Vec::new();
-        // in the order the page hears them: C4 down at 1000 ms and up at 1200 ms, which a busy page hears of only after
-        // Stop; E4 down at 1100 ms and still held at Stop; G4 down at 1300 ms, after Stop
-        let heard = [(60, 0.8, 1_000.0), (64, 0.8, 1_100.0), (60, 0.0, 1_200.0), (67, 0.8, 1_300.0)];
-        for (pitch, velocity, stamp) in heard {
+        // in the order the page hears them: C4 down at 1000 ms; E4 down at 1100 ms and still held at Stop; A4 down at
+        // 1240 ms, which the clock reads 80 ms late, and held at Stop; C4 up at 1200 ms, which a busy page hears of only
+        // after Stop; G4 down at 1300 ms, after Stop
+        let heard = [
+            (60, 0.8, 1_000.0, 0.0),
+            (64, 0.8, 1_100.0, 0.0),
+            (69, 0.8, 1_240.0, 0.08),
+            (60, 0.0, 1_200.0, 0.0),
+            (67, 0.8, 1_300.0, 0.0),
+        ];
+        for (pitch, velocity, stamp, late) in heard {
             if before_stop(stamp, stopped) {
-                played.push((keys.timed(pitch, velocity, at(stamp), stamp), pitch, velocity));
+                played.push((keys.timed(pitch, velocity, at(stamp) + late, stamp), pitch, velocity));
             }
         }
-        let notes = pair(&played, 0.0, at(1_250.0));
+        // as the take ends: the keys held let go at Stop, and the take's end read again, 60 ms off the first reading
+        played.extend(keys.held_until(1_250.0).into_iter().map(|(pitch, end)| (end, pitch, 0.0)));
+        let notes = pair(&played, 0.0, at(1_250.0) + 0.06);
         let length = |pitch: u8| notes.iter().find(|n| n.pitch == pitch).map(|n| n.end - n.start);
         assert!((length(60).unwrap() - 0.2).abs() < 1e-9, "C4 as long as it was held: {:?}", length(60));
-        assert!((length(64).unwrap() - 0.15).abs() < 1e-9, "E4 ends at Stop: {:?}", length(64));
+        assert!((length(64).unwrap() - 0.15).abs() < 1e-9, "E4 ends at Stop, as long as it was held: {:?}", length(64));
+        assert!((length(69).unwrap() - 0.01).abs() < 1e-9, "A4 too, though the clock read it late: {:?}", length(69));
         assert_eq!(length(67), None, "G4 came after Stop");
+        assert!(keys.held_until(2_000.0).is_empty(), "every key held was let go at Stop");
         assert!(before_stop(5_000.0, None), "a take not stopped keeps every key");
         assert!(before_stop(1_250.0, stopped), "a key at Stop itself is the take's");
     }

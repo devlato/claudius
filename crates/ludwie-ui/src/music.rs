@@ -80,6 +80,19 @@ impl Key {
         MODES[self.mode].0
     }
 
+    /// the mode as a chord symbol shortens it ("min", "dor"), for a bar too narrow for its name
+    pub fn mode_short(&self) -> &'static str {
+        match self.mode_name() {
+            "major" => "maj",
+            "minor" => "min",
+            "dorian" => "dor",
+            "phrygian" => "phr",
+            "lydian" => "lyd",
+            "mixolydian" => "mix",
+            _ => "h-min",
+        }
+    }
+
     pub fn is_minor(&self) -> bool {
         matches!(self.mode_name(), "minor" | "dorian" | "phrygian" | "harmonic_minor")
     }

@@ -43,4 +43,7 @@ extend-exclude = [
     # the plain English skill's linter, vendored as it is: word endings in its patterns ("ment") and a flag its own test
     # misspells on purpose ("--basline")
     ".claude/skills/asd-ste100/scripts/ste-lint.py",
+    # Impeccable's skill, kept as its authors wrote it (.claude/skills/README.md); the checker takes its "PNGs" and
+    # "UDID" for slips
+    ".claude/skills/impeccable/",
 ]
