@@ -37,7 +37,8 @@ struct Original {
     player: Option<crate::audio::Player>,
     /// the recording that plays, or is on its way to (`freesound:629052`)
     playing: Option<String>,
-    /// the recordings of the song whose list shows, by their ids: another song's list stops the original
+    /// the song whose list shows (its title, genre and length) and its recordings, by their ids: another song's list
+    /// stops the original
     list: Vec<String>,
     /// why the last one could not play
     error: Option<String>,
@@ -145,9 +146,14 @@ fn follow(ctx: &egui::Context, cx: &mut Cx) {
         v.original.stop(r);
     }
     v.studio_played = studio;
-    // an original belongs to the song on air: the next song's list stops it
-    let list: Vec<String> =
-        r.on_air().map(|(i, ..)| i.sampled.iter().map(|s| s.found.id.clone()).collect()).unwrap_or_default();
+    // an original belongs to the song on air: the next song's list stops it, even where it samples the same recordings
+    let list: Vec<String> = r
+        .on_air()
+        .map(|(i, ..)| {
+            let song = format!("{} {} {:.3}", i.title, i.genre, i.seconds);
+            std::iter::once(song).chain(i.sampled.iter().map(|s| s.found.id.clone())).collect()
+        })
+        .unwrap_or_default();
     if list != v.original.list {
         v.original.stop(r);
         v.original.list = list;

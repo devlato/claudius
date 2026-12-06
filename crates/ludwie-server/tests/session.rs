@@ -529,6 +529,7 @@ async fn assistants_work_over_mcp() {
         "save",
         "export",
         "publish",
+        "find_sound",
     ] {
         assert!(tools.iter().any(|x| x == t), "{t} missing from {tools:?}");
     }
@@ -557,6 +558,11 @@ async fn assistants_work_over_mcp() {
         assert!(id < 1100, "new_song was never done: {said}");
     }
     assert!(text.contains("techno") && text.contains("verdict"), "{text}");
+
+    // a sound by what it is: the drum voices answer "kick", each with its kind
+    let (_, _, b) = call(&router, call_tool(98, "find_sound", serde_json::json!({"query": "kick"}))).await;
+    let found = sse_json(&b)["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string();
+    assert!(found.lines().next().is_some_and(|l| l.contains("kick") && l.contains("(drum")), "{found}");
 
     // checked for release, it has no artwork, and nobody has said how it was made
     let (_, _, b) = call(&router, call_tool(99, "publish", serde_json::json!({"artist": "Ana Lima"}))).await;
@@ -807,6 +813,96 @@ async fn a_song_goes_out_as_a_project_file_by_command_and_as_a_download() {
     let body = axum::body::to_bytes(res.into_body(), 1 << 28).await.unwrap();
     assert!(ludwie::song::read_project(&body, &name).is_ok(), "the download is the project");
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// An assistant's `export` of the project alone writes it at once and renders nothing: a project file plays nothing
+/// (Bugbot on #480: it waited for a whole render, and failed with it).
+#[tokio::test(flavor = "multi_thread")]
+async fn an_assistants_project_export_renders_nothing() {
+    let app = quiet();
+    let new = Command::NewSong {
+        genre: "techno".into(),
+        seed: Some(5),
+        bpm: None,
+        key: None,
+        loops: false,
+        sampled: None,
+        sample_search: None,
+        complexity: None,
+    };
+    assert!(app.command(new).ok);
+    assert!(app.state().render.is_none(), "a quiet session renders only when asked");
+    let router = http::router(app.clone(), &Options::default());
+    let mcp = |body: serde_json::Value, session: Option<&str>| {
+        let mut r = Request::post("/mcp")
+            .header(header::HOST, "127.0.0.1:7878")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::ACCEPT, "application/json, text/event-stream");
+        if let Some(s) = session {
+            r = r.header("mcp-session-id", s);
+        }
+        r.body(Body::from(body.to_string())).unwrap()
+    };
+    let init = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}});
+    let (_, h, _) = call(&router, mcp(init, None)).await;
+    let session = h.get("mcp-session-id").and_then(|v| v.to_str().ok()).map(String::from);
+    let sid = session.as_deref();
+    call(&router, mcp(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), sid)).await;
+
+    let dir = std::env::temp_dir().join(format!("ludwie-mcp-project-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let args = serde_json::json!({"formats": ["project"], "path": dir.display().to_string()});
+    let req = serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "export", "arguments": args}});
+    let (_, _, b) = call(&router, mcp(req, sid)).await;
+    let r = sse_json(&b);
+    let text = r["result"]["content"][0]["text"].as_str().unwrap_or_default();
+    assert!(r["result"]["isError"] != true && text.contains("wrote the project file"), "{b}");
+    assert!(app.state().render.is_none(), "nothing rendered for a project file");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// An assistant asks the studio to play the song for the person: from a section, from a bar, or to stop, each a request
+/// of its own in the state, which a studio follows once. A section or a bar the song does not have is refused, as is
+/// playing before there is a song, and a refusal asks nothing of the studio.
+#[test]
+fn a_song_is_played_for_the_person_from_a_section_or_a_bar_or_stopped() {
+    let app = quiet();
+    let play = |section: Option<&str>, bar: Option<f64>, stop: bool| Command::Play {
+        section: section.map(String::from),
+        bar,
+        stop,
+    };
+    assert!(!app.command(play(None, None, false)).ok, "no song yet");
+    let new = Command::NewSong {
+        genre: "techno".into(),
+        seed: Some(5),
+        bpm: None,
+        key: None,
+        loops: false,
+        sampled: None,
+        sample_search: None,
+        complexity: None,
+    };
+    assert!(app.command(new).ok);
+    let song = app.state().song.unwrap();
+    let bar = 4.0 * 60.0 / song.bpm;
+    let second = &song.sections[1];
+    let r = app.command(play(Some(&second.name), None, false));
+    assert!(r.ok && r.message.contains(&format!("from {}", second.name)), "{}", r.message);
+    assert!(r.message.contains("no studio follows"), "no studio has asked for the song: {}", r.message);
+    let p = app.state().play_request.unwrap();
+    assert_eq!((p.id, p.stop), (1, false));
+    assert!((p.secs - f64::from(second.start_bar) * bar).abs() < 1e-9, "{} s", p.secs);
+    assert!(app.command(play(None, Some(17.0), false)).ok);
+    assert!((app.state().play_request.unwrap().secs - 16.0 * bar).abs() < 1e-9);
+    assert!(app.command(play(None, None, true)).ok);
+    let p = app.state().play_request.unwrap();
+    assert_eq!((p.id, p.stop), (3, true));
+    let r = app.command(play(Some("nowhere"), None, false));
+    assert!(!r.ok && r.message.contains("no section 'nowhere'"), "{}", r.message);
+    let r = app.command(play(None, Some(10_000.0), false));
+    assert!(!r.ok && r.message.contains("no bar 10000"), "{}", r.message);
+    assert_eq!(app.state().play_request.unwrap().id, 3, "a refusal asks nothing of the studio");
 }
 
 /// a square cover with hard edges, as a PNG

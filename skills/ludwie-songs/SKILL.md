@@ -51,7 +51,8 @@ judges it. You do the work; the person you make music with decides what sounds g
    and `ludwie render` write the folder and print the verdict.
 4. **Change one thing**, from what the person says or from the verdict's "Fix first" list, then listen again. A
    render takes 10 to 60 seconds and a fix usually moves the score a point or less, so changing several things at
-   once hides which one helped and which one hurt.
+   once hides which one helped and which one hurt. With the studio open, `play` with the section you changed lets the
+   person hear it there.
 5. **Undo** a change that made it worse (`undo`; on the command line, go back to the previous folder), and tell the
    person you did. A change the person asked for, or one that serves the brief, can cost a little: under a point with
    no new issue is a matter of taste, so keep it and say what it cost. Undo it when it costs more or raises an issue.
@@ -101,10 +102,11 @@ form([sec("intro", 8, "drums keys"), sec("drop", 16, "*").impact(), sec("break",
   over a section ("beatbox a bar or two: kick, snare, hats"), and `transcribe_drums` with that take writes it into
   the kick, snare (or clap) and hat lanes and mutes the take. A drum loop goes in with `path`. It gets some hits
   wrong, so say what went where and offer to fix steps; `trig()` and `lane()` take it from there.
-- **Played on a phone.** Someone who would rather tap than type can play along on their phone: the studio's phone
-  button shows a QR code that opens drum pads, keys and a turntable with the song's sounds. Their takes arrive as
-  edits, `add_hits` (into the lanes they struck), `add_notes` (a new part) and `add_scratch` (a take, `scratch1` ...),
-  and show in the log; read the song again before you change what they played.
+- **Played on a phone.** Someone who would rather tap than type can play along on their phone: `phone` opens the page
+  (or the studio's phone button does), and the studio shows a QR code that opens drum pads, keys and a turntable with
+  the song's sounds. Their takes arrive as edits, `add_hits` (into the lanes they struck), `add_notes` (a new part)
+  and `add_scratch` (a take, `scratch1` ...), and show in the log; read the song again before you change what they
+  played.
 - An error names the line and what it accepts (`unknown sound 'bdd' (drums: bd kick ...)`). Fix that and run again;
   don't guess around it.
 - **Exact notes.** For a melody, a bass line or chords you write out, or that the person dictates, use `add_notes`. It
@@ -117,9 +119,11 @@ form([sec("intro", 8, "drums keys"), sec("drop", 16, "*").impact(), sec("break",
   `vary_track` keeps a take's rhythm and changes its details, or with `take` writes another.
 - **Another sound.** When the person dislikes a sound ("this bass is weak"), `swap_sound` with the track puts it on
   the next sound that fits, its genre's own first and never one another part plays, and lists what else it could
-  play, so the next try can name one (`to`). Without a track it swaps the whole song, every part's sound and the
-  drums' kit (`only: "drums"` or `"parts"` for just those); the notes, patterns and mix stay. A bass a bass-heavy
-  genre stacked (a rack: a sub under it, grit over it) swaps the sound it is heard by and keeps the rest of its rack.
+  play, so the next try can name one (`to`); when the person names what they want ("a warmer pad", "an 808"),
+  `find_sound` with their words gives the sounds that answer it. Without a track it swaps the whole song, every part's
+  sound and the drums' kit (`only: "drums"` or `"parts"` for just those); the notes, patterns and mix stay. A bass a
+  bass-heavy genre stacked (a rack: a sub under it, grit over it) swaps the sound it is heard by and keeps the rest of
+  its rack.
 
 ## Reading the verdict
 

@@ -129,12 +129,17 @@ those paths to it):
 gives them WebSockets), `tests/relay.spec.mjs` tests them, and `tests/demo-phone.spec.mjs` plays from a phone-sized
 page along with the demo through one.
 
-It caches both at the edge (searches for a day, audio for a year) and passes on nothing about the visitor.
-It searches Openverse as the site's registered application when the Worker has its id and secret
-(`wrangler secret put OPENVERSE_CLIENT_ID`, then `OPENVERSE_CLIENT_SECRET`): a token it asks for and keeps until shortly
-before it expires, so the site's searches have a rate of their own rather than the small one anonymous searches share
-behind the edge, which answered "too many requests" and left the radio without samples. Without them it searches
-anonymously, as a copy of the site does. `wrangler deploy` publishes it with the assets. `tests/serve.mjs` runs it too, asking Openverse and the libraries
+It caches both at the edge (searches for a day, audio for a year) and passes on nothing about the visitor. What each
+search found it also keeps in a store of its own (the `KEPT` Workers KV namespace in `wrangler.toml`), under the
+search's words, for 90 days: a search kept for less than 14 days (a day, when it found nothing) is answered from there
+without asking Openverse, and when Openverse is busy, or a visitor has asked too often, a search kept however long ago
+is answered from there rather than with no recordings (`x-kept` says so). It searches Openverse as the site's registered
+application when the Worker has its id and secret (`wrangler secret put OPENVERSE_CLIENT_ID`, then
+`OPENVERSE_CLIENT_SECRET`): a token it asks for and keeps until shortly before it expires, so the site's searches have a
+rate of their own rather than the small one anonymous searches share behind the edge, which answered "too many
+requests" and left the radio without samples. Openverse grants that rate only once the email address the application
+was registered with is verified, by the link in the email Openverse sends it; until then the application searches at
+the anonymous rate. Without the id and secret it searches anonymously, as a copy of the site does. `wrangler deploy` publishes it with the assets. `tests/serve.mjs` runs it too, asking Openverse and the libraries
 live, and `tests/worker.spec.mjs` tests it with them stood in for. A test in `ludwie-ui` checks that every search a
 genre digs with is words the Worker takes.
 
