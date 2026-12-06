@@ -45,7 +45,7 @@ jobs:
         with:
           targets: x86_64-apple-darwin
           cache-key: packages-macos
-      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: trunk@0.21.14
       # trunk fetches wasm-opt while it builds the page's three programs at once, and on macOS wasm-opt's library is a
@@ -167,7 +167,7 @@ jobs:
       - uses: ./.github/actions/rust
         with:
           cache-key: packages-windows
-      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: trunk@0.21.14
       - run: cargo xtask web
@@ -225,7 +225,7 @@ jobs:
       - uses: ./.github/actions/rust
         with:
           cache-key: packages-linux
-      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: trunk@0.21.14
       - run: cargo xtask web
