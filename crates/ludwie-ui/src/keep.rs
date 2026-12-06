@@ -43,9 +43,12 @@ pub fn deliver(d: Delivery) -> Result<Option<String>, String> {
                     let project = ext.is_some_and(|e| e.eq_ignore_ascii_case(ludwie_api::PROJECT_EXTENSION));
                     if done.is_ok() && project {
                         ludwie_macos::hide_extension(&path);
-                        if let Some(cover) = ludwie::publish::project_cover(std::io::Cursor::new(&bytes)) {
-                            ludwie_macos::set_icon(&path, &cover);
-                        }
+                        // a project saved without a cover over one that had a cover shows ludwie's icon again: a
+                        // write keeps the file's resource fork, where the old sleeve is
+                        match ludwie::publish::project_cover(std::io::Cursor::new(&bytes)) {
+                            Some(cover) => ludwie_macos::set_icon(&path, &cover),
+                            None => ludwie_macos::clear_icon(&path),
+                        };
                     }
                 }
                 SAVED.lock().unwrap_or_else(|e| e.into_inner()).push(done);

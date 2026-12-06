@@ -136,6 +136,18 @@ fn make_writes_a_song_folder() {
     assert!(held.contains_key("blueprint.json") && held.contains_key("song.rhai"), "{:?}", held.keys());
     assert_eq!(bp.genre, "techno");
     std::fs::remove_dir_all(&packed).ok();
+
+    // beside an audio format, the project goes into the --out folder with it, as --out is the folder for several
+    let both = temp_dir("export-both");
+    ludwie().arg("export").arg(&dir).args(["-f", "project,mp3", "--out"]).arg(&both).assert().success();
+    let mut kinds: Vec<String> = std::fs::read_dir(&both)
+        .unwrap()
+        .flatten()
+        .filter_map(|e| e.path().extension().map(|x| x.to_string_lossy().into_owned()))
+        .collect();
+    kinds.sort();
+    assert_eq!(kinds, ["ludwie", "mp3"], "the project and the MP3, both in --out");
+    std::fs::remove_dir_all(&both).ok();
     std::fs::remove_dir_all(&out).ok();
 }
 

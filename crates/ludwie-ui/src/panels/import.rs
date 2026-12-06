@@ -5,6 +5,7 @@
 //! chops, a stab), and where it plays and how often are plain choices. The Sample window shows the phrases offered,
 //! to hear and tick. Trimming a take is a window of its own (`Trim`), opened from its track's menu.
 
+use crate::widgets::Fits;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -347,6 +348,13 @@ impl Import {
     /// closed the window, so its search's first find is not taken up when it comes
     fn forget_sampled(&mut self) {
         (self.take_first, self.use_nth) = (false, None);
+    }
+
+    /// A frame with the window closed, however it closed (its close button, Cancel, or its flag set by anything else, as
+    /// the toolbar's + did before it became Add): what + Track's Sampled asked for is no longer wanted, so the next
+    /// search's first find is not taken up (Bugbot, on #478).
+    fn while_closed(&mut self) {
+        self.forget_sampled();
     }
 
     /// the first recording a search offered, taken up once it is listed, when + Track's Sampled asked for one
@@ -767,9 +775,16 @@ fn snapped(lines: &[f64], secs: f64, a: f64, b: f64, free: bool) -> (f64, f64) {
     let bar = bars.windows(2).find(|w| w[1] > lo).map_or(2.0, |w| w[1] - w[0]);
     let points = if hi - lo >= 0.75 * bar { bars } else { grid(lines, secs, true) };
     let near = |t: f64| points.iter().copied().min_by(|x, y| (x - t).abs().total_cmp(&(y - t).abs())).unwrap_or(t);
-    let (from, mut to) = (near(lo).max(0.0), near(hi).min(secs));
+    // both ends within the recording: a line past its end would put the start after the end
+    let (mut from, mut to) = (near(lo).clamp(0.0, secs), near(hi).clamp(0.0, secs));
     if to <= from + 1e-6 {
-        to = points.iter().copied().find(|&p| p > from + 1e-6).unwrap_or(secs).min(secs);
+        match points.iter().copied().find(|&p| p > from + 1e-6 && p <= secs) {
+            Some(p) => to = p,
+            None => {
+                to = secs;
+                from = points.iter().copied().rev().find(|&p| p < secs - 1e-6).unwrap_or(0.0).max(0.0);
+            }
+        }
     }
     (from, to)
 }
@@ -1096,8 +1111,13 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     if cx.view.import.player.as_ref().is_some_and(|p| p.is_playing() || p.is_loading()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
     }
+    // closed, however it closed, what + Track's Sampled asked for goes with it
+    if !cx.view.import.open {
+        cx.view.import.while_closed();
+        return;
+    }
     // its phrases or pieces being chosen take the window's place (`pieces`): one window, its steps one after another
-    if !cx.view.import.open || cx.view.import.sampling {
+    if cx.view.import.sampling {
         return;
     }
     let demo = cx.server.is_none();
@@ -1117,13 +1137,12 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     let mut cancel = false;
     let mut listen = None;
     egui::Window::new("Add a recording")
-        .id(egui::Id::unique("add-a-recording"))
+        .fits(ctx, egui::Id::unique("add-a-recording"))
         .open(&mut open)
         .resizable(false)
         .collapsible(false)
         .pivot(Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 70.0))
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
             crate::widgets::fit(ui, |ui| {
                 ui.set_width(WIDTH);
@@ -1566,13 +1585,12 @@ pub fn pieces(ctx: &egui::Context, cx: &mut Cx) {
     let title = offered.as_ref().map_or_else(|| capital(what), |p| format!("{} · {what}", p.recording));
     // in the Add a recording window's place, as its next step: back goes to the ways it could go in
     egui::Window::new(title)
-        .id(egui::Id::unique("add-a-recording"))
+        .fits(ctx, egui::Id::unique("add-a-recording"))
         .open(&mut open)
         .resizable(false)
         .collapsible(false)
         .pivot(Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 70.0))
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
             crate::widgets::fit(ui, |ui| {
                 ui.set_width(WIDTH);
@@ -2100,6 +2118,23 @@ mod tests {
         assert_eq!(im.offer_heard.as_ref().map(|h| &h.name), Some(&file.name), "and the Sample window's timeline");
     }
 
+    /// Closed by any way but its own buttons (its flag alone, as the toolbar's + closed it before it became Add) while +
+    /// Track's Sampled waited for a find, the window forgets it: opened again, its search's first find is the person's
+    /// to choose (Bugbot, on #478).
+    #[test]
+    fn a_sampled_track_closed_by_any_way_takes_nothing_up_when_the_window_opens_again() {
+        let hit = |id: &str| LibraryHit { id: id.into(), title: id.into(), ..LibraryHit::default() };
+        let mut im = Import::default();
+        im.sample_for("funk drum break", "pieces");
+        // closed by its flag alone, as no button of the window's ran
+        im.open = false;
+        im.while_closed();
+        im.open = true;
+        im.hits = Some(Ok(vec![hit("freesound:1")]));
+        im.took_first();
+        assert_eq!(im.use_nth, None, "nothing taken up after the window closed");
+    }
+
     #[test]
     fn a_sampled_track_takes_up_the_first_recording_its_search_offers_once_and_goes_in_as_asked() {
         let hit = |id: &str| LibraryHit { id: id.into(), title: id.into(), ..LibraryHit::default() };
@@ -2159,6 +2194,13 @@ mod tests {
         // before the first bar and after the last, bars as long as those
         assert_eq!(snapped(&lines, l.secs, 0.2, 2.8, false), (1.0, 3.0));
         assert_eq!(snapped(&lines, l.secs, 30.1, 33.9, false), (31.0, 33.0));
+        // at the recording's end: a span within it and the right way round, however near the end it starts
+        for (a, b) in
+            [(l.secs - 0.1, l.secs), (l.secs, l.secs), (l.secs - 1.6, l.secs + 3.0), (l.secs - 0.2, l.secs - 1.9)]
+        {
+            let (from, to) = snapped(&lines, l.secs, a, b, false);
+            assert!(0.0 <= from && from < to && to <= l.secs, "{a}-{b}: {from}-{to}");
+        }
         // with Alt held, as dragged: a tenth of a second at least
         assert_eq!(snapped(&lines, l.secs, 7.13, 7.71, true), (7.13, 7.71));
         let (from, to) = snapped(&lines, l.secs, 7.13, 7.15, true);

@@ -778,13 +778,46 @@ const TITLE_BAR: f32 = 40.0;
 /// a scroll area of its own as tall as the studio's window leaves room for (`fit_height`). What does not fit scrolls
 /// within it, its scroll bar beside it rather than over its right edge, so that in a small window its title, its close
 /// button and its buttons stay in reach, as a dialog's do (`Dialog::show`). egui keeps a window within the studio's, so
-/// a tall one moves up to fit. Called first in the window's `show`, the window given `default_height(f32::INFINITY)`:
-/// egui offers a window's contents no more height than its default (420 points) or what they took the frame before, so
-/// that a scroll area in it would never grow past 420.
+/// a tall one moves up to fit. Called first in the window's `show`, the window made with `Fits::fits`: egui offers a
+/// window's contents no more height than the window has, so its height follows what it holds.
 pub fn fit<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let tall = fit_height(ui);
     ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-    egui::ScrollArea::vertical().id_salt("fit").max_height(tall).auto_shrink([true, true]).show(ui, add).inner
+    let out = egui::ScrollArea::vertical().id_salt("fit").max_height(tall).auto_shrink([true, true]).show(ui, add);
+    // what it held and how much of it showed, for the window's height the next frame (`Fits`)
+    let held = (out.content_size.y, out.inner_rect.height());
+    ui.ctx().data_mut(|d| d.insert_temp(ui.layer_id().id.with("fit"), held));
+    out.inner
+}
+
+/// A window of the studio that sizes itself to what it holds (`fit`).
+pub trait Fits {
+    /// The window under `id`, as tall as what it held the frame before and the title bar and margins round it, at most
+    /// what the studio's window leaves room for (`FIT_MARGIN` above and below). egui keeps a window's height from when
+    /// it was shown before (across sessions too, and from an earlier ludwie) and lets it only grow from what its
+    /// contents took in it, so a window kept small would stay small and scroll what it holds inside that: its height is
+    /// set each frame instead. The first frame, before anything is measured, egui offers it all the studio's height.
+    fn fits(self, ctx: &egui::Context, id: egui::Id) -> Self;
+}
+
+impl Fits for egui::Window<'_> {
+    fn fits(self, ctx: &egui::Context, id: egui::Id) -> Self {
+        let window = self.id(id);
+        match fitted_height(ctx, id) {
+            Some(h) => window.min_height(h).max_height(h),
+            None => window.default_height(f32::INFINITY),
+        }
+    }
+}
+
+/// How tall window `id` should be, whole: its contents' height the frame before (`fit`) and what the window round
+/// them took then (its outer height less what showed of them), at most the studio's window less `FIT_MARGIN` above and
+/// below; none before the window has been shown.
+fn fitted_height(ctx: &egui::Context, id: egui::Id) -> Option<f32> {
+    let (content, shown): (f32, f32) = ctx.data(|d| d.get_temp(id.with("fit")))?;
+    let outer = ctx.memory(|m| m.area_rect(id))?.height();
+    let room = (ctx.content_rect().height() - 2.0 * FIT_MARGIN).max(120.0);
+    Some((content + (outer - shown)).min(room).round())
 }
 
 /// how tall what a window holds may be (`fit`), in points: the studio's window less `FIT_MARGIN` above and below, the
@@ -1395,6 +1428,48 @@ mod tests {
             ends.push(end);
         }
         assert!(ends[1] > ends[0] + 20.0 && (ends[2] - ends[0]).abs() < 0.5, "they wrapped and came back: {ends:?}");
+    }
+
+    #[test]
+    fn a_window_that_fits_grows_to_what_it_holds_whatever_height_egui_kept_for_it() {
+        // a studio window 1000 points tall; what the window holds 700 points tall. Shown first as an earlier ludwie
+        // showed it (egui's default height, which egui then keeps), then as `fits` makes it.
+        let input = || egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(800.0, 1000.0))),
+            ..Default::default()
+        };
+        let frames = |ctx: &egui::Context, fits: bool, n: usize| {
+            let mut outer = Rect::NOTHING;
+            for _ in 0..n {
+                let mut out = ctx.run_ui(input(), |ui| {
+                    let ctx = ui.ctx().clone();
+                    let id = egui::Id::unique("fits");
+                    let w = egui::Window::new("held").resizable(false).collapsible(false);
+                    let w = if fits { w.fits(&ctx, id) } else { w.id(id) };
+                    if let Some(r) = w.show(&ctx, |ui| {
+                        fit(ui, |ui| {
+                            ui.set_width(300.0);
+                            ui.allocate_space(vec2(300.0, 700.0));
+                        })
+                    }) {
+                        outer = r.response.rect;
+                    }
+                });
+                out.textures_delta.clear();
+            }
+            outer
+        };
+        // the height an earlier ludwie left: kept, and what the window holds scrolls inside it
+        let ctx = egui::Context::default();
+        let kept = frames(&ctx, false, 4).height();
+        assert!(kept < 600.0, "egui keeps its default height: {kept}");
+        // the same window made with `fits`: as tall as what it holds, its title bar and margins round it
+        let grown = frames(&ctx, true, 4).height();
+        assert!(grown > 700.0 && grown <= 1000.0 - 2.0 * FIT_MARGIN, "it grows to what it holds: {grown}");
+        // and what it holds is all of it in sight, nothing left to scroll
+        let (content, shown): (f32, f32) =
+            ctx.data(|d| d.get_temp(egui::Id::unique("fits").with("fit"))).expect("what it held, measured");
+        assert!((content - shown).abs() < 1.0, "{content} held, {shown} in sight");
     }
 
     #[test]

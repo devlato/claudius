@@ -264,6 +264,7 @@ impl App {
                 self.commit_song(Some(bp), msg)
             }
             Command::RequestTake { from, role, name, note } => self.request_take(from, role, name, note),
+            Command::Play { section, bar, stop } => self.play(section, bar, stop),
             Command::RequestPitchCheck { low, high, note } => self.request_pitch_check(low, high, note),
             Command::CancelPitchCheck { id } => match self.try_update(|s| match &mut s.pitch_check {
                 Some((_, c)) if c.id == id && c.status == TakeStatus::Waiting => {
@@ -326,10 +327,15 @@ impl App {
             Command::Load { path } => self.load(Path::new(&path)),
             Command::Recover { keep } => self.recover(keep),
             Command::DropCopy {} => {
+                // taken away while the copy is held, as keep_copy writes it; and the song as it is now marked as
+                // needing no copy, so that the timer's next copy does not bring the changes let go of back (a change
+                // after this one is copied again)
                 if let Some(copy) = self.copy.get() {
+                    let _held = copy.hold();
                     copy.clear();
+                    let mut s = self.lock();
+                    s.recovered = Some(s.song_version);
                 }
-                self.lock().recovered = None;
                 ok("the song's copy against a crash is taken away: its changes were let go of", self.version())
             }
             Command::OpenText { name, text } => self.open_text(&name, &text, None),
@@ -606,6 +612,43 @@ impl App {
         }
     }
 
+    /// The studio plays the song for the person from section `section` or bar `bar` (from 1), else from the start, or
+    /// stops it: a request the studio follows once (`State.play_request`), and says so when no studio follows.
+    fn play(self: &Arc<Self>, section: Option<String>, bar: Option<f64>, stop: bool) -> Reply {
+        let v = self.version();
+        let Some(song) = self.lock().view.clone() else { return no("no song yet: make one first", v) };
+        let bar_secs = 4.0 * 60.0 / song.bpm.max(1.0);
+        let bars = song.sections.iter().map(|s| s.start_bar + s.bars).max().unwrap_or(0);
+        let (secs, from) = match (section, bar) {
+            _ if stop => (0.0, String::new()),
+            (Some(name), _) => match song.sections.iter().find(|s| s.name == name) {
+                Some(s) => (f64::from(s.start_bar) * bar_secs, format!("from {name}")),
+                None => {
+                    let names: Vec<&str> = song.sections.iter().map(|s| s.name.as_str()).collect();
+                    return no(format!("no section '{name}' (the song has {})", names.join(", ")), v);
+                }
+            },
+            (None, Some(b)) if (1.0..f64::from(bars) + 1.0).contains(&b) => {
+                ((b - 1.0) * bar_secs, format!("from bar {b}"))
+            }
+            (None, Some(b)) => return no(format!("no bar {b}: the song has bars 1 to {bars}"), v),
+            (None, None) => (0.0, "from the start".to_string()),
+        };
+        self.update(|s| {
+            s.plays += 1;
+            s.played = Some(ludwie_api::PlayRequest { id: s.plays, secs, stop });
+        });
+        let said = match stop {
+            true => "the studio stops playing".to_string(),
+            false => format!("the studio plays the song {from} ({}:{:02})", secs as u64 / 60, secs as u64 % 60),
+        };
+        let unheard = match self.studio() {
+            Some(_) => "",
+            None => "; no studio follows this ludwie now, so nothing plays until one opens",
+        };
+        ok(format!("{said}{unheard}"), self.version())
+    }
+
     /// asks the person for a take of section `from`: the studio opens its Record window for it
     fn request_take(self: &Arc<Self>, from: String, role: Option<String>, name: Option<String>, note: String) -> Reply {
         let v = self.version();
@@ -880,15 +923,23 @@ impl App {
             m if m < 120 => format!("{m} minutes before"),
             m => format!("{} hours before", m / 60),
         };
+        // the offer answered, whatever comes of it: its lock let go once its copy is dealt with
+        let let_go = || *self.offered.lock().unwrap_or_else(|e| e.into_inner()) = None;
         if !keep {
             super::recover::discard(&copy);
+            let_go();
             self.update(|s| s.recovery = None);
             return ok(format!("threw away the copy of “{}” kept {when}", offer.title), self.version());
         }
         let Some((bp, log)) = super::recover::song(&copy) else {
+            // a copy that does not read is offered no more
+            super::recover::discard(&copy);
+            let_go();
             self.update(|s| s.recovery = None);
             return no(format!("the copy of “{}” does not read any more", offer.title), v);
         };
+        // the offer goes in the same version as the song it brings back, so that no state has both
+        self.lock().recovery = None;
         let r = self.reopen(bp, &log, format!("recovered “{}” as it was {when} ludwie stopped", offer.title));
         // the project it belonged to, if its folder is still there, with the changes the copy holds not saved
         let folder = offer.folder.map(PathBuf::from).filter(|d| d.is_dir());
@@ -902,6 +953,7 @@ impl App {
         if self.keep_copy() {
             super::recover::discard(&copy);
         }
+        let_go();
         r
     }
 
@@ -1150,7 +1202,10 @@ impl App {
                 return ok(format!("{}; its folder stays at {}: {e}", r.message, from.display()), r.version);
             }
             self.update(|s| {
+                // the folder moved, but the song in it is not saved until the save below writes it there
+                let saved = s.saved;
                 super::release::moved(s, to.clone());
+                s.saved = saved;
                 if s.job {
                     s.moved_folders.push((from.clone(), to.clone()));
                 }

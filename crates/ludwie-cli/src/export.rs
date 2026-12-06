@@ -97,7 +97,8 @@ pub fn run(r: Request) -> Result<()> {
     let (projects, formats): (Vec<&String>, Vec<&String>) =
         r.formats.iter().partition(|f| f.trim().eq_ignore_ascii_case("project"));
     if !projects.is_empty() {
-        project(&path, r.out.as_deref().filter(|_| formats.is_empty()))?;
+        // beside audio formats, --out names a folder for all of them; a file name there is the audio file's own
+        project(&path, r.out.as_deref().filter(|o| formats.is_empty() || o.is_dir()))?;
         if formats.is_empty() {
             return Ok(());
         }

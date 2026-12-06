@@ -2,6 +2,7 @@
 //! (`ludwie_intent::catalogue`), done as the palette does it (`palette::act`), and the keys that move about the
 //! studio, its arrangement and its windows; and the window that lists them all (`?`, or the help menu).
 
+use crate::widgets::Fits;
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, RichText};
 use ludwie_intent::catalogue::{ENTRIES, Entry};
 
@@ -90,14 +91,13 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     let mac = ctx.os() == egui::os::OperatingSystem::Mac;
     let mut open = true;
     egui::Window::new("Keyboard shortcuts")
-        .id(egui::Id::unique("keys"))
+        .fits(ctx, egui::Id::unique("keys"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(820.0)
         .pivot(egui::Align2::CENTER_CENTER)
         .default_pos(ctx.content_rect().center())
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| {
             crate::widgets::fit(ui, |ui| {
                 let palette = shown("Cmd+K or Cmd+P", mac);

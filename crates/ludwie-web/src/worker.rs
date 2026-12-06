@@ -506,9 +506,58 @@ fn widen(engine: &Shared) {
     let mut e = engine.borrow_mut();
     if e.rendered && !e.held && !e.widened {
         e.widened = true;
-        let scope = e.scope.clone();
-        wasm_bindgen_futures::spawn_local(async move { more(&scope).await });
+        let (scope, later) = (e.scope.clone(), engine.clone());
+        wasm_bindgen_futures::spawn_local(async move {
+            let packs = more(&scope).await;
+            ahead(&later, &packs).await;
+        });
     }
+}
+
+/// how many of the fuller packs' files are fetched at once, beside a song's own
+const AHEAD_AT_ONCE: usize = 4;
+
+/// The fuller packs' files (`packs`, whose indexes `more` handed over), fetched in the time the songs leave, a few at a
+/// time and only while no render waits for files of its own, so that whichever instrument a later song draws its files
+/// are already in the browser's cache and come at once: the library arrives from the first song on, not one song's
+/// instruments at a time. They are not decoded here, which would hold every sample of the library in memory; a song
+/// decodes those it plays. The page is told how much of it is here (`{"library": {"instruments", "ready_mb",
+/// "of_mb"}}`). The page's hold on the fuller packs (mobile data) holds these back too.
+async fn ahead(engine: &Shared, packs: &[String]) {
+    let scope = engine.borrow().scope.clone();
+    let files: Vec<(String, u64)> = ludwie_packs::installed()
+        .iter()
+        .filter(|p| packs.contains(&p.name))
+        .flat_map(|p| p.files.iter().filter(|f| !f.url.is_empty()).map(|f| (f.url.clone(), f.size)))
+        .collect();
+    let of: u64 = files.iter().map(|(_, size)| size).sum();
+    let mut ready = 0u64;
+    for chunk in files.chunks(AHEAD_AT_ONCE) {
+        while {
+            let e = engine.borrow();
+            e.fetching || e.held
+        } {
+            pause(&scope, 500).await;
+        }
+        let pending: Vec<_> = chunk.iter().map(|(url, size)| (scope.fetch_with_str(url), url, *size)).collect();
+        for (fetch, url, size) in pending {
+            match body(fetch, url).await {
+                Ok(_) => ready += size,
+                Err(why) => web_sys::console::warn_1(&format!("ludwie engine: not fetched ahead: {why}").into()),
+            }
+        }
+        let mb = |bytes: u64| (bytes as f64 / 1_048_576.0 * 10.0).round() / 10.0;
+        let library = serde_json::json!({ "instruments": instruments(), "ready_mb": mb(ready), "of_mb": mb(of) });
+        post(&scope, &serde_json::json!({ "library": library }), None);
+    }
+}
+
+/// a promise kept after `ms` milliseconds
+async fn pause(scope: &DedicatedWorkerGlobalScope, ms: i32) {
+    let wait = js_sys::Promise::new(&mut |done, _| {
+        let _ = scope.set_timeout_with_callback_and_timeout_and_arguments_0(&done, ms);
+    });
+    let _ = wasm_bindgen_futures::JsFuture::from(wait).await;
 }
 
 /// how many instruments the packs handed to the engine hold
@@ -520,12 +569,14 @@ fn instruments() -> usize {
 /// the site may pass on, fetched one after another once a song has rendered and handed over in place of the smaller
 /// pack of its name, so that each song after draws on more instruments than the first; their files come as a song
 /// plays them, as the others' do. After each, the page is told how many instruments the engine has
-/// (`{"library": {"instruments"}}`), and once all are in, its sounds again (`{"sounds"}`).
-async fn more(scope: &DedicatedWorkerGlobalScope) {
-    let Ok(list) = fetched(scope, "packs-more/index.json").await else { return };
+/// (`{"library": {"instruments"}}`), and once all are in, its sounds again (`{"sounds"}`). The packs handed over, by
+/// name.
+async fn more(scope: &DedicatedWorkerGlobalScope) -> Vec<String> {
+    let Ok(list) = fetched(scope, "packs-more/index.json").await else { return Vec::new() };
     let v: serde_json::Value = serde_json::from_slice(&list).unwrap_or_default();
     let names: Vec<String> =
         v["packs"].as_array().into_iter().flatten().filter_map(|p| p.as_str()).map(String::from).collect();
+    let mut handed = Vec::new();
     for name in names {
         let url = format!("packs-more/{name}/index.json");
         let index = fetched(scope, &url)
@@ -535,11 +586,13 @@ async fn more(scope: &DedicatedWorkerGlobalScope) {
             Ok(ix) => {
                 ludwie_packs::provide(ix);
                 post(scope, &serde_json::json!({ "library": { "instruments": instruments() } }), None);
+                handed.push(name);
             }
             Err(why) => web_sys::console::warn_1(&format!("ludwie engine: no more of {name}: {why}").into()),
         }
     }
     post(scope, &serde_json::json!({ "sounds": Host::sounds() }), None);
+    handed
 }
 
 /// What worker `i` of the crew posted (`data`; null when it failed): a track it made is kept for the render, and once
