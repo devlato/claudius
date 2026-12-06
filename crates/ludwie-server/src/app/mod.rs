@@ -807,6 +807,7 @@ mod tests {
             samples: false,
             gather: false,
             songs: Some(songs.clone()),
+            render: Default::default(),
         };
         let new_song = Command::NewSong {
             genre: "house".into(),
@@ -862,6 +863,7 @@ mod tests {
             samples: false,
             gather: false,
             songs: Some(songs.clone()),
+            render: Default::default(),
         };
         let app = App::new(settings());
         app.start_recovery();

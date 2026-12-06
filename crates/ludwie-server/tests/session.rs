@@ -1334,6 +1334,7 @@ async fn a_rename_whose_save_fails_leaves_the_song_unsaved() {
         samples: false,
         gather: false,
         songs: Some(songs.clone()),
+        render: Default::default(),
     });
     let new = Command::NewSong {
         genre: "house".into(),
