@@ -491,6 +491,7 @@ mod tests {
             samples: false,
             gather: false,
             songs: None,
+            render: Default::default(),
         };
         App::new(s)
     }

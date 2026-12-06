@@ -1,7 +1,7 @@
 {
   "name": "ludwie",
   "displayName": "ludwie",
-  "version": "0.17.0",
+  "version": "0.18.1",
   "description": "Make songs with Claude: ludwie's tools, which write, arrange, mix and judge a song in the studio you have open, and the skills that teach the craft.",
   "author": { "name": "The ludwie authors", "url": "https://github.com/devlato/claudius" },
   "homepage": "https://ludwie.com",

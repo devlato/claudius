@@ -1,10 +1,7 @@
 # ludwie
 
-> ludwie is a free music producer for macOS and Linux, with Windows in preview. It writes whole songs from real
-> sounds, the way a producer does in a DAW: it picks sounds, writes drums, bass, chords and melodies with music
-> theory, arranges them with builds and drops, mixes and masters them, listens to the result with a critic, and
-> changes what it does not like. Every layer stays editable. It also remakes a song you love in another genre, and
-> it works with an assistant such as Claude, ChatGPT or Cursor through its MCP tools. Version {{version}}.
+> ludwie is a music producer of your own. It writes the beat, the bass, the chords and the melody with you, samples and remakes the songs you love, and mixes and masters every track. It works the same whether you're at the controls or your AI agent is. It is free, for macOS and Linux, with Windows in preview, and it runs in the browser too. AI
+> assistants such as Claude, ChatGPT and Cursor use it through its MCP tools. Version {{version}}.
 
 Every sound is real audio: synthesized in code, or recorded (a grand piano, a Rhodes, string sections, TR-808 and
 TR-909 drum machines, Apple Loops, your own files). ludwie does not generate audio with a neural network, and it plays

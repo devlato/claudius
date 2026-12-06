@@ -13,7 +13,7 @@ pub mod skills;
 use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
 
-pub use app::{App, Settings};
+pub use app::{App, Render, Settings};
 pub use http::Options;
 pub use ludwie_api::DEFAULT_PORT;
 

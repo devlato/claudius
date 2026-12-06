@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/ludwie", "crates/earshot", "crates/ludwie-api", "crates/ludwie-decode", "crates/ludwie-encode", "crates/ludwie-ui", "crates/ludwie-packs", "crates/ludwie-server", "crates/ludwie-session", "crates/ludwie-web", "crates/ludwie-cli", "crates/ludwie-macos", "crates/ludwie-intent", "crates/ludwie-tune", "crates/whistle", "xtask"]
 
 [workspace.package]
-version = "0.17.0"
+version = "0.18.1"
 edition = "2024"
 license = "MIT"
 authors = ["The ludwie authors"]

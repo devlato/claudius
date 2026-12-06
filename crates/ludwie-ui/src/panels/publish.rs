@@ -210,8 +210,7 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
         );
         ui.add_space(12.0);
         let mut send = false;
-        let height = (ctx.content_rect().height() - 220.0).max(240.0);
-        egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show(ui, |ui| {
+        widgets::dialog_body(ui, "publish_body", false, |ui| {
             ui.horizontal_top(|ui| {
                 artwork(ui, p, release, hovering);
                 ui.add_space(16.0);
