@@ -219,6 +219,7 @@ test.describe("the samples Worker", () => {
         for (const q of ["registered%20one", "registered%20two"]) {
           const r = await get(`/studio/samples/search?q=${q}`, undefined, env);
           expect(r.status).toBe(200);
+          expect(r.headers.get("x-library-auth")).toBe("registered");
         }
       },
     );
@@ -229,15 +230,130 @@ test.describe("the samples Worker", () => {
     for (const s of searches) expect(s.headers.get("authorization")).toBe("Bearer tok-1");
   });
 
-  test("says the library is busy when Openverse limits it", async () => {
+  test("searches anonymously when Openverse refuses the token, says so, logs why, and asks again only later", async () => {
+    // another application than the test above's, whose token this isolate holds
+    const env = { OPENVERSE_CLIENT_ID: "refused-id", OPENVERSE_CLIENT_SECRET: "the-secret" };
+    const logged = [];
+    const error = console.error;
+    console.error = (line) => logged.push(String(line));
+    try {
+      const asked = await upstream(
+        (url) =>
+          url.endsWith("/auth_tokens/token/") ? new Response("unverified", { status: 401 }) : Response.json({ results: [FOUND] }),
+        async () => {
+          for (const q of ["refused%20one", "refused%20two"]) {
+            const r = await get(`/studio/samples/search?q=${q}`, undefined, env);
+            expect(r.status).toBe(200);
+            expect(r.headers.get("x-library-auth")).toBe("anonymous");
+          }
+        },
+      );
+      const tokens = asked.filter((a) => a.url.endsWith("/auth_tokens/token/"));
+      expect(tokens, "asked once, not again for each search").toHaveLength(1);
+      for (const s of asked.filter((a) => a.url.startsWith("https://api.openverse.org/v1/audio/"))) {
+        expect(s.headers.get("authorization")).toBeNull();
+      }
+      expect(logged).toContain("openverse gave no token: its token endpoint answered 401");
+    } finally {
+      console.error = error;
+    }
+  });
+
+  test("says the library is busy when Openverse limits it, and which of its quotas the search used", async () => {
+    const limited = { "x-ratelimit-limit-anon_burst": "100/min", "x-ratelimit-available-anon_burst": "0" };
     await upstream(
-      () => new Response("slow down", { status: 429 }),
+      () => new Response("slow down", { status: 429, headers: limited }),
       async () => {
         const r = await get("/studio/samples/search?q=vinyl%20crackle");
         expect(r.status).toBe(503);
         expect(r.headers.get("retry-after")).toBe("60");
+        expect(r.headers.get("x-library-auth")).toBe("anonymous");
+        expect(r.headers.get("x-ratelimit-available-anon_burst")).toBe("0");
+        expect(r.headers.get("x-ratelimit-limit-anon_burst")).toBe("100/min");
       },
     );
+  });
+
+  /** a store as Workers KV keeps one, in memory, with what it holds already (`entries`, each kept as JSON) */
+  const store = (entries = {}) => {
+    const kept = new Map(Object.entries(entries).map(([k, v]) => [k, JSON.stringify(v)]));
+    return {
+      kept,
+      get: async (k, type) => (kept.has(k) ? (type === "json" ? JSON.parse(kept.get(k)) : kept.get(k)) : null),
+      put: async (k, v) => void kept.set(k, v),
+    };
+  };
+  const searches = (asked) => asked.filter((a) => a.url.startsWith("https://api.openverse.org/v1/audio/"));
+  const DAY_MS = 86_400_000;
+
+  test("keeps what Openverse found in its store, and answers the search from there while it is recent", async () => {
+    const KEPT = store();
+    const asked = await upstream(
+      () => Response.json({ results: [FOUND] }),
+      async () => {
+        expect((await get("/studio/samples/search?q=sad%20piano", undefined, { KEPT })).status).toBe(200);
+        // the edge kept nothing here: the store answers, and Openverse is not asked again
+        const again = await get("/studio/samples/search?q=sad%20piano", undefined, { KEPT });
+        expect(again.status).toBe(200);
+        expect(again.headers.get("x-kept")).toBe("store");
+        expect((await again.json()).results.map((r) => r.id)).toEqual(["freesound:123"]);
+      },
+    );
+    expect(searches(asked)).toHaveLength(1);
+    expect(JSON.parse(KEPT.kept.get("search:sad piano")).results.map((r) => r.id)).toEqual(["freesound:123"]);
+  });
+
+  test("answers from its store when Openverse is busy, however old, and says busy only when it kept nothing", async () => {
+    const old = { at: Date.now() - 40 * DAY_MS, results: [{ id: "freesound:9", audio: "audio/0/9_1.ogg" }] };
+    const KEPT = store({ "search:vinyl crackle": old });
+    await upstream(
+      () => new Response("slow down", { status: 429 }),
+      async () => {
+        const r = await get("/studio/samples/search?q=vinyl%20crackle", undefined, { KEPT });
+        expect(r.status).toBe(200);
+        expect(r.headers.get("x-kept")).toBe("store, the library refused");
+        // a browser asks again soon, for Openverse's newer answer
+        expect(r.headers.get("cache-control")).toBe("public, max-age=60");
+        expect((await r.json()).results.map((x) => x.id)).toEqual(["freesound:9"]);
+        expect((await get("/studio/samples/search?q=tape%20hiss", undefined, { KEPT })).status).toBe(503);
+      },
+    );
+  });
+
+  test("asks Openverse again for what its store kept long ago, and an empty answer after a day", async () => {
+    const KEPT = store({
+      "search:old strings": { at: Date.now() - 20 * DAY_MS, results: [{ id: "freesound:7", audio: "audio/0/7_1.ogg" }] },
+      "search:new strings": { at: Date.now() - 2 * DAY_MS, results: [{ id: "freesound:8", audio: "audio/0/8_1.ogg" }] },
+      "search:rare thing": { at: Date.now() - 2 * DAY_MS, results: [] },
+    });
+    const asked = await upstream(
+      () => Response.json({ results: [FOUND] }),
+      async () => {
+        for (const q of ["old%20strings", "new%20strings", "rare%20thing"]) {
+          expect((await get(`/studio/samples/search?q=${q}`, undefined, { KEPT })).status).toBe(200);
+        }
+      },
+    );
+    // the 20-day-old answer and the empty one are asked again and kept anew; the 2-day-old answer is not
+    expect(searches(asked).map((a) => new URL(a.url).searchParams.get("q"))).toEqual(["old strings", "rare thing"]);
+    for (const q of ["old strings", "rare thing"]) {
+      expect(JSON.parse(KEPT.kept.get(`search:${q}`)).results.map((r) => r.id)).toEqual(["freesound:123"]);
+    }
+  });
+
+  test("answers a visitor who has asked too often from its store, where it kept the search", async () => {
+    const KEPT = store({ "search:soul": { at: Date.now() - 30 * DAY_MS, results: [{ id: "freesound:5", audio: "audio/0/5_1.ogg" }] } });
+    const env = { KEPT, SEARCHES: { limit: async () => ({ success: false }) } };
+    const asked = await upstream(
+      () => Response.json({ results: [FOUND] }),
+      async () => {
+        const r = await get("/studio/samples/search?q=soul", undefined, env);
+        expect(r.status).toBe(200);
+        expect(r.headers.get("x-kept")).toBe("store, not asked again yet");
+        expect((await get("/studio/samples/search?q=funk", undefined, env)).status).toBe(429);
+      },
+    );
+    expect(searches(asked)).toHaveLength(0);
   });
 
   test("serves each library's recordings by their paths, and no other file", async () => {

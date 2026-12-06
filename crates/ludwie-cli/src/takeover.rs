@@ -133,12 +133,14 @@ fn save_song(base: &str, version: &str, songs: &Path) -> Result<Option<PathBuf>,
 }
 
 /// whether `program`, as the system names a process's program, is ludwie (`ludwie`, `ludwie.exe`, or a path to
-/// one)
+/// one), or ludwie as it was named before (claudius, design 0031): an assistant set up then still starts that one, from
+/// an app that may no longer be on the disk
 fn is_ludwie(program: &str) -> bool {
     Path::new(program.trim())
         .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| n.to_lowercase().starts_with("ludwie"))
+        .map(str::to_lowercase)
+        .is_some_and(|n| n.starts_with("ludwie") || n.starts_with("claudius"))
 }
 
 /// the process listening on TCP `port` of this computer, by `lsof`, or `ss` where there is no `lsof`
@@ -238,7 +240,11 @@ mod tests {
             assert!(is_ludwie(program), "{program}");
         }
         assert!(is_ludwie("ludwie.exe"));
-        assert!(!is_ludwie("python3") && !is_ludwie("/usr/bin/node") && !is_ludwie(""));
+        // the app as it was named before, as a user who updated still runs it from an assistant's settings
+        for program in ["/Applications/Claudius.app/Contents/MacOS/Claudius", "claudius", "Claudius.exe"] {
+            assert!(is_ludwie(program), "{program}");
+        }
+        assert!(!is_ludwie("python3") && !is_ludwie("/usr/bin/node") && !is_ludwie("") && !is_ludwie("claude"));
     }
 
     #[test]

@@ -371,6 +371,17 @@ pub fn waveform(r: &Rendered, n: usize) -> Vec<f32> {
     waveform_of(&r.master, n)
 }
 
+/// each track's level over the song as it sits in the master (`TrackReport::envelope` times the master's gain), by
+/// name, to three decimals: what the studio lights its lanes by while the song plays
+pub fn levels(r: &Rendered) -> Vec<(String, Vec<f32>)> {
+    let gain = if r.premaster_lufs.is_finite() { 10f32.powf((r.lufs - r.premaster_lufs) as f32 / 20.0) } else { 1.0 };
+    r.tracks
+        .iter()
+        .filter(|t| !t.envelope.is_empty())
+        .map(|t| (t.name.clone(), t.envelope.iter().map(|v| (v * gain * 1000.0).round() / 1000.0).collect()))
+        .collect()
+}
+
 /// peak envelope of `master`, `n` points 0..1
 pub fn waveform_of(master: &ludwie::audio::Stereo, n: usize) -> Vec<f32> {
     let len = master.l.len();

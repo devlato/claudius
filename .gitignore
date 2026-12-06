@@ -35,3 +35,10 @@ __pycache__/
 
 # wrangler's local cache (the account it is signed in to), in any Worker's folder
 .wrangler/
+
+# Impeccable's state on one computer (its engine is downloaded into ~/.impeccable/bin, never into the repository)
+.impeccable/config.local.json
+.impeccable/live/
+.impeccable/mocks/
+**/.impeccable/hook.cache.json
+.claude/skills/impeccable/scripts/bin/

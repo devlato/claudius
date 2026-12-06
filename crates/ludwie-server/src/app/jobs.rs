@@ -431,6 +431,7 @@ impl App {
                 .map(|s| (s.name.clone(), s.start_bar as f64 * 4.0 * spb, (s.start_bar + s.bars) as f64 * 4.0 * spb))
                 .collect(),
             waveform: views::waveform(&r, 1000),
+            levels: views::levels(&r),
             stems: stem_files.keys().cloned().collect(),
         };
         // each track as it sits in the master: its own level, its gain staging, then the master's gain

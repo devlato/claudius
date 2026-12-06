@@ -52,6 +52,12 @@ Text is 13.5 points (13 on a button, 11.5 small, 16 a heading); a control is 24 
 corners are 6 points on a control, 7 to 9 on a segment or a card, and 12 on a window. The keyboard reaches every part,
 and the part it is on shows a ring (`focus_ring`).
 
+`DESIGN.md`, at the root of the repository, says what the look is, for people and for agents; `PRODUCT.md` says who
+the studio is for, what egui draws and what it does not, and each platform's ways. A change to the look changes
+`theme.rs`, `widgets.rs` and `DESIGN.md` together, in Rust: nothing of the studio moves to HTML, CSS or JavaScript.
+[Working with AI agents](../contributing/agents.md#design-skills) says how a change is checked, with screenshots before
+and after.
+
 ## Layout
 
 ```text
@@ -576,7 +582,13 @@ a few instruments fetches 1 to 4 MB. A page served without them (`cargo xtask si
 
 Beside them the site serves the fuller editions of the same packs from `/studio/packs-more/` (`WEB_MORE` in
 `xtask/src/site.rs`): every instrument of VSCO 2, VCSL, FreePats, the E-Pianos and the acoustic kit, the Splendid
-grand and the light piano, 163 instruments in all against the 99 the demo starts with. The engine fetches them once its
+grand and the light piano, 163 instruments in all against the 99 the demo starts with, and the electric guitar, the
+two basses and the voice again. With them come the rest of the app's default packs that the site may pass on, which
+the demo does not start with: Sonic Pi's samples, body percussion, the steel pan, the solo cello, the erhu, the
+glitch kits and the sound effects, 59 instruments more (438 files, 12 MB). These editions keep up to three takes of each hit (`--takes 3`: round robins, else the takes a pack
+plays by chance), played in turn as the pack plays them, where the start keeps one: after the first song the acoustic
+kit, the guitar and the basses play a recording of their own at each hit, as the app plays them, rather than one
+recording at every hit, which is what a cheap sampled instrument sounds like. The engine fetches them once its
 first song has rendered (`more` in `crates/ludwie-web/src/worker.rs`), one pack's index after another, and hands
 each to `ludwie_packs::provide` in place of the smaller pack of its name: the songs after the first draw on them, and
 the demo starts as quickly as before. Their files come as a song plays them. The engine tells the page how many
@@ -597,7 +609,8 @@ LUDWIE_UI_PLAN='wait:4;shot:/tmp/a.png;tab:mixer;play;wait:2;shot:/tmp/b.png;exi
 The steps: `wait:<s>`, `tab:<name>`, `section:<i>`, `play`, `pause`, `seek:<s>`, `newsong`, `close`,
 `tour[:<step>]`, `assistants` (the Connect an assistant dialog), `publish` (the Publish dialog), `radio` (the Infinite
 Radio window), `cmd:<command JSON>`,
-`size:<w>,<h>`, `script:<code>`
+`size:<w>,<h>`, `look:<dark|light|system>` (the look, as the Look menu chooses it), `theme:<name>` (a theme added,
+worn), `script:<code>`
 (into the editor, `\n` for a newline and `%3B` for `;`), `run`, `reference`, `audiopath:<file>`, `shot:<file.png>`
 (the window as rendered), `exit`, and synthetic pointer input in points: `move:x,y`, `click:x,y`, `rclick:x,y`,
 `drag:x1,y1,x2,y2`, `sdrag:x1,y1,x2,y2` (with shift). A scripted run starts the first-run tour only when a `tour` step

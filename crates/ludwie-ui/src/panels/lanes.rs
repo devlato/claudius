@@ -3,7 +3,9 @@
 //! what it does, to its fader, pan, meter and sends; each group of tracks flowing into its bus, in a column of the
 //! buses and the reverb and delay returns beside them; the buses and the returns flowing into the master, a rack of its
 //! effects; and the master into the finished song. Each band between them is as thick as the level it carries, in the
-//! colour of what it carries, and light runs along it with the beat while the song plays.
+//! colour of what it carries, and light runs along it with the beat while the song plays. While it plays, each band is
+//! as thick as its track plays there and each lane glows by its share of the sound then, from the render's levels of
+//! each track over the song (`RenderView::levels`).
 //!
 //! It is zoomed and panned as a map is (a pinch or the scroll wheel with Ctrl or Cmd zooms around the pointer, the
 //! wheel or a drag of the background pans, Fit shows it all), and everything is edited where it is: a block opens its
@@ -651,6 +653,10 @@ pub(super) fn show(ui: &mut Ui, cx: &mut Cx, song: &SongView, graph: &Graph) {
     let focused = ui.memory(|m| m.has_focus(id));
     if resp.clicked() || resp.drag_started() {
         ui.memory_mut(|m| m.request_focus(id));
+    }
+    // a click on the background dismisses what is chosen; a drag pans and keeps it, so the inspector stays and the view
+    // keeps its size through the pan
+    if resp.clicked() {
         cx.view.graph.selected = None;
     }
     if focused {
@@ -696,12 +702,14 @@ pub(super) fn show(ui: &mut Ui, cx: &mut Cx, song: &SongView, graph: &Graph) {
     ui.scope_builder(egui::UiBuilder::new().max_rect(canvas), |ui| {
         ui.set_clip_rect(canvas);
         bands(ui, cx, song, &map, &lanes, &lay, focus);
+        // what each lane gives the sound now, while the song plays, which its card glows by
+        let share = shares(&lanes, &live(cx, song, &lanes));
         for (li, lane) in lanes.iter().enumerate() {
             let r = map.rect(lane.rect());
             if !r.intersects(canvas) {
                 continue;
             }
-            card(ui, &map, r, lane, focus == Some(li));
+            card(ui, &map, r, lane, focus == Some(li), share.get(li).copied().unwrap_or(0.0));
             signal(ui, &map, lane, &lay.cols[lane.col]);
             match lane.kind {
                 LaneKind::Track(i) => source(ui, cx, song, &map, lane, i),
@@ -740,8 +748,9 @@ pub(super) fn show(ui: &mut Ui, cx: &mut Cx, song: &SongView, graph: &Graph) {
 }
 
 /// A lane's card: raised from the ground with a soft shadow under it and edged, its edge in its colour while the pointer
-/// is over it or it is chosen.
-fn card(ui: &Ui, map: &Map, r: Rect, lane: &Lane, lit: bool) {
+/// is over it or it is chosen. While the song plays it glows in its colour by `glow`, its share of the sound now
+/// (`shares`), as a light behind it.
+fn card(ui: &Ui, map: &Map, r: Rect, lane: &Lane, lit: bool, glow: f32) {
     let z = map.zoom.min(1.0);
     let radius = CornerRadius::same((10.0 * z).round() as u8);
     let shadow = egui::Shadow {
@@ -751,7 +760,22 @@ fn card(ui: &Ui, map: &Map, r: Rect, lane: &Lane, lit: bool) {
         color: Color32::from_black_alpha(if theme::light() { 28 } else { 90 }),
     };
     ui.painter().add(shadow.as_shape(r, radius));
-    let edge = if lit { Stroke::new(1.5, theme::alpha(lane.color, 0.9)) } else { Stroke::new(1.0, LINE) };
+    if glow > 0.02 {
+        let light = egui::Shadow {
+            offset: [0, 0],
+            blur: (22.0 * z).round() as u8,
+            spread: (6.0 * z * glow).round() as u8,
+            color: theme::alpha(lane.color, 0.65 * glow),
+        };
+        ui.painter().add(light.as_shape(r, radius));
+    }
+    let edge = if lit {
+        Stroke::new(1.5, theme::alpha(lane.color, 0.9))
+    } else if glow > 0.02 {
+        Stroke::new(1.0 + glow, theme::alpha(lane.color, 0.35 + 0.55 * glow))
+    } else {
+        Stroke::new(1.0, LINE)
+    };
     ui.painter().rect(r, radius, RAISED, edge, StrokeKind::Inside);
 }
 
@@ -788,6 +812,62 @@ fn titles(p: &egui::Painter, map: &Map, lanes: &[Lane], lay: &Layout) {
     p.text(map.pos(pos2(out.left() + 4.0, out.top() - 9.0)), Align2::LEFT_BOTTOM, "Out", font, TEXT_DIM.into());
 }
 
+/// Each lane's level now, while the song plays, as an amplitude (1: full scale; 0: silent): a track's as the render
+/// heard it there (`mixer::level_at`), a bus's the power of the tracks that go into it, a return's that of the sends
+/// into it, the master's the song's own (its waveform). Empty while the song is stopped or the render has no levels.
+fn live(cx: &Cx, song: &SongView, lanes: &[Lane]) -> Vec<f32> {
+    let Some(rv) = cx.state.render.as_ref().filter(|r| cx.player.is_playing() && !r.levels.is_empty()) else {
+        return Vec::new();
+    };
+    let at = cx.player.position();
+    let solo = super::any_solo(song);
+    let track = |i: usize| {
+        let t = &song.tracks[i];
+        if t.muted || (solo && !t.solo) { 0.0 } else { super::mixer::level_at(rv, &t.name, at).unwrap_or(0.0) }
+    };
+    let power = |f: &dyn Fn(usize) -> f32| (0..song.tracks.len()).map(|i| f(i).powi(2)).sum::<f32>().sqrt();
+    lanes
+        .iter()
+        .map(|l| match &l.kind {
+            LaneKind::Track(i) => track(*i),
+            LaneKind::Bus(b) => power(&|i| if &song.tracks[i].bus == b { track(i) } else { 0.0 }),
+            LaneKind::Return(r) => power(&|i| {
+                let t = &song.tracks[i];
+                track(i)
+                    * if r == "reverb" {
+                        t.reverb
+                    } else if r == "delay" {
+                        t.delay
+                    } else {
+                        0.0
+                    }
+            }),
+            LaneKind::Master => {
+                let n = rv.waveform.len();
+                let i = ((at / rv.seconds.max(1e-6)) * n as f64).max(0.0) as usize;
+                rv.waveform.get(i.min(n.saturating_sub(1))).copied().unwrap_or(0.0)
+            }
+        })
+        .collect()
+}
+
+/// how much of the sound now a lane gives, 0 to 1, from `live`: its share of the tracks' power (a bus's and a
+/// return's of what goes into them alike), its square root so that a quiet part still shows; the master all of it while
+/// it sounds
+fn shares(lanes: &[Lane], live: &[f32]) -> Vec<f32> {
+    let total: f32 =
+        lanes.iter().zip(live).filter(|(l, _)| matches!(l.kind, LaneKind::Track(_))).map(|(_, a)| a * a).sum();
+    lanes
+        .iter()
+        .zip(live)
+        .map(|(l, a)| match l.kind {
+            LaneKind::Master => (*a > 1e-3) as u8 as f32,
+            _ if total > 1e-9 => (a * a / total).sqrt().min(1.0),
+            _ => 0.0,
+        })
+        .collect()
+}
+
 /// how thick a band of a track at `db` is, in the world's units: as loud as the fader leaves it, a hair when muted
 fn band_width(db: f32, muted: bool) -> f32 {
     if muted { 1.5 } else { (2.5 + 9.5 * 10f32.powf(db / 20.0)).clamp(1.5, 14.0) }
@@ -809,7 +889,7 @@ fn along(c: &[Pos2; 4], u: f32) -> Pos2 {
 
 /// What feeds what: each track into its bus and its sends into the returns, each bus and return into the master. Each
 /// flow is (the lane it leaves, the lane it comes into, its width in the world, its colour, whether it is a send).
-fn flows(song: &SongView, lanes: &[Lane]) -> Vec<(usize, usize, f32, Color32, bool)> {
+fn flows(song: &SongView, lanes: &[Lane], live: &[f32]) -> Vec<(usize, usize, f32, Color32, bool)> {
     let find = |f: &dyn Fn(&LaneKind) -> bool| lanes.iter().position(|l| f(&l.kind));
     let master = find(&|k| matches!(k, LaneKind::Master));
     let mut flows = Vec::new();
@@ -819,7 +899,9 @@ fn flows(song: &SongView, lanes: &[Lane]) -> Vec<(usize, usize, f32, Color32, bo
         let LaneKind::Track(i) = l.kind else { continue };
         let t = &song.tracks[i];
         if let Some(b) = find(&|k| matches!(k, LaneKind::Bus(n) if *n == t.bus)) {
-            let w = band_width(t.level_db, t.muted);
+            // while the song plays, as loud as it is there; else as loud as its fader leaves it
+            let db = live.get(li).map_or(t.level_db, |a| 20.0 * a.max(1e-4).log10());
+            let w = band_width(db, t.muted);
             gathered[b] += w * w;
             flows.push((li, b, w, l.color, false));
         }
@@ -852,7 +934,7 @@ fn bands(ui: &Ui, cx: &Cx, song: &SongView, map: &Map, lanes: &[Lane], lay: &Lay
     let playing = cx.player.is_playing();
     let bar = 4.0 * 60.0 / song.bpm.max(1.0);
     let now = ui.input(|i| i.time);
-    let flows = flows(song, lanes);
+    let flows = flows(song, lanes, &live(cx, song, lanes));
     let mut feeds = vec![0usize; lanes.len()];
     for f in &flows {
         feeds[f.1] += 1;
@@ -1751,13 +1833,17 @@ fn meter(ui: &Ui, cx: &Cx, song: &SongView, r: Rect, i: usize) {
         super::mixer::layers_at(song, cx.playhead_bar()).as_deref(),
         super::any_solo(song),
     );
-    let live = cx
-        .state
-        .render
-        .as_ref()
-        .filter(|_| cx.player.is_playing())
-        .and_then(|rv| super::mixer::envelope_db(rv, cx.player.position()))
-        .map(|(at, avg)| t.loudness.filter(|_| sounds).map(|l| l as f32 + (at - avg)));
+    let render = cx.state.render.as_ref().filter(|_| cx.player.is_playing());
+    // its own level where the playhead is, as the render heard it; from a render without levels, its loudness moved
+    // with the whole song's
+    let own = render
+        .and_then(|rv| super::mixer::level_at(rv, &t.name, cx.player.position()))
+        .map(|a| Some(20.0 * a.max(1e-4).log10()).filter(|_| sounds));
+    let live = own.or_else(|| {
+        render
+            .and_then(|rv| super::mixer::envelope_db(rv, cx.player.position()))
+            .map(|(at, avg)| t.loudness.filter(|_| sounds).map(|l| l as f32 + (at - avg)))
+    });
     let level = live.unwrap_or(t.loudness.map(|l| l as f32));
     let m = Rect::from_min_max(pos2(r.right() - 10.0, r.top() + 6.0), pos2(r.right() - 5.0, r.bottom() - 6.0));
     ui.painter().rect_filled(m, 2.0, WELL);
@@ -1833,8 +1919,72 @@ fn fit_pressed(i: &mut eframe::egui::InputState) -> bool {
     !i.modifiers.shift && i.consume_key(Modifiers::NONE, Key::F)
 }
 
-/// the keyboard, with the lanes focused: the arrows choose a block (its settings in the inspector), Delete takes it
-/// out, B switches it off or on, F fits, + and − zoom
+/// Where an arrow takes the choice `(lane, block)` (block `None`: the lane's first block, its name) in the diagram as it
+/// is drawn: along a row's blocks Left and Right, Right on from its last block into the lane its sound goes to, and Left
+/// back from its name into the column before; down the master's rack Up and Down, and Left out of it into the column
+/// before; Up and Down from a row to the lane above or below it in its own column, at the same block where that lane has
+/// one. `None`: nowhere to go that way.
+fn step(lanes: &[Lane], (li, bi): (usize, Option<usize>), key: Key) -> Option<(usize, Option<usize>)> {
+    let l = lanes.get(li)?;
+    let n = l.fx.len();
+    let on = match bi {
+        None if n > 0 => Some(Some(0)),
+        Some(i) if i + 1 < n => Some(Some(i + 1)),
+        _ => None,
+    };
+    let back = match bi {
+        Some(0) => Some(None),
+        Some(i) => Some(Some(i - 1)),
+        None => None,
+    };
+    // the height the choice is at, which a move into another column keeps as near as it can
+    let y = match bi {
+        Some(i) => l.block(i).center().y,
+        None => l.first().center().y,
+    };
+    let nearest_in = |col: usize| {
+        let gap = |m: &Lane| (m.rect().center().y - y).abs();
+        lanes
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.col == col)
+            .min_by(|a, b| gap(a.1).total_cmp(&gap(b.1)))
+            .map(|(j, _)| j)
+    };
+    let before = || l.col.checked_sub(1).and_then(nearest_in).map(|j| (j, None));
+    if l.vertical() {
+        return match key {
+            Key::ArrowDown => on.map(|b| (li, b)),
+            Key::ArrowUp => back.map(|b| (li, b)),
+            Key::ArrowLeft => before(),
+            _ => None,
+        };
+    }
+    // the lane above or below in its column, at the same block where it has one
+    let beside = |down: bool| {
+        let j = lanes
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.col == l.col && if down { m.top > l.top } else { m.top < l.top })
+            .min_by(|a, b| (a.1.top - l.top).abs().total_cmp(&(b.1.top - l.top).abs()))
+            .map(|(j, _)| j)?;
+        let m = &lanes[j];
+        Some((j, bi.map(|i| i.min(m.fx.len().saturating_sub(1))).filter(|_| !m.fx.is_empty())))
+    };
+    match key {
+        Key::ArrowRight => on.map(|b| (li, b)).or_else(|| {
+            let fed = lanes.iter().position(|m| m.col == l.col + 1 && m.title == l.out);
+            fed.or_else(|| nearest_in(l.col + 1)).map(|j| (j, None))
+        }),
+        Key::ArrowLeft => back.map(|b| (li, b)).or_else(before),
+        Key::ArrowDown => beside(true),
+        Key::ArrowUp => beside(false),
+        _ => None,
+    }
+}
+
+/// the keyboard, with the lanes focused: the arrows choose a block (its settings in the inspector) as the diagram is
+/// drawn (`step`), Delete takes it out, B switches it off or on, F fits, + and − zoom
 fn keys(ui: &mut Ui, cx: &mut Cx, _song: &SongView, lanes: &[Lane], world: Vec2, view: Vec2, origin: Pos2) {
     let pressed = |ui: &mut Ui, k: Key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, k));
     let g = &mut cx.view.graph;
@@ -1864,28 +2014,12 @@ fn keys(ui: &mut Ui, cx: &mut Cx, _song: &SongView, lanes: &[Lane], world: Vec2,
             None => lanes[li].node.clone(),
         }
     };
-    let (li, bi) = at.unwrap_or((0, None));
+    let here = at.unwrap_or((0, None));
     let mut next = None;
-    if pressed(ui, Key::ArrowRight) {
-        next = Some(match bi {
-            None if !lanes[li].fx.is_empty() => (li, Some(0)),
-            Some(i) if i + 1 < lanes[li].fx.len() => (li, Some(i + 1)),
-            other => (li, other),
-        });
-    }
-    if pressed(ui, Key::ArrowLeft) {
-        next = Some(match bi {
-            Some(0) | None => (li, None),
-            Some(i) => (li, Some(i - 1)),
-        });
-    }
-    if pressed(ui, Key::ArrowDown) && li + 1 < lanes.len() {
-        let n = &lanes[li + 1];
-        next = Some((li + 1, bi.map(|i| i.min(n.fx.len().saturating_sub(1))).filter(|_| !n.fx.is_empty())));
-    }
-    if pressed(ui, Key::ArrowUp) && li > 0 {
-        let n = &lanes[li - 1];
-        next = Some((li - 1, bi.map(|i| i.min(n.fx.len().saturating_sub(1))).filter(|_| !n.fx.is_empty())));
+    for key in [Key::ArrowRight, Key::ArrowLeft, Key::ArrowDown, Key::ArrowUp] {
+        if pressed(ui, key) {
+            next = step(lanes, here, key).or(next);
+        }
     }
     if let Some((l, b)) = next {
         cx.view.graph.selected = Some(id_of(l, b));
@@ -1989,8 +2123,21 @@ mod tests {
         let bass = lanes.iter().find(|l| l.kind == LaneKind::Track(1)).unwrap();
         let bass_bus = lanes.iter().find(|l| l.kind == LaneKind::Bus("bass".into())).unwrap();
         assert!((bass_bus.top - bass.top).abs() < 0.01, "{} against {}", bass_bus.top, bass.top);
-        let flowing = flows(&s, &lanes);
+        let flowing = flows(&s, &lanes, &[]);
         assert!(flowing.iter().any(|f| f.4), "the lead's send to the reverb is a band");
+        // while the song plays, a track's band is as thick as it plays there: the bass loud, the others silent
+        let mut now = vec![0.0; lanes.len()];
+        let bass_lane = lanes.iter().position(|l| l.kind == LaneKind::Track(1)).unwrap();
+        now[bass_lane] = 0.9;
+        let width =
+            |f: &[(usize, usize, f32, Color32, bool)], li: usize| f.iter().find(|x| x.0 == li && !x.4).unwrap().2;
+        let playing = flows(&s, &lanes, &now);
+        let other = lanes.iter().position(|l| matches!(l.kind, LaneKind::Track(i) if i != 1)).unwrap();
+        assert!(width(&playing, bass_lane) > width(&playing, other), "the loud one thicker");
+        assert!(width(&playing, other) <= band_width(-60.0, false) + 1e-3, "a silent one a hair");
+        // and its card glows by its share of the sound: all of it here, none for the silent ones
+        let share = shares(&lanes, &now);
+        assert!((share[bass_lane] - 1.0).abs() < 1e-6 && share[other] == 0.0, "{share:?}");
         for (a, b, w, _, _) in flowing {
             assert!(lanes[a].port().x < lanes[b].inlet(0, 1).x, "{} into {}", lanes[a].title, lanes[b].title);
             assert!(w > 0.0);
@@ -2015,6 +2162,38 @@ mod tests {
             assert_eq!(master.slot_at(pos2(x, master.block(1).center().y + 50.0)), 2);
         }
         assert!(master.strip_rect(&lay.cols[2]).bottom() <= master.top + master.h + 0.01, "its loudness in its rack");
+    }
+
+    /// The arrows follow the diagram (Bugbot, on #501): along a track's row and on from its last block into its bus,
+    /// Up and Down within a column only, down the master's rack and Left out of it.
+    #[test]
+    fn the_arrows_follow_the_diagram_rows_columns_and_the_masters_rack() {
+        let s = song();
+        let (lanes, _) = lanes(&s, &s.graph());
+        let lead = lanes.iter().position(|l| l.kind == LaneKind::Track(2)).unwrap();
+        let last = lanes[lead].fx.len() - 1;
+        assert_eq!(step(&lanes, (lead, None), Key::ArrowRight), Some((lead, Some(0))));
+        assert_eq!(step(&lanes, (lead, Some(0)), Key::ArrowLeft), Some((lead, None)));
+        let bus = step(&lanes, (lead, Some(last)), Key::ArrowRight).expect("on into its bus").0;
+        assert_eq!(lanes[bus].title, lanes[lead].out, "the lane its sound goes to");
+        assert_eq!(lanes[bus].col, 1);
+        let back = step(&lanes, (bus, None), Key::ArrowLeft).expect("back into the tracks").0;
+        assert_eq!(lanes[back].col, 0);
+        // within the tracks' column, and not on into the buses' from its last lane
+        let first = lanes.iter().position(|l| l.col == 0).unwrap();
+        assert_eq!(lanes[step(&lanes, (first, None), Key::ArrowDown).unwrap().0].col, 0);
+        let bottom = lanes.iter().rposition(|l| l.col == 0).unwrap();
+        assert_eq!(step(&lanes, (bottom, None), Key::ArrowDown), None);
+        // the master's rack: its blocks down it, its name above them, the column before to its left
+        let master = lanes.len() - 1;
+        assert!(lanes[master].vertical());
+        if !lanes[master].fx.is_empty() {
+            assert_eq!(step(&lanes, (master, None), Key::ArrowDown), Some((master, Some(0))));
+            assert_eq!(step(&lanes, (master, Some(0)), Key::ArrowUp), Some((master, None)));
+            assert_eq!(step(&lanes, (master, Some(0)), Key::ArrowRight), None);
+        }
+        let left = step(&lanes, (master, None), Key::ArrowLeft).expect("out of the rack").0;
+        assert_eq!(lanes[left].col, 1);
     }
 
     /// A bus says the tracks that feed it, a return its senders and how much each sends, and the master its buses and

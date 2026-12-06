@@ -33,3 +33,34 @@ Settings of your own go in `.claude/settings.local.json`, and notes for your own
 leaves both out. `/effort max` lasts only for the session it is typed in; with
 `{"env": {"CLAUDE_CODE_EFFORT_LEVEL": "max"}}` in `.claude/settings.local.json`, every session in the repository
 starts at the highest effort, at the cost of more tokens.
+
+## Design skills
+
+Work on the studio's look goes through design skills, which Claude Code finds in `.claude/skills/` and which any
+other agent can read as plain Markdown. [Their README](https://github.com/devlato/claudius/tree/main/.claude/skills)
+says where each comes from, under which licence, and how to update it.
+
+- `ui-design` is ludwie's own and comes first: how to see each screen with a scripted run (`shot:`, with `size:`
+  and `look:`, [Scripted runs](../engineering/ui.md#scripted-runs)), which skill does what, and how advice written for
+  the web turns into egui.
+- `impeccable` is a design method: critique scored by a rubric, polish, layout, type, colour, distilling, making a
+  screen bolder or quieter, the words, and a way to choose a new look. Type `/impeccable` for its commands.
+- `macos-design-guidelines` holds Apple's guidelines for Mac apps as rules: menus, keys, windows, the pointer and
+  accessibility. ludwie takes its rules for behaviour, not its look.
+
+The skills read two files at the root of the repository. `PRODUCT.md` says who the studio is for, what egui draws and
+what it does not, and each platform's ways. `DESIGN.md` says what the look is. The look is the same on every platform;
+what differs from one to another is behaviour.
+
+The studio stays in Rust ([0008](../design/0008-egui.md)). Most design advice is written for the web, so the skills
+are used for their judgement, and what they suggest is built in `theme.rs` and `widgets.rs`. Impeccable's tools for
+HTML pages (live mode, its detector and its hook) are left out or off. `deny.toml` bans the crates that would put the
+studio in a webview or a web framework.
+
+Anthropic's design plugin adds a critique, an accessibility review and a guide to interface copy that work from a
+screenshot:
+
+```sh
+claude plugin marketplace add anthropics/knowledge-work-plugins
+claude plugin install design@knowledge-work-plugins
+```

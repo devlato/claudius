@@ -166,6 +166,14 @@ pub struct State {
     /// the last take someone asked the person to record (`Command::RequestTake`), and how it went
     #[serde(default)]
     pub take_request: Option<TakeRequest>,
+    /// the last time someone (an assistant) asked the studio to play the song for the person, or to stop
+    /// (`Command::Play`): a studio follows each request once
+    #[serde(default)]
+    pub play_request: Option<PlayRequest>,
+    /// how many times someone (an assistant) asked the studio to show the phone page's QR code for the person
+    /// (`POST /api/phone?by=assistant`): a studio opens its Play from a phone window once for each new one
+    #[serde(default)]
+    pub phone_asked: u64,
     /// the chat between the person and the assistants connected to ludwie
     #[serde(default)]
     pub chat: ChatView,
@@ -305,6 +313,18 @@ pub struct PlayAsk {
     pub playing: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<f64>,
+}
+
+/// Someone (an assistant, say) asked the studio to play the song for the person from a place, or to stop
+/// (`Command::Play`). A studio follows a request once, when its `id` is new to it; one it finds as it opens it leaves.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct PlayRequest {
+    pub id: u64,
+    /// where the song plays from, in seconds
+    pub secs: f64,
+    /// to stop playing instead
+    #[serde(default)]
+    pub stop: bool,
 }
 
 /// A take someone (an assistant, say) asked the person to record. The studio's Record window opens for it, and the take
@@ -1792,6 +1812,10 @@ pub struct RenderView {
     pub sections: Vec<(String, f64, f64)>,
     /// peak envelope for drawing, ~1000 points 0..1
     pub waveform: Vec<f32>,
+    /// each track's level over the song, by name, as the mix hears it: its peak at the waveform's points, 0 to 1 and
+    /// more (none from an earlier ludwie, or for a preview's window)
+    #[serde(default)]
+    pub levels: Vec<(String, Vec<f32>)>,
     /// track names that have stems at /api/stems/{version}/{track}.wav
     pub stems: Vec<String>,
 }
@@ -2087,6 +2111,16 @@ pub enum Command {
         name: Option<String>,
         #[serde(default)]
         note: String,
+    },
+    /// the studio plays the song for the person from section `section` (by its name) or bar `bar` (counted from 1),
+    /// from the start when neither is given, or stops it with `stop` (`State.play_request`); it plays its latest render
+    Play {
+        #[serde(default)]
+        section: Option<String>,
+        #[serde(default)]
+        bar: Option<f64>,
+        #[serde(default)]
+        stop: bool,
     },
     /// the take asked for as `id` will not be recorded
     CancelTakeRequest {

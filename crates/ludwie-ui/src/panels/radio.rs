@@ -2,6 +2,7 @@
 //! genre at a time, each mixed into the next as a DJ mixes records (`crate::radio`), beside the person's song, which
 //! stays as it is. In a browser the radio is the site's own page, which the window links to.
 
+use crate::widgets::Fits;
 use eframe::egui::{self, RichText, Ui, vec2};
 
 use super::Cx;
@@ -37,7 +38,8 @@ struct Original {
     player: Option<crate::audio::Player>,
     /// the recording that plays, or is on its way to (`freesound:629052`)
     playing: Option<String>,
-    /// the recordings of the song whose list shows, by their ids: another song's list stops the original
+    /// the song whose list shows (its title, genre and length) and its recordings, by their ids: another song's list
+    /// stops the original
     list: Vec<String>,
     /// why the last one could not play
     error: Option<String>,
@@ -112,14 +114,13 @@ pub fn dialog(ctx: &egui::Context, cx: &mut Cx) {
     }
     let mut open = true;
     egui::Window::new("Infinite Radio")
-        .id(egui::Id::unique("radio"))
+        .fits(ctx, egui::Id::unique("radio"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(460.0)
         .pivot(egui::Align2::CENTER_TOP)
         .default_pos(ctx.content_rect().center_top() + vec2(0.0, 90.0))
-        .default_height(f32::INFINITY)
         .show(ctx, |ui| crate::widgets::fit(ui, |ui| body(ui, cx)));
     if !open {
         cx.view.radio.open = false;
@@ -145,9 +146,14 @@ fn follow(ctx: &egui::Context, cx: &mut Cx) {
         v.original.stop(r);
     }
     v.studio_played = studio;
-    // an original belongs to the song on air: the next song's list stops it
-    let list: Vec<String> =
-        r.on_air().map(|(i, ..)| i.sampled.iter().map(|s| s.found.id.clone()).collect()).unwrap_or_default();
+    // an original belongs to the song on air: the next song's list stops it, even where it samples the same recordings
+    let list: Vec<String> = r
+        .on_air()
+        .map(|(i, ..)| {
+            let song = format!("{} {} {:.3}", i.title, i.genre, i.seconds);
+            std::iter::once(song).chain(i.sampled.iter().map(|s| s.found.id.clone())).collect()
+        })
+        .unwrap_or_default();
     if list != v.original.list {
         v.original.stop(r);
         v.original.list = list;
