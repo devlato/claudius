@@ -104,6 +104,42 @@ fn version_said(base: &str, own: bool, hello: &serde_json::Value) -> String {
     out
 }
 
+/// What `status` says of the project (design 0026): the folder the open song is kept in and whether it has changes
+/// that folder does not have yet, the projects worked on most recently, and a copy of a song that a session left
+/// without saving, with what acts on each. `now` is seconds since 1970, as their times are.
+fn project_said(st: &State, now: u64) -> String {
+    let ago = |at: u64| match now.saturating_sub(at) {
+        s if s < 90 => "just now".to_string(),
+        s if s < 90 * 60 => format!("{} minutes ago", s / 60),
+        s if s < 36 * 3600 => format!("{} hours ago", s / 3600),
+        s => format!("{} days ago", s / 86_400),
+    };
+    let mut out = match (&st.folder, st.unsaved) {
+        (Some(f), true) => format!("project: {f}, with changes not saved yet (save keeps them there)\n"),
+        (Some(f), false) => format!("project: {f}, saved\n"),
+        (None, true) => "project: none yet, as the song has never been saved (save makes its folder)\n".into(),
+        (None, false) => String::new(),
+    };
+    if !st.recent.is_empty() {
+        out.push_str("recent projects, newest first (open takes a folder):\n");
+        for p in st.recent.iter().take(5) {
+            let length = format!("{}:{:02}", (p.seconds / 60.0) as u64, (p.seconds % 60.0) as u64);
+            let genre = p.genre.replace('_', " ");
+            out.push_str(&format!("- {} ({genre}, {length}) in {}, {}\n", p.title, p.folder, ago(p.at)));
+        }
+    }
+    if let Some(r) = &st.recovery {
+        let of = r.folder.as_deref().map_or("a song never saved".to_string(), |f| format!("the project in {f}"));
+        out.push_str(&format!(
+            "a copy of \"{}\" ({of}) waits, left without saving {}: command {{\"cmd\": \"recover\", \"keep\": true}} \
+             opens it again, and false throws it away\n",
+            r.title,
+            ago(r.at)
+        ));
+    }
+    out
+}
+
 /// Whether a ludwie of `version` ("0.2.0") is older than this one, which its studio and its tools would drive wrong:
 /// one an assistant set up before this version came may still be running. A ludwie that does not say is older.
 pub fn older_than_this(version: &str) -> bool {
@@ -157,6 +193,49 @@ impl Backend {
                         .map_err(|e| format!("cannot reach ludwie at {base}: {e}"))?;
                     let body = res.body_mut().read_to_string().map_err(|e| e.to_string())?;
                     serde_json::from_str(&body).map_err(|_| format!("ludwie at {base}: {body}"))
+                })
+                .await
+                .map_err(|e| e.to_string())?
+            }
+        }
+    }
+
+    /// The page a phone plays along on, opened for the person (`phone::start_for_an_assistant`: the studio shows its QR
+    /// code, and a ludwie others reach refuses), or closed with `stop` (none then).
+    pub async fn phone(&self, stop: bool) -> Result<Option<ludwie_api::PhoneView>, String> {
+        match self {
+            Backend::Local { app, .. } if stop => {
+                app.set_phone(None);
+                Ok(None)
+            }
+            Backend::Local { app, .. } => crate::phone::start_for_an_assistant(app).await.map(Some),
+            Backend::Remote { base, token } => {
+                let (base, token) = (base.clone(), token.clone());
+                tokio::task::spawn_blocking(move || -> Result<Option<ludwie_api::PhoneView>, String> {
+                    let url = format!("{base}/api/phone?by=assistant");
+                    let auth = token.as_ref().map(|t| format!("Bearer {t}"));
+                    let a = agent(Duration::from_secs(30));
+                    let sent = if stop {
+                        let mut req = a.delete(&url);
+                        if let Some(h) = &auth {
+                            req = req.header("Authorization", h);
+                        }
+                        req.call()
+                    } else {
+                        let mut req = a.post(&url);
+                        if let Some(h) = &auth {
+                            req = req.header("Authorization", h);
+                        }
+                        req.send_empty()
+                    };
+                    let mut res = sent.map_err(|e| format!("cannot reach ludwie at {base}: {e}"))?;
+                    let ok = res.status().is_success();
+                    let body = res.body_mut().read_to_string().map_err(|e| e.to_string())?;
+                    match (ok, stop) {
+                        (false, _) => Err(body),
+                        (true, true) => Ok(None),
+                        (true, false) => serde_json::from_str(&body).map(Some).map_err(|e| e.to_string()),
+                    }
                 })
                 .await
                 .map_err(|e| e.to_string())?
@@ -285,6 +364,36 @@ pub struct FindGenreArgs {
     /// what the person asks for: a genre's name or another name for it, an era, a scene, an artist or a sound
     /// ("90s", "west coast", "cloud rap", "r&b", "dusty")
     pub query: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct FindSoundArgs {
+    /// what the person asks for: a sound's name or what it is ("warm pad", "punchy kick", "dusty piano", "808",
+    /// "strings")
+    pub query: String,
+}
+
+/// a sound as find_sound tells it: its name, what kind of sound it is (with the roles a synth preset is made for), and
+/// what it is in a few words when ludwie says
+fn sound_line(s: &SoundList, name: &str) -> String {
+    let is = |list: &[String]| list.iter().any(|x| x == name);
+    let kind = if is(&s.drums) {
+        "drum voice"
+    } else if is(&s.synths) {
+        "synth preset"
+    } else if is(&s.kit) {
+        "drum of a kit"
+    } else if is(&s.instruments) {
+        "instrument"
+    } else {
+        "sound"
+    };
+    let roles = s.synth_roles.iter().find(|(p, _)| p == name).filter(|(_, r)| !r.is_empty());
+    let roles = roles.map_or(String::new(), |(_, r)| format!(", for {}", r.join(", ")));
+    match s.sound_about(name) {
+        Some(about) => format!("{name} ({kind}{roles}): {about}"),
+        None => format!("{name} ({kind}{roles})"),
+    }
 }
 
 /// a genre as catalog and find_genre tell it: its name, family, other names, tempo range and sound
@@ -890,6 +999,26 @@ pub struct WaitCheckArgs {
     /// how long to wait at most before saying the person is still at it, seconds (default 50)
     #[serde(default)]
     pub seconds: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct PhoneArgs {
+    /// close the phone page instead
+    #[serde(default)]
+    pub stop: bool,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct PlayArgs {
+    /// the section to play from, by its name ("drop 1"); none: from bar `bar`, else from the start
+    #[serde(default)]
+    pub section: Option<String>,
+    /// the bar to play from, counted from 1
+    #[serde(default)]
+    pub bar: Option<f64>,
+    /// stop playing instead
+    #[serde(default)]
+    pub stop: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -1575,6 +1704,8 @@ impl Studio {
             }
             None => "idle\n".into(),
         });
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        out.push_str(&project_said(&st, now));
         out.push_str(&format!("log:\n{}\n", log.join("\n")));
         if let Some(v) = &st.verdict {
             out.push_str(&views::verdict_text(v));
@@ -1728,6 +1859,24 @@ impl Studio {
     }
 
     #[tool(
+        description = "Find the sounds that answer what the person asks for: a sound's name or what it is (\"warm pad\", \"punchy kick\", \"dusty piano\", \"808\"). Returns them best first, each with what kind of sound it is (a drum voice, a synth preset with the roles it is made for, an installed instrument, a kit's drum) and what it is in a few words: those its words find first, then, when ludwie's embedding model is on this computer, those near what the words mean, as the studio's sound search finds them. swap_sound's to, add_track's sound and a script's sounds take the name.",
+        annotations(read_only_hint = true)
+    )]
+    async fn find_sound(&self, Parameters(a): Parameters<FindSoundArgs>) -> Result<String, String> {
+        let (st, sounds) = (self.b.state().await?, self.b.sounds().await?);
+        // by their words, then by what the words mean when the embedding model is there, as the studio's search finds;
+        // among the sounds of the ludwie the session runs in (its installed packs)
+        let held = ludwie_session::meaning::held();
+        let found =
+            ludwie_intent::search::search(&a.query, "sounds", 12, &st.genres, Some(&sounds), held.model.as_deref())?;
+        let lines: Vec<String> = found.names.iter().map(|n| sound_line(&sounds, n)).collect();
+        if lines.is_empty() {
+            return Ok(format!("no sound answers \"{}\": catalog lists them all", a.query.trim()));
+        }
+        Ok(lines.join("\n"))
+    }
+
+    #[tool(
         description = "Save the song into a folder: blueprint.json, song.rhai (the song as a script), song.wav, song.mp3 and the verdict; with stems, each track on its own in stems/ as well (a gigabyte or more). A save the disk has no room for is refused before it writes the audio, saying what it takes and what is free."
     )]
     async fn save(&self, Parameters(a): Parameters<SaveArgs>) -> Result<String, String> {
@@ -1740,8 +1889,11 @@ impl Studio {
     async fn export(&self, Parameters(a): Parameters<ExportArgs>) -> Result<String, String> {
         let me = self.clone();
         self.bounded("`export`".into(), async move {
+            // a project file plays nothing, so the project alone needs no render; audio formats need the song heard as
+            // it is now
+            let audio = a.formats.iter().any(|f| !f.trim().eq_ignore_ascii_case(crate::app::PROJECT_FORMAT));
             let st = me.b.state().await?;
-            if st.render.as_ref().is_none_or(|r| r.version < st.song_version) {
+            if audio && st.render.as_ref().is_none_or(|r| r.version < st.song_version) {
                 me.heard(false).await?;
             }
             let r = me.b.command(Command::Export { formats: a.formats, path: a.path }).await?;
@@ -2030,6 +2182,34 @@ impl Studio {
     }
 
     #[tool(
+        description = "Play the song for the person in the studio, from a section (by its name) or a bar (counted from 1), from the start when neither is given, or stop it (stop: true): to let them hear what you changed. The studio plays its latest render, so listen first after a change for it to play the song as it is now. Says so when no studio follows this ludwie, since then nothing plays."
+    )]
+    async fn play(&self, Parameters(a): Parameters<PlayArgs>) -> Result<String, String> {
+        let r = self.b.command(Command::Play { section: a.section, bar: a.bar, stop: a.stop }).await?;
+        if r.ok { Ok(r.message) } else { Err(r.message) }
+    }
+
+    #[tool(
+        description = "Open the page a phone plays along on, for the person: pads with the song's drums, keys with its instruments and a turntable for scratches. The studio opens its Play from a phone window with the page's QR code; the person scans it with a phone on the same Wi-Fi, and what they play there goes into the song as hits, notes or a scratch, as add_hits, add_notes and add_scratch add them (get_song then shows it). Returns the page's address, for when no studio is open. stop: true closes the page. Refused when others can reach this ludwie (it is shared, or reached through a tunnel), since the page listens on every network this computer is on."
+    )]
+    async fn phone(&self, Parameters(a): Parameters<PhoneArgs>) -> Result<String, String> {
+        let Some(v) = self.b.phone(a.stop).await? else {
+            return Ok("The phone page is closed.".into());
+        };
+        let open = match v.phones {
+            0 => String::new(),
+            1 => " One phone has it open now.".into(),
+            n => format!(" {n} phones have it open now."),
+        };
+        Ok(format!(
+            "The phone page is open at {}. The studio shows its QR code in its Play from a phone window: ask the person to \
+             scan it with a phone on the same Wi-Fi (or to open that address on the phone).{open} What they play comes \
+             into the song as they send it.",
+            v.url
+        ))
+    }
+
+    #[tool(
         description = "Ask the person to record a take for the song (a vocal, a guitar, a part on a MIDI keyboard ...) that starts with section `from`. The studio's Record window opens for it, showing `note`; the person records it over the song, listens back, records it again as often as they like, and sends it, or says not now. Returns at once with the request's id and the link that opens the studio, for when none is open; then call wait_for_take with the id until the take arrives. The take is added as add_take adds one (or, from a keyboard, as add_notes adds notes)."
     )]
     async fn request_take(&self, Parameters(a): Parameters<RequestTakeArgs>) -> Result<String, String> {
@@ -2291,11 +2471,11 @@ impl Studio {
     instructions = "ludwie is a music producer that works as one does in a DAW: synthesized and recorded sounds (never General MIDI), music theory, effects, mixing and mastering, and a critic with ears (earshot, a CLAP model). Typical session: get_song (see what is open) or new_song; read the verdict; edit with run_script (read script_reference once) or try mutate/evolve; listen again; undo a change that made it worse; save. The person you work with hears every change live in the ludwie studio, so describe what you changed in musical terms.
 
 What it does, and the tools for it:
-- A song in any of its genres, or several fused (trip_hop+idm, trip_hop+neo_soul+idm): find_genre finds one by a name, an era, a scene or a sound; catalog lists them all, with the drums, synths and instruments; new_song starts one; make_song makes one from the person's own words; examples and open_example open the example songs.
+- A song in any of its genres, or several fused (trip_hop+idm, trip_hop+neo_soul+idm): find_genre finds one by a name, an era, a scene or a sound; catalog lists them all, with the drums, synths and instruments, and find_sound finds a sound by what it is (a warm pad); new_song starts one; make_song makes one from the person's own words; examples and open_example open the example songs.
 - Changing it: run_script, add_notes, generate_track and vary_track for a part, harmonize, set_layers, swap_sound; arrange makes a change asked for in the person's words, as the studio's palette reads it; change_genre plays the whole song in another genre, keeping its form, chords, melody and recordings; mutate, evolve and quick_fix let the critic search; undo, redo, history and go_back.
-- Hearing it: listen renders and judges it (the scores, the issues worst first, what earshot hears); graph says its signal flow in words.
+- Hearing it: listen renders and judges it (the scores, the issues worst first, what earshot hears); play plays it for the person in the studio, from a section or a bar, or stops it; graph says its signal flow in words.
 - From a recording: analyze hears its tempo, key, chords, sections and groove; song_like makes a new song on them; remake makes it again in a genre, recognizably (or flips its hook into a new song); sample_song samples it into the song (its whole voice through the song, its phrases, a passage, chops or stabs), and sample_pieces, redraw_pieces and keep_pieces let the person choose the pieces first; extract_groove takes its drums' feel; search_recordings finds recordings anyone may use.
-- The person's voice and playing: request_take, then wait_for_take; assess_voice, tune, trim_take, transcribe_take, transcribe_drums; request_pitch_check, then wait_for_pitch_check.
+- The person's voice and playing: request_take, then wait_for_take; assess_voice, tune, trim_take, transcribe_take, transcribe_drums; request_pitch_check, then wait_for_pitch_check; phone opens the page a phone plays along on (pads, keys, a turntable).
 - Out: save, open, export (WAV, FLAC, ALAC, MP3, AAC, Opus, Vorbis), publish (checks it for release and writes a release kit).
 - The studio's chat: wait_for_message, called again whenever it returns, and send_message.
 - status and stop follow a running job; install_packs downloads the sample packs; version says which ludwie you drive and whether the person's studio follows it (call it when they say the studio does not show what you did).
@@ -2349,6 +2529,7 @@ mod tests {
                 "catalog",
                 "examples",
                 "find_genre",
+                "find_sound",
                 "get_song",
                 "graph",
                 "guide",
@@ -2383,6 +2564,25 @@ mod tests {
         let said = version_said("http://127.0.0.1:7878", false, &old);
         assert!(said.contains("They drive the ludwie at http://127.0.0.1:7878, ludwie 0.8.0."), "{said}");
         assert!(said.contains("a ludwie this old does not say") && said.contains("older than these tools"), "{said}");
+    }
+
+    /// A sound find_sound finds is told by its name, its kind (a synth preset with the roles it is made for) and what
+    /// it is, when ludwie says.
+    #[test]
+    fn a_sound_found_says_what_kind_of_sound_it_is_and_what_it_is() {
+        let s = SoundList {
+            drums: vec!["kick".into()],
+            synths: vec!["pad".into()],
+            instruments: vec!["piano".into()],
+            kit: vec!["tr909:bd".into()],
+            synth_roles: vec![("pad".into(), vec!["pad".into(), "chords".into()])],
+            about: vec![("pad".into(), "a soft, slow pad".into()), ("kick".into(), "a deep kick".into())],
+            ..Default::default()
+        };
+        assert_eq!(sound_line(&s, "pad"), "pad (synth preset, for pad, chords): a soft, slow pad");
+        assert_eq!(sound_line(&s, "kick"), "kick (drum voice): a deep kick");
+        assert_eq!(sound_line(&s, "piano"), "piano (instrument)");
+        assert_eq!(sound_line(&s, "tr909:bd"), "tr909:bd (drum of a kit)");
     }
 
     #[test]
@@ -2689,6 +2889,39 @@ mod tests {
             );
             assert!(skill.contains(&format!("`{cmd}`")), "skills/ludwie-songs/references/tools.md does not name {cmd}");
         }
+    }
+
+    /// `status` says which project the song is kept in and whether it has changes not saved, the recent projects, and a
+    /// copy a session left without saving with the command that acts on it; nothing of a project before there is a song.
+    #[test]
+    fn status_says_the_project_the_recent_ones_and_a_copy_left_unsaved() {
+        let now = 1_000_000;
+        let recent = ludwie_api::RecentProject {
+            folder: "/songs/glass-garden".into(),
+            title: "Glass Garden".into(),
+            genre: "trip_hop".into(),
+            seconds: 205.0,
+            at: now - 3 * 3600,
+        };
+        let copy =
+            ludwie_api::RecoveryView { title: "Night Bus".into(), at: now - 600, folder: None, copy: "/c".into() };
+        let st = State {
+            folder: Some("/songs/glass-garden".into()),
+            unsaved: true,
+            recent: vec![recent],
+            recovery: Some(copy),
+            ..Default::default()
+        };
+        let said = project_said(&st, now);
+        assert!(said.contains("project: /songs/glass-garden, with changes not saved yet"), "{said}");
+        assert!(said.contains("- Glass Garden (trip hop, 3:25) in /songs/glass-garden, 3 hours ago"), "{said}");
+        assert!(
+            said.contains("a copy of \"Night Bus\" (a song never saved) waits, left without saving 10 minutes ago")
+        );
+        assert!(said.contains("{\"cmd\": \"recover\", \"keep\": true}"), "{said}");
+        let saved = State { folder: Some("/songs/glass-garden".into()), ..Default::default() };
+        assert_eq!(project_said(&saved, now), "project: /songs/glass-garden, saved\n");
+        assert_eq!(project_said(&State::default(), now), "", "no song, no project");
     }
 
     #[test]

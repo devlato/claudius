@@ -71,6 +71,12 @@ impl App {
         self.update(|_| ());
     }
 
+    /// an assistant asked the studio to show the page for the person: the studio opens its Play from a phone window
+    /// (`State.phone_asked`)
+    pub(crate) fn ask_phone_shown(&self) {
+        self.update(|s| s.phone_asked += 1);
+    }
+
     /// the page served from now on (or none: the one served stops)
     pub(crate) fn set_phone(&self, r: Option<Running>) {
         let old = std::mem::replace(&mut *self.phone.lock().unwrap_or_else(|e| e.into_inner()), r);

@@ -233,7 +233,8 @@ prints the analysis (as `analyze` does) and the new song.
 Writes a song's master in other formats: WAV, AIFF, FLAC, Apple Lossless, MP3, AAC, Opus and Ogg Vorbis.
 [Exporting](export.md) has every format and what each is for. `-f project` writes a song folder as a project file
 instead, a `.ludwie` to open in ludwie anywhere: the song, the recordings it plays, and its release (the
-`release.json` and the cover) when it has one. It needs no render. Apple loops and a pack's sounds stay out of it, as
+`release.json` and the cover) when it has one. It needs no render, and beside audio formats (`-f project,mp3 -o
+~/Desktop`) it goes into the `--out` folder with them. Apple loops and a pack's sounds stay out of it, as
 their licences ask, and ludwie says so: a computer that has them plays them.
 
 ```sh

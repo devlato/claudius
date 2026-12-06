@@ -15,16 +15,19 @@ to. On the command line, each command reads and writes song folders instead.
 | `script_reference` | | `ludwie reference` |
 | `guide` | `topic`: `songs`, `remix`, `setup`, `script`, `verdict`, `genres` or `tools` (none: the list). These skills, for an assistant that has none installed | `ludwie skills --out DIR` (writes them) |
 | `listen` | `stems` | `ludwie render SONG/blueprint.json --stems` |
+| `play` | `section` ("drop 1") or `bar` (from 1), `stop` | the studio's play button, from the section or bar |
+| `phone` | `stop` | the studio's Play from a phone: opens the page with pads, keys and a turntable, and the studio shows its QR code to the person; refused when others can reach this ludwie |
 | `quick_fix` | `target` (an issue's, as the verdict's `quick fix (<target>)` lines name it; none: all of them): the fixes that need no search, a recording's tempo, a track's level, a band of the master, as one edit | |
 | `mutate` | `count` (1-32, default 4), `keep_best` | `ludwie mutate SONG/blueprint.json --n 4` |
 | `evolve` | `generations` (1-20, default 3), `children` (2-32, default 6) | `ludwie evolve --genre house --generations 4` |
-| `status` | | |
+| `status` | | the project's folder and whether it has changes not saved, the recent projects, and a copy a crash left (`recover`) |
 | `version` | (none): these tools' version, the ludwie they drive, and whether a studio follows it | `ludwie --version` |
 | `undo`, `redo`, `stop` | | |
 | `history` | `limit` (20, 1 to 200): the changes made to the song, the latest first, each with its id, what it changed in words, and whether `go_back` can reach it | |
 | `go_back` | `to`: a change's id from `history`. The song as it was before that change, which undoes it and every change since; `redo` brings them back one at a time | |
 | `catalog` | | `ludwie genres`; `ludwie-packs instruments` (installed next to `ludwie`) |
 | `find_genre` | `query`: what the person said ("90s", "west coast", "r&b", "dusty") | `ludwie genres west coast` |
+| `find_sound` | `query`: what the person said ("warm pad", "punchy kick", "dusty piano", "808") | the studio's sound search (a track's sound, the script's sounds) |
 | `save` | `path` (default: the folder the song lives in under `~/Music/ludwie`, else `~/Music/ludwie/<genre>-<title>-<seed>`), `stems` (each track on its own in `stems/`; off) | every command writes a song folder |
 | `export` | `formats` (`["mp3", "flac:16", "opus"]`, or `["project"]` for a `.ludwie` project file of the song), `path` | `ludwie export SONG -f mp3,flac:16,opus` (or `-f project`) |
 | `publish` | what the person said: `artist`, `writers`, `artwork` (a file), `made`, and `title`, `album`, `genre`, `date` ...; `write` (default false: only check), `path` | `ludwie publish SONG --artwork FILE --artist NAME --writer "FULL NAME" --made written` (`--check` only checks) |
@@ -102,6 +105,7 @@ Each control in the studio sends one command, and an assistant can send every on
 | Record, and a take the person sends; Not now | `request_take`, `wait_for_take`; `command` | `request_take`; `cancel_take_request` |
 | Add a recording: whole, or its pieces sampled | `add_take`; `sample_pieces`, `redraw_pieces`, `keep_pieces` | `add_take`; `sample_pieces`, `redraw_pieces`, `keep_pieces` |
 | Check my pitch, and turning it down | `request_pitch_check`, `wait_for_pitch_check`; `command` | `request_pitch_check`; `cancel_pitch_check` |
+| Play from a phone: the page and its QR code | `phone` | |
 | Played on a phone: pads, keys, the turntable | `command`, `add_notes`, `command` | `add_hits`, `add_notes`, `add_scratch` |
 
 A script says most of these more readably (`tempo(124)`, `section("drop", #{ energy: 0.9 })`, `mix("bass", #{ level:
